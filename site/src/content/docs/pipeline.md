@@ -21,6 +21,8 @@ reviewer             review                    ✋ you approve the release
 Done
 ```
 
+A PRD (product requirements document) says what to build and why. An ADR (architecture decision record) records one technical decision and the reasoning behind it. [What each document is for](/dev-team/workspace/#what-each-document-is-for) covers the rest.
+
 ✋ marks a gate only you sign. ✅ marks one a named role signs for you. Your [autonomy level](/dev-team/autonomy/) moves gates between the two.
 
 ## Three paths

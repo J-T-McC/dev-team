@@ -41,9 +41,9 @@ You bring a request. The orchestrator routes it, and each role hands the next on
 
 | Role | Writes | Who signs it off |
 |---|---|---|
-| product-manager | a brief, or a PRD for bigger work | you, for a PRD or a change of scope |
+| product-manager | a brief, or a PRD (product requirements document) for bigger work | you, for a PRD or a change of scope |
 | designer (UI work only) | a design spec and mockups | the product-manager |
-| principal-engineer | a plan, ADRs, and a task list | itself, unless it contains a major decision |
+| principal-engineer | a plan, ADRs (architecture decision records), and a task list | itself, unless it contains a major decision |
 | senior-developer | code and tests, one task at a time | (every task done) |
 | reviewer | a review against the acceptance criteria | you approve the release |
 
@@ -51,7 +51,9 @@ Bugs and chores skip all of that and go straight to a developer. [Pipeline](/dev
 
 ## Why it works this way
 
-Nothing lives only in a chat: every decision is written to the workspace, so the next role, or next week's session, starts from the file. Every role checks its work against those documents before handing off.
+Prompting an agent straight to code skips what an experienced developer always does first: decide what to build and how. dev-team keeps that step. The team writes down the requirements and the technical design, then reviews and refines them before anyone builds, because a plan is cheaper to fix than finished code.
+
+Nothing lives only in a chat. The documents stay in your project, so the next role, next week's session, or a new teammate a year from now can see how a feature works, why each choice was made, what else was considered, and who approved it and when ([what each document is for](/dev-team/workspace/#what-each-document-is-for)). Every role checks its work against them before handing off.
 
 You choose how much you're asked, from every step to only what's irreversible, risky or costly, and whether the team starts new work on its own ([Autonomy](/dev-team/autonomy/)).
 

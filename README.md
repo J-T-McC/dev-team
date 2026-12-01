@@ -17,7 +17,7 @@ You need macOS or Linux (WSL on Windows) and git. Orca, the Owner board, check-i
 
 ## How it works
 
-A request moves from the product manager to the designer (UI work only), the principal engineer, a senior developer and the reviewer, routed by an orchestrator. Each hands off through a document in your repo, so nothing lives only in a chat. Small work takes a shorter path, and bugs go straight to a developer ([Pipeline](https://j-t-mcc.github.io/dev-team/pipeline/)).
+A request moves from the product manager to the designer (UI work only), the principal engineer, a senior developer and the reviewer, routed by an orchestrator. Each hands off through a document in your repo, such as a PRD (product requirements document: what to build and why) or an ADR (architecture decision record: one technical decision and why it was made). The team reviews and refines the plan before anyone writes code, and the documents stay, so a person or an agent can see months later how something works, why, and who approved it ([What each document is for](https://j-t-mcc.github.io/dev-team/workspace/#what-each-document-is-for)). Small work takes a shorter path, and bugs go straight to a developer ([Pipeline](https://j-t-mcc.github.io/dev-team/pipeline/)).
 
 You decide how much you're asked, from every step to only what's irreversible, risky or costly, and whether the team starts new work on its own ([Autonomy](https://j-t-mcc.github.io/dev-team/autonomy/)).
 

@@ -13,7 +13,7 @@ No line means `standard`. A change applies from the next gate and never reopens 
 
 | Gate | supervised | standard | autonomous |
 |---|---|---|---|
-| PRD, or a brief that changes scope | ✋ you | ✋ you | ✅ product-manager, listing what it assumed |
+| PRD (product requirements document), or a brief that changes scope | ✋ you | ✋ you | ✅ product-manager, listing what it assumed |
 | Design spec | ✋ you | ✅ product-manager | ✅ product-manager |
 | Plan and tasks | ✋ you | ✅ principal-engineer | ✅ principal-engineer |
 | Major decision | ✋ you | ✋ you | ✅ the role that owns it, except the floor |

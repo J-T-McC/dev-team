@@ -8,11 +8,13 @@ A role is a set of rules, not a separate program: a skill, `dev-team:<role>`, an
 | Role | What it does |
 |---|---|
 | orchestrator | routes work between phases, checks gates and keeps `status.md`; ask it "what's next?" |
-| product-manager | owns requirements: briefs and PRDs, whether a feature has UI, answers to requirement questions, design approval, and the backlog's order |
+| product-manager | owns requirements: briefs and PRDs (product requirements documents), whether a feature has UI, answers to requirement questions, design approval, and the backlog's order |
 | designer | UI work only: one committed concept, mockups of the key screens, and a spec of flows, states, components, interactions and accessibility |
-| principal-engineer | owns technical design: the plan, ADRs for significant decisions, and the task list |
+| principal-engineer | owns technical design: the plan, ADRs (architecture decision records) for significant decisions, and the task list |
 | senior-developer | builds one task at a time, with tests, and takes fast-path bugs and chores |
 | reviewer | the independent check: compares the change with the acceptance criteria, plan, design spec and standards, rates each finding by severity, and recommends a decision |
+
+Each document they write, and what it's for: [Workspace](/dev-team/workspace/#what-each-document-is-for).
 
 A review always runs in a fresh context, never in the conversation that wrote the code. Under the [Orca runtime](/dev-team/orca/), the orchestrator is your own session, called the coordinator. With a design tool connected through MCP (Figma, Penpot or similar, named in `standards/design.md`), the designer builds mockups there, on your existing components. Otherwise they're HTML files.
 
