@@ -373,7 +373,26 @@ ok "--keep refuses a shell from an older Orca" '[ $RC = 2 ] && [[ $OUT == *"star
 setreg 'r["homes"]["dt-dev-1"]["orca"] = None'; state start_fail true
 run dispatch --keep dt-dev-1 senior-developer "Fix findings"
 ok "a keep stuck at readiness says why"    '[ $RC = 1 ] && [[ $OUT == *"may predate the running Orca"* ]]'
-state start_fail false; state orphan_on_close true
+
+# Orca 1.4.280 shows a concise worker record unless asked for --full, a flag older Orcas refuse
+state start_fail false; state version '"1.4.280"'; state stage '"running"'
+run dispatch dt-dev-1 senior-developer "T04"
+ok "1.4.280: a working peer is refused"    '[ $RC = 2 ] && [[ $OUT == *"still working"* ]] && called "\"--full\""'
+state stage '"settled"'
+run dispatch dt-dev-1 senior-developer "T04"
+ok "1.4.280: a settled peer takes work"    '[ $RC = 0 ] && called worker-start'
+state version '"1.4.279"'
+run dispatch dt-dev-1 senior-developer "T05"
+ok "older Orca: no --full, working refused" '[ $RC = 2 ] && [[ $OUT == *"still working"* ]] && ! called "\"--full\""'
+state version '"1.4.280"'; state no_version true
+run dispatch dt-dev-1 senior-developer "T05"
+ok "unread version: concise, working refused" '[ $RC = 2 ] && [[ $OUT == *"still working"* ]] && ! called "\"--full\""'
+state stage '"settled"'; state recheck_fail true
+run dispatch dt-dev-1 senior-developer "T05"
+ok "unread version: settled, failure has its reason" '[ $RC = 1 ] && [[ $OUT == *"dispatch failed"*"already owns an active dispatch"* ]]'
+state no_version false; state recheck_fail false; state stage '"settled"'; state version '"1.1.0"'
+
+state orphan_on_close true
 run sleep dt-dev-1
 ok "an orphaned terminal counts as closed" '[[ $OUT == *"dt-dev-1: asleep"* ]] && [[ $OUT != *"did not close"* ]] && [ "$(home dt-dev-1 terminal)" = None ]'
 
