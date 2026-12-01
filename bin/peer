@@ -905,7 +905,7 @@ def cmd_dispatch(argv):
                     "(id:<repo-id>::<path>), or new-top-level with --repo and --name")
             if target == "new-top-level" and not (val.get("--repo") and val.get("--name")):
                 die("new-top-level on a remote server needs --repo and --name")
-            if len(flags) > 4:
+            if len(flags) > (4 if advised(flags) else 6):  # an advisor turned off loses nothing
                 notes.append(f"on {env} a launch takes only the model and effort: no fallback model, advisor, or "
                              "DEV_TEAM_CLAUDE flags")
         else:
@@ -1190,10 +1190,13 @@ def pending_batch(run):
     An older Orca returns its oldest unacknowledged batch until --ack; a heartbeat-only one is acknowledged here.
     A newer one marks a batch read when a plain check returns it, so this only peeks."""
     if consumes():
-        r = orca("orchestration", "check", "--run", run, "--peek", *full())[0].get("result") or {}
-        msgs = carried()
+        unread, msgs = peek(run) or [], carried()
         ids = {m.get("id") for m in msgs}
-        msgs += [m for m in r.get("messages") or [] if m.get("type") != "heartbeat" and m.get("id") not in ids]
+        real = [m for m in unread if m.get("type") != "heartbeat" and m.get("id") not in ids]
+        if unread and not real and not msgs:  # only heartbeats: mark them read, keeping anything that came with them
+            carry(take(run))
+            msgs = carried()
+        msgs += real
         return (msgs[-1].get("id") if msgs else None), msgs
     while True:
         r = orca("orchestration", "check", "--run", run)[0].get("result") or {}
@@ -1205,6 +1208,13 @@ def pending_batch(run):
         if not delivery or any(m.get("type") != "heartbeat" for m in msgs):
             return delivery, msgs
         orca("orchestration", "check", "--run", run, "--ack", delivery)
+
+
+def peek(run):
+    """The unread mail, left unread; None when Orca didn't answer."""
+    d = orca("orchestration", "check", "--run", run, "--peek", *full())[0]
+    r = d.get("result")
+    return (r.get("messages") or []) if isinstance(r, dict) and d.get("ok", True) else None
 
 
 def take(run):
@@ -1568,10 +1578,16 @@ def cmd_ack(argv):
 def ack_read(reg, run, ref, ids):
     """On an Orca that marks mail read: mark it read now. A message that came in meanwhile is kept and shown."""
     late = [m for m in take(run) if m.get("type") != "heartbeat" and m.get("id") not in ids]
-    CARRIED.unlink(missing_ok=True)
+    carry(late)  # whatever happens next, mail take() marked read stays listed
+    unread = peek(run)
+    left = [m.get("id") for m in unread or [] if m.get("id") in ids]
+    if unread is None or left:
+        die(f"ack failed: {', '.join(left) + ' still unread' if left else 'Orca did not answer'}. Nothing was "
+            f"dropped: run `peer ack {ref}` again.", 1)
+    keep = [m for m in carried() if m.get("id") not in ids]
+    CARRIED.write_text(json.dumps(keep)) if keep else CARRIED.unlink(missing_ok=True)
     if not late:
         return print(f"acknowledged {ref}")
-    carry(late)
     print(f"acknowledged {ref}, but {len(late)} message(s) came in meanwhile. Handle them too, then "
           f"`peer ack {late[-1].get('id')}`:")
     who = names(reg)

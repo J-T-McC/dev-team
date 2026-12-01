@@ -8,7 +8,8 @@ state.json: stage (running|settled) of the current dispatch, inbox batches, term
             reads failed after a ready start). worker-start --on starts a remote terminal itself (rterm_N).
             From version 1.4.280, worker-show and check are concise unless --full; before it, --full is refused.
             From 1.4.280 (or with consume), a plain check marks its batch read and --ack does nothing; --peek reads
-            without marking; arrive_on_take is a message that arrives with the first plain check. no_version:
+            without marking; arrive_on_take is a message that arrives with the first plain check; check_fail fails
+            a plain check. no_version:
             status reports no version.
 calls.log:  one JSON argv array per call.
 """
@@ -98,6 +99,8 @@ if cmd == ["orchestration", "check"]:
     if "--peek" in argv:
         out({"messages": [shape(m) for b in s["batches"] for m in b["messages"]]})
     if consumes:  # a plain check marks the batch read; only the full record still names its delivery
+        if s.get("check_fail"):
+            out({"error": {"code": "consumer_fenced"}}, ok=False)
         if not s["batches"]:
             out({"messages": [], "count": 0})
         b = s["batches"].pop(0)

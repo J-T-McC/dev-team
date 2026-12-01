@@ -249,6 +249,10 @@ hook prompt '{"session_id":"s1"}'
 ok "new Orca: the hook lists them, unread" '[[ $OUT == *"msg_13"* ]] && [[ $OUT == *"peer ack msg_14"* ]] && peeked'
 run pending
 ok "new Orca: still pending until acked"  '[ $RC = 1 ] && [[ $OUT == *msg_13* ]]'
+state check_fail true
+run ack msg_14
+ok "new Orca: an ack Orca didn't take fails loudly" '[ $RC = 1 ] && [[ $OUT == *"ack failed: msg_13, msg_14 still unread"* ]]'
+state check_fail false
 run ack dlv_2
 ok "new Orca: an id not in the list is refused" '[ $RC = 1 ] && [[ $OUT == *"dlv_2 is not the open batch"* ]] && peeked'
 fake "s['batches'][1]['messages'].append({'type': 'status', 'id': 'msg_15', 'from_handle': '$(home dt-dev-1 terminal)', 'subject': 'Go?', 'body': 'x'})"
@@ -264,6 +268,9 @@ run ack msg_16
 ok "new Orca: then acked"                 '[ $RC = 0 ] && [[ $OUT == "acknowledged msg_16" ]] && [ ! -e .git/dev-team/carried.json ]'
 run pending
 ok "new Orca: nothing left"               '[ $RC = 0 ] && [[ $OUT == "no unhandled reports" ]]'
+state batches '[{"deliveryId":"dlv_8","messages":[{"type":"heartbeat","id":"msg_18","subject":"alive"}]}]'
+run pending
+ok "new Orca: heartbeats alone are marked read" '[ $RC = 0 ] && [[ $OUT == "no unhandled reports" ]] && [ "$(python3 -c "import json;print(len(json.load(open(\"$T/orca/state.json\"))[\"batches\"]))")" = 0 ]'
 state version '"1.4.279"'; state consume true
 state batches "[{\"deliveryId\":\"dlv_7\",\"messages\":[{\"type\":\"status\",\"id\":\"msg_17\",\"from_handle\":\"$(home dt-dev-1 terminal)\",\"subject\":\"Taken\",\"body\":\"z\"}]}]"
 run pending
