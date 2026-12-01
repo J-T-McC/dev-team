@@ -244,16 +244,18 @@ ok "watch reports STUCK on an API error"   '[[ $OUT == "STUCK | dt-dev-1 | API E
 shows "$T1" "✻ Retrying… API Error: 529 (esc to interrupt)"
 DEV_TEAM_STUCK_MIN=0 DEV_TEAM_STALL_MIN=999 run watch 0.02
 ok "a retry in progress is not STUCK"      '[[ $OUT == "nothing after 0.02 min" ]]'
-shows "$T1" "  ⎿  You've hit your Fable limit · resets Nov 29
+# a reset day that is always ahead: a fixed date expires once the calendar passes it
+RESET=$(python3 -c 'import datetime as d; t = d.date.today() + d.timedelta(days=1); print(f"{t:%b} {t.day}")')
+shows "$T1" "  ⎿  You've hit your Fable limit · resets $RESET
 ❯ "
 DEV_TEAM_STUCK_MIN=0 run watch 0.02
-ok "watch reports LIMIT"                   '[[ $OUT == "LIMIT | dt-dev-1 | hit your Fable limit · resets Nov 29"* ]]'
+ok "watch reports LIMIT"                   '[[ $OUT == "LIMIT | dt-dev-1 | hit your Fable limit · resets $RESET"* ]]'
 run limits
-ok "the limit is recorded"                 '[[ $OUT == "fable"*"resets Nov 29"* ]]'
+ok "the limit is recorded"                 '[[ $OUT == "fable"*"resets $RESET"* ]]'
 state stage '"settled"'
 run dispatch dt-architect principal-engineer "Plan F2"
 ok "advisor skipped while its model is out" '[ $RC = 0 ] && [[ $OUT == *"advisor fable is out of usage"* ]] && ! launched | grep -q advisorModel'
-shows "$T1" "❯ "; shows "$(home dt-architect terminal)" "hit your Opus 5.5 limit · resets Nov 29"
+shows "$T1" "❯ "; shows "$(home dt-architect terminal)" "hit your Opus 5.5 limit · resets $RESET"
 DEV_TEAM_STUCK_MIN=0 run watch 0.02
 state stage '"settled"'
 run dispatch dt-architect principal-engineer "Plan F3"
