@@ -6,7 +6,9 @@ state.json: stage (running|settled) of the current dispatch, inbox batches, term
             orphaned terminals, close_drops (closes lost) and close_disconnects (a closed terminal stays listed,
             disconnected), start_fail (worker-start fails at agent readiness), and recheck_fail (the dispatch
             reads failed after a ready start). worker-start --on starts a remote terminal itself (rterm_N).
-            From version 1.4.280, worker-show is concise unless --full; before it, --full is refused. no_version:
+            From version 1.4.280, worker-show and check are concise unless --full; before it, --full is refused.
+            From 1.4.280 (or with consume), a plain check marks its batch read and --ack does nothing; --peek reads
+            without marking; arrive_on_take is a message that arrives with the first plain check. no_version:
             status reports no version.
 calls.log:  one JSON argv array per call.
 """
@@ -83,9 +85,26 @@ if cmd == ["orchestration", "worker-show"]:
          "dispatch": {"status": "failed" if failed else "dispatched",
                       "lastFailure": json.dumps({"subject": "terminal already owns an active dispatch"}) if failed else None}})
 if cmd == ["orchestration", "check"]:
+    consumes = VERSION >= (1, 4, 280) or s.get("consume")
+
+    def shape(m):  # the concise view renames from_handle and leaves out the rest
+        if "--full" in argv or VERSION < (1, 4, 280):
+            return m
+        return {"from": m.get("from_handle", "").replace("dispatch:", ""), **{k: m[k] for k in ("id", "type", "subject", "body") if k in m}}
     if arg("--ack"):
-        s["batches"] = [b for b in s["batches"] if b["deliveryId"] != arg("--ack")]
+        if not consumes:
+            s["batches"] = [b for b in s["batches"] if b["deliveryId"] != arg("--ack")]
         out()
+    if "--peek" in argv:
+        out({"messages": [shape(m) for b in s["batches"] for m in b["messages"]]})
+    if consumes:  # a plain check marks the batch read; only the full record still names its delivery
+        if not s["batches"]:
+            out({"messages": [], "count": 0})
+        b = s["batches"].pop(0)
+        if s.get("arrive_on_take"):
+            s["batches"].append({"deliveryId": "dlv_late", "messages": [s.pop("arrive_on_take")]})
+        full = {"deliveryId": b["deliveryId"], "deliveryAcknowledged": True} if "--full" in argv else {}
+        out({"messages": [shape(m) for m in b["messages"]], **full})
     out(s["batches"][0] if s["batches"] else {})
 if cmd == ["worktree", "create"]:
     out({"worktree": {"path": "/wt/" + arg("--name")}})
