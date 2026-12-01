@@ -6,6 +6,8 @@ state.json: stage (running|settled) of the current dispatch, inbox batches, term
             orphaned terminals, close_drops (closes lost) and close_disconnects (a closed terminal stays listed,
             disconnected), start_fail (worker-start fails at agent readiness), and recheck_fail (the dispatch
             reads failed after a ready start). worker-start --on starts a remote terminal itself (rterm_N).
+            From version 1.4.280, worker-show is concise unless --full; before it, --full is refused. no_version:
+            status reports no version.
 calls.log:  one JSON argv array per call.
 """
 import json, os, sys
@@ -43,8 +45,9 @@ cmd = argv[:2]
 term = arg("--terminal")
 if cmd == ["orchestration", "run-create"]:
     out({"run": {"id": "run_0a1b2c"}})
+VERSION = tuple(int(n) for n in s.get("version", "1.0.0").split("."))
 if cmd == ["status"]:
-    out({"runtime": {"state": "ready", "appVersion": s.get("version", "1.0.0")}})
+    out({"runtime": {"state": "ready", **({} if s.get("no_version") else {"appVersion": s.get("version", "1.0.0")})}})
 if cmd == ["orchestration", "worker-start"]:
     if s.get("start_fail"):
         out({"failedStage": "agent_readiness"}, ok=False)
@@ -64,6 +67,14 @@ if cmd == ["orchestration", "worker-start"]:
 if cmd == ["orchestration", "worker-show"]:
     d = s["dispatches"].get(arg("--dispatch"), {})
     failed = s.get("recheck_fail")
+    if VERSION < (1, 4, 280) and "--full" in argv:  # an Orca from before the concise view
+        print(json.dumps({"ok": False, "error": {"code": "invalid_argument", "message": "Unknown flag --full"}}))
+        sys.exit(1)
+    if VERSION >= (1, 4, 280) and "--full" not in argv:  # the concise view: flat
+        stage = "agent_readiness" if s.get("ready_fail") else "settled" if failed else s["stage"]
+        out({"dispatchId": arg("--dispatch"), "stage": stage, "terminal": d.get("terminal"),
+             "state": "failed" if failed or s.get("ready_fail") else "succeeded" if stage == "settled" else "ready",
+             "workspace": "repo1::" + d.get("path", ""), **({"lastError": "terminal already owns an active dispatch"} if failed else {})})
     if s.get("ready_fail"):
         out({"worker": {"stage": "agent_readiness", "state": "running", "agentTerminalHandle": d.get("terminal")},
              "projection": {"stage": {"detail": "agent_readiness"}, "worker": "failed"}})

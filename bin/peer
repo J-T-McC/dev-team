@@ -358,8 +358,26 @@ def bind(reg):
     return reg["run"]
 
 
+FULL_FROM = (1, 4, 280)  # this Orca shows a concise worker record unless asked for --full; older Orcas reject the flag
+_FULL = []
+
+
+def full():
+    """["--full"] on an Orca that has the flag, else []. An unread version sends none: a concise record still reads."""
+    if not _FULL:
+        _FULL.append(["--full"] if tuple(map(int, re.findall(r"\d+", orca_version())[:3])) >= FULL_FROM else [])
+    return _FULL[0]
+
+
 def worker(dispatch):
-    return (orca("orchestration", "worker-show", "--dispatch", dispatch)[0].get("result") or {}) if dispatch else {}
+    """The dispatch's record in the shape older Orcas print (worker, dispatch, projection), on any Orca version."""
+    if not dispatch:
+        return {}
+    w = orca("orchestration", "worker-show", "--dispatch", dispatch, *full())[0].get("result") or {}
+    if "worker" not in w and "state" in w:  # concise (no --full sent): flat state, stage, lastError, terminal, workspace
+        w = {"worker": {"state": w["state"], "stage": w.get("stage"), "agentTerminalHandle": w.get("terminal"),
+                        "worktreeId": w.get("workspace")}, "dispatch": {"lastFailure": w.get("lastError")}}
+    return w
 
 
 ENDED = ("settled", "failed", "abandoned", "cancelled", "canceled")
