@@ -7,7 +7,7 @@ Set up or change how this project runs under Orca. Rules: `${CLAUDE_PLUGIN_ROOT}
 
 Request: $ARGUMENTS
 
-1. **Preconditions.** `orca status --json` works; otherwise stop and say Orca is not reachable. `<ws>` is the workspace root: `source "${CLAUDE_PLUGIN_ROOT}/bin/_workspace.sh" . && echo $WS`.
+1. **Preconditions.** `orca status --json` works, and its `appVersion` is 1.4.280 or newer; otherwise stop and say Orca is not reachable, or needs updating. `<ws>` is the workspace root: `source "${CLAUDE_PLUGIN_ROOT}/bin/_workspace.sh" . && echo $WS`.
 
 2. **Which setup.** No Runtime line yet → offer two choices: the **recommended setup** (one choice that sets everything below) or **just the runtime** (ask Team model, Fallback model, and Advisor, `workflow/orca.md` § Launch settings). `recommended` as the request → step 4, whether or not a Runtime line exists. **Size:** the one the request names; otherwise suggest the one `"${CLAUDE_PLUGIN_ROOT}/bin/setup-detect"` gives in `suggest.runtime` (`orca-small`, `-medium`, `-large`; small when it suggests none), with the table in `workflow/orca-recommended.md` § Team shape. A Runtime line already there and any other request → change only what it asks.
 

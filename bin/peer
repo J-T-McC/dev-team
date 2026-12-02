@@ -5,15 +5,16 @@
                 [--worktree <selector> [--name <name>] [--base-branch <ref>]] [--on <environment> [--repo <selector>]]
                 [--title <text>] [--owner]   --owner: the Owner asked for it, so it runs outside working hours too
   peer wrap-up           working hours are over: tell every working peer to finish at its next clean point
-  peer tell <home> <subject> <body> [--reply <message-id>] [--wait]   send, then nudge in the background (--wait: here)
+  peer tell <home> <subject> <body> [--reply <message-id>]   send a message (--reply: answer an ask); Orca wakes the peer
   peer switch [<home>...]          give live peers the project's current model and effort now (default: all)
   peer sleep <home>... | --idle    close idle peers' sessions to free the machine; the next dispatch wakes them
   peer adopt <home> <role> <terminal> [--on <environment>]   make a terminal started outside peer a home
-  peer watch [minutes]   wait, at no token cost, for a peer message, STUCK, LIMIT, SIZE, STALL, NUDGE, a PR change, or the
-                         time limit (default 15), or working hours starting or ending (CLOSED, OPEN; while
-                         closed, the time limit never wakes you); then report status.md drift and Owner-board drift
+  peer watch [minutes]   wait, at no token cost, for what Orca doesn't tell you: STUCK, LIMIT, SIZE, STALL, a PR change,
+                         a report Orca could not tell you about (MAIL), working hours starting or ending (CLOSED, OPEN;
+                         while closed, the time limit never wakes you), or the time limit (default 15); then report
+                         status.md drift and Owner-board drift
   peer pending [--full]  peer reports not handled yet, and the id that acknowledges them (exit 1 if any); --full: uncut
-  peer ack <id>          acknowledge them, unless messages joined after you read them (then shows them, exit 1)
+  peer ack <id>          everything up to that report is handled; shows any that came in since (exit 1)
   peer pr <home> <PR number or URL>... [--repo <owner/name>] | peer pr --drop <PR>...   who owns which PR
   peer prs [--sweep]     the team's PRs and owners; --sweep: open PRs with a failing check, a conflict, or no row in
                          <ws>/status.md (exit 1 if any)
@@ -27,9 +28,10 @@
 
 Run from a peer's own terminal, only sizes, limits, list, prs and hook work: the rest are the coordinator's.
 
-Homes, the team's Run, and its PRs are machine-local state: <git common dir>/dev-team/peers.json.
+Homes, the team's Run, how far its mail is handled, and its PRs are machine-local state:
+<git common dir>/dev-team/peers.json.
 """
-import copy, fcntl, hashlib, json, os, random, re, shlex, shutil, signal, subprocess, sys, time
+import calendar, copy, fcntl, hashlib, json, os, random, re, shlex, shutil, signal, subprocess, sys, time
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -45,9 +47,7 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 ADVISOR_ROLES = ("product-manager", "principal-engineer")
 ROLE_LINE = ("You are the dev-team {role} peer [dev-team home {home}]. If the dev-team:{role} skill is not loaded "
              "in this conversation, invoke it first. Follow the peer rules in the dev-team workflow/orca.md § Peers: "
-             "ask for any decision or go with your preamble's `ask` command, never in a status message. Read messages with "
-             "`orca orchestration check`, and check again until it is empty. A check that shows a deliveryId (an older "
-             "Orca) needs `check --ack <deliveryId>` before the next: an unacknowledged batch hides the ones behind it.")
+             "ask for any decision or go with your preamble's `ask` command, never in a status message.")
 KEEP_LINE = (" This task continues your session, which holds earlier tasks' ids: `ask` and `worker_done` use the Task "
              "and Dispatch IDs at the top of this message, never an earlier one's.")
 ADVISOR_LINE = (" You have an advisor model: use it for hard questions other roles bring you and hard calls in your "
@@ -350,53 +350,57 @@ def advised(flags):
 
 # --- Orca helpers ---------------------------------------------------------------------------------------------------
 
+MIN_ORCA = (1, 4, 280)  # the first Orca this was measured on that wakes a peer, or the coordinator, for every message
+
+
+def too_old(version):
+    """Why this Orca can't run the team, or None. An unread version passes: Orca may just be restarting."""
+    v = tuple(map(int, re.findall(r"\d+", version)[:3]))
+    need = ".".join(map(str, MIN_ORCA))
+    return f"dev-team needs Orca {need} or newer, and this is {version}: update Orca" if v and v < MIN_ORCA else None
+
+
 def bind(reg):
-    """The team's Run, created on first use; this terminal is bound to it so check and --ack work.
-    The caller is recorded as the coordinator, whose session the guard hooks watch."""
+    """The team's Run, created on first use and again when Orca has deleted it (it drops a finished one after a day);
+    this terminal is bound to it, so its mail wakes this session. The caller is recorded as the coordinator, whose
+    session the guard hooks watch, and holds the coordinator lock."""
     me = {"terminal": os.environ.get("ORCA_TERMINAL_HANDLE"), "session": os.environ.get("CLAUDE_CODE_SESSION_ID")}
-    peers = {h["terminal"] for h in reg["homes"].values() if h.get("terminal")}
-    if (me["terminal"] or me["session"]) and me["terminal"] not in peers:
+    if me["terminal"] or me["session"]:
         reg["coordinator"] = me
+    hold_lock()
     if not reg.get("run"):
-        d, raw = orca("orchestration", "run-create", "--objective", f"dev-team: {ROOT.name}")
-        m = re.search(r"run_[0-9a-f]+", json.dumps(d) if d else raw)
-        if not m:
-            die("run-create failed:\n" + raw[:800])
-        reg["run"] = m.group(0)
-    elif me["terminal"] not in peers:  # a peer's terminal taking the Run would unbind the coordinator's
-        orca("orchestration", "run-use", "--id", reg["run"])
+        new_run(reg)
+    elif (orca("orchestration", "run-use", "--id", reg["run"])[0].get("error") or {}).get("code") == "run_not_found":
+        print("Orca has deleted the team's last Run (it does, a day after the work ends): starting a new one")
+        new_run(reg)
+        left = set_aside()
+        if left:
+            print("Reports from it that were never acknowledged, shown this once:")
+            print("\n".join(describe(names(reg), m, full=True) for m in left))
     save(reg)
     return reg["run"]
 
 
-FULL_FROM = (1, 4, 280)  # this Orca shows a concise worker record unless asked for --full; older Orcas reject the flag
-# From this Orca a plain `check` marks the batch it returns as read and hides its deliveryId, and `--peek` reads
-# without marking (first seen on 1.4.280; an earlier one that does it is caught in pending_batch).
-CONSUMES_FROM = (1, 4, 280)
-_VERSION = []
-
-
-def at_least(v):
-    """Whether the local Orca is version v or later. An unread version counts as older."""
-    if not _VERSION:
-        _VERSION.append(tuple(map(int, re.findall(r"\d+", orca_version())[:3])))
-    return _VERSION[0] >= v
-
-
-def full():
-    """["--full"] on an Orca that has the flag, else []. An unread version sends none: a concise record still reads."""
-    return ["--full"] if at_least(FULL_FROM) else []
+def new_run(reg):
+    """Create the team's Run, once: several first dispatches run side by side and must share it."""
+    STATE.mkdir(parents=True, exist_ok=True)
+    with open(STATE / "run.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        now = load()
+        if now.get("run") and now["run"] != reg.get("run"):  # another command made it while this one waited
+            reg["run"], reg["handled"] = now["run"], now.get("handled") or {}
+            return
+        d, raw = orca("orchestration", "run-create", "--objective", f"dev-team: {ROOT.name}")
+        m = re.search(r"run_[0-9a-f]+", json.dumps(d) if d else raw)
+        if not m:
+            die("run-create failed:\n" + raw[:800])
+        reg["run"], reg["handled"] = m.group(0), {m.group(0): 0}
+        save(reg)
 
 
 def worker(dispatch):
-    """The dispatch's record in the shape older Orcas print (worker, dispatch, projection), on any Orca version."""
-    if not dispatch:
-        return {}
-    w = orca("orchestration", "worker-show", "--dispatch", dispatch, *full())[0].get("result") or {}
-    if "worker" not in w and "state" in w:  # concise (no --full sent): flat state, stage, lastError, terminal, workspace
-        w = {"worker": {"state": w["state"], "stage": w.get("stage"), "agentTerminalHandle": w.get("terminal"),
-                        "worktreeId": w.get("workspace")}, "dispatch": {"lastFailure": w.get("lastError")}}
-    return w
+    """The dispatch's full record (worker, dispatch, projection), or {}."""
+    return (orca("orchestration", "worker-show", "--dispatch", dispatch, "--full")[0].get("result") or {}) if dispatch else {}
 
 
 ENDED = ("settled", "failed", "abandoned", "cancelled", "canceled")
@@ -911,6 +915,9 @@ def cmd_dispatch(argv):
             if len(flags) > (4 if advised(flags) else 6):  # an advisor turned off loses nothing
                 notes.append(f"on {env} a launch takes only the model and effort: no fallback model, advisor, or "
                              "DEV_TEAM_CLAUDE flags")
+            old = too_old(orca_version(env))
+            if old:
+                die(f"{env}: {old}")
         else:
             target = wt or (h and "path:" + h["worktree"]) or die(f"{home} is a new home: pass --worktree")
         why = close_session(home, h) if h else None
@@ -1067,60 +1074,8 @@ def cmd_adopt(argv):
 
 # --- tell -----------------------------------------------------------------------------------------------------------
 
-def nudge(h, subject):
-    """Type a one-line nudge into the peer's terminal: an idle peer never reads its mailbox on its own."""
-    term = h["terminal"]
-    text = (f"From coordinator: {subject} — read it with `orca orchestration check`, until none is left; if a check "
-            "shows a deliveryId, `check --ack <deliveryId>` before the next.")
-    send_ = ["orca", "terminal", "send", "--terminal", term, "--text", text, "--enter", *on(h)]
-    out = subprocess.run(send_, capture_output=True, text=True, timeout=120)
-    req = re.search(r"--retry-request\s+([0-9a-f-]+)", out.stdout + out.stderr)
-    for _ in range(3):
-        if not req:
-            return print("nudge delivered")
-        out = subprocess.run(send_ + ["--retry-request", req.group(1), "--wait-submit", "20"],
-                             capture_output=True, text=True, timeout=120)
-        if "no turn start was observed" not in out.stdout + out.stderr:
-            return print("nudge delivered")
-    # A peer mid-turn queues the input: trust its screen, not the warning.
-    shown = subprocess.run(["orca", "terminal", "read", "--terminal", term, "--screen", *on(h)],
-                           capture_output=True, text=True, timeout=120).stdout
-    if subject in shown:
-        return print("nudge queued: the peer is mid-turn and reads it next")
-    die(f"NUDGE NOT CONFIRMED for {term}: look at the peer's terminal")
-
-
-NUDGES = STATE / "nudges-unconfirmed.txt"
-
-
-def cmd_nudge(argv):
-    """peer tell's background nudge. One that is never confirmed is left for peer watch to report as NUDGE."""
-    home, subject = argv[0], argv[1]
-    h = load()["homes"].get(home) or {}
-    if not h.get("terminal"):
-        return
-    try:
-        nudge(h, subject)
-    except SystemExit as e:
-        if e.code and not busy(h):  # mid-turn, it reads the queued nudge (or has read the mail) at its next turn
-            with NUDGES.open("a") as f:
-                f.write(f"{home}\t{subject}\n")
-
-
-def unconfirmed_nudges():
-    """Nudges the background nudger gave up on, once each."""
-    try:
-        taken = NUDGES.with_name(NUDGES.name + f".{os.getpid()}")
-        os.replace(NUDGES, taken)
-    except OSError:
-        return []
-    lines = [line.split("\t", 1) for line in taken.read_text().splitlines() if "\t" in line]
-    taken.unlink(missing_ok=True)
-    return [f"NUDGE | {home} | not confirmed for '{subject}': look at its terminal" for home, subject in lines]
-
-
 def cmd_tell(argv):
-    pos, val, on_ = opts(argv, ("--reply",), ("--wait",))
+    pos, val, _ = opts(argv, ("--reply",))
     if len(pos) != 3:
         die(__doc__)
     home, subject, body = pos
@@ -1130,23 +1085,15 @@ def cmd_tell(argv):
     if "--reply" in val:
         d, raw = orca("orchestration", "reply", "--run", run, "--id", val["--reply"], "--body", body)
     else:
-        if settled(worker(h["dispatch"])):
+        if not h.get("dispatch") or settled(worker(h["dispatch"])):
             die(f"{home} has finished its dispatch and will not act on mail: "
                 "send follow-up work with `peer dispatch --keep`")
         d, raw = orca("orchestration", "send", "--run", run, "--to", "dispatch:" + h["dispatch"],
                       "--subject", subject, "--body", body)
     if not d.get("ok"):
         die("message not sent:\n" + raw[:800], 1)
-    if not h.get("terminal"):
-        return print(f"sent; {home} on {h.get('env')} has no terminal to nudge, so it reads the message at its next turn")
-    if "--wait" in on_:
-        return nudge(h, subject)
-    # The nudge can take a minute against a busy peer: it runs on its own, so the coordinator's turn stays free.
-    STATE.mkdir(parents=True, exist_ok=True)
-    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "nudge", home, subject], cwd=str(ROOT),
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
-    print(f"sent; nudging {home} in the background (peer watch reports a nudge that doesn't land)")
+    held = [str(w) for w in (d.get("result") or {}).get("warnings") or []]
+    print(f"sent, but Orca has not woken {home} yet: {' '.join(held)}" if held else f"sent; Orca wakes {home} to read it")
 
 
 # --- pending and watch ----------------------------------------------------------------------------------------------
@@ -1161,104 +1108,73 @@ def names(reg):
     return who
 
 
-def sender(m):
-    """A message's sender: from_handle in Orca's full record, from in its concise view."""
-    return m.get("from_handle") or m.get("from")
+# Orca's wake-up note has the coordinator run a plain `check`, which marks mail read whether or not anyone acts on it. So
+# `peer` keeps its own record of what is handled (the sequence number `peer ack` last reached) and reads mail with
+# `inbox`, which marks nothing.
+
+def mailbox(run, after):
+    """The Run's mail to the coordinator past that sequence number, oldest first; None when Orca didn't answer. Recent
+    mail from before it counts while unread: Orca can move a message into this mailbox after newer ones were handled."""
+    limit = 200
+    while True:
+        # --run as well: without it, a Run Orca has deleted reads as an empty mailbox
+        d, _ = orca("orchestration", "inbox", "--run", run, "--terminal", f"run:{run}", "--limit", str(limit), "--full")
+        if not d.get("ok"):
+            return None
+        rows = (d.get("result") or {}).get("messages") or []
+        if len(rows) < limit or min(m["sequence"] for m in rows) <= after:
+            return sorted((m for m in rows if m["sequence"] > after or not m.get("read")), key=lambda m: m["sequence"])
+        limit *= 5
 
 
-CARRIED = STATE / "carried.json"  # reports already marked read in Orca, kept until `peer ack`
-CONSUMING = STATE / "orca-consumes"  # an Orca older than CONSUMES_FROM was seen marking a batch read
+def unhandled(reg):
+    """Peer reports not acknowledged yet, oldest first; None when Orca didn't answer."""
+    run = reg["run"]
+    if run not in (reg.get("handled") or {}) and not start_handled(reg, run):
+        return None
+    msgs = mailbox(run, reg["handled"][run])
+    return msgs if msgs is None else [m for m in msgs if m.get("type") != "heartbeat"]
 
 
-def carried():
+def set_aside():
+    """Reports an earlier version of peer marked read in Orca and kept in carried.json, taken once."""
+    old = STATE / "carried.json"
     try:
-        return json.loads(CARRIED.read_text())
+        return json.loads(old.read_text())
     except (OSError, ValueError):
         return []
+    finally:
+        old.unlink(missing_ok=True)
 
 
-def carry(msgs):
-    keep = carried()
-    ids = {m.get("id") for m in keep}
-    keep += [m for m in msgs if m.get("type") != "heartbeat" and m.get("id") not in ids]
-    STATE.mkdir(parents=True, exist_ok=True)
-    CARRIED.write_text(json.dumps(keep))
+def start_handled(reg, run):
+    """A Run from before `handled` was kept: what Orca shows read is handled, except what was set aside."""
+    msgs = mailbox(run, -1)
+    if msgs is None:
+        return False
+    kept = {m.get("id") for m in set_aside()}
+    left = [m["sequence"] for m in msgs if m.get("type") != "heartbeat" and (not m.get("read") or m.get("id") in kept)]
+    reg["handled"] = {run: min(left) - 1 if left else max((m["sequence"] for m in msgs), default=0)}
+    save(reg)
+    for f in (STATE / "orca-consumes", STATE / "seen-messages", STATE / "nudges-unconfirmed.txt"):
+        f.unlink(missing_ok=True)
+    return True
 
 
-def consumes():
-    """Whether a plain check marks the mail it returns as read, so only `peer ack` may run one."""
-    return at_least(CONSUMES_FROM) or CONSUMING.exists()
-
-
-def pending_batch(run):
-    """(id, messages): the reports not handled yet and the id `peer ack` takes, or (None, []).
-    An older Orca returns its oldest unacknowledged batch until --ack; a heartbeat-only one is acknowledged here.
-    A newer one marks a batch read when a plain check returns it, so this only peeks."""
-    if consumes():
-        unread, msgs = peek(run) or [], carried()
-        ids = {m.get("id") for m in msgs}
-        real = [m for m in unread if m.get("type") != "heartbeat" and m.get("id") not in ids]
-        if unread and not real and not msgs:  # only heartbeats: mark them read, keeping anything that came with them
-            carry(take(run))
-            msgs = carried()
-        msgs += real
-        return (msgs[-1].get("id") if msgs else None), msgs
-    while True:
-        r = orca("orchestration", "check", "--run", run)[0].get("result") or {}
-        delivery, msgs = r.get("deliveryId"), r.get("messages") or []
-        if msgs and (not delivery or r.get("deliveryAcknowledged")):  # this Orca marked them read: keep them
-            carry(msgs)
-            CONSUMING.touch()
-            return pending_batch(run)
-        if not delivery or any(m.get("type") != "heartbeat" for m in msgs):
-            return delivery, msgs
-        orca("orchestration", "check", "--run", run, "--ack", delivery)
-
-
-def peek(run):
-    """The unread mail, left unread; None when Orca didn't answer."""
-    d = orca("orchestration", "check", "--run", run, "--peek", *full())[0]
-    r = d.get("result")
-    return (r.get("messages") or []) if isinstance(r, dict) and d.get("ok", True) else None
-
-
-def take(run):
-    """Mark all unread mail read (plain checks, until one is empty), and return what they took."""
-    got = []
-    for _ in range(50):
-        r = orca("orchestration", "check", "--run", run, *full())[0].get("result") or {}
-        if not r.get("messages"):
-            break
-        got += r["messages"]
-        if r.get("deliveryId") and not r.get("deliveryAcknowledged"):
-            orca("orchestration", "check", "--run", run, "--ack", r["deliveryId"])
-    return got
-
-
-SEEN_FILE = STATE / "seen-messages"
-
-
-def seen_ids():
-    return set(SEEN_FILE.read_text().split()) if SEEN_FILE.exists() else set()
-
-
-def mark_seen(msgs):
-    """Record the messages shown to the coordinator, so `peer ack` can tell which joined a batch after it was read."""
-    ids = [m["id"] for m in msgs if m.get("id")]
-    if not ids:
-        return
-    STATE.mkdir(parents=True, exist_ok=True)
-    with open(SEEN_FILE, "a") as f:
-        f.write("\n".join(ids) + "\n")
-    if SEEN_FILE.stat().st_size > 64_000:  # keep the newest half
-        keep = SEEN_FILE.read_text().split()[-2000:]
-        SEEN_FILE.write_text("\n".join(keep) + "\n")
+def untold(m):
+    """Unread minutes later, and Orca has not put its note in the coordinator's terminal: text typed there and not sent,
+    or an open prompt, holds it back."""
+    try:
+        sent = calendar.timegm(time.strptime(m["created_at"][:19].replace(" ", "T"), "%Y-%m-%dT%H:%M:%S"))
+    except (KeyError, TypeError, ValueError):
+        return False
+    return not m.get("read") and not m.get("delivered_at") and time.time() - sent >= STUCK_MIN * 60
 
 
 def describe(who, m, full=False):
     body = m.get("body") or ""
     cut = not full and len(body) > 700
-    line = f"{m.get('type')} | {who.get(sender(m), sender(m) or '?')} | id {m.get('id')} | " \
+    line = f"{m.get('type')} | {who.get(m.get('from_handle'), m.get('from_handle') or '?')} | id {m.get('id')} | " \
            f"{m.get('subject')} | {body if not cut else body[:700]}"
     if not cut:
         return line
@@ -1267,15 +1183,18 @@ def describe(who, m, full=False):
     return line + rest + f" [cut: {len(body) - 700} more characters; `peer pending --full` shows them]"
 
 
-def show_batch(reg, run, delivery, msgs, full=False):
+def show(reg, msgs, full=False):
     who = names(reg)
-    shown = [m for m in msgs if m.get("type") != "heartbeat"]
-    for m in shown:
+    for m in msgs:
         print(describe(who, m, full))
-    mark_seen(shown)
-    print(f"Handle every message, then acknowledge: {PLUGIN}/bin/peer ack {delivery}")
-    # A PR link in a peer's report records that home as the PR's owner, for CI and conflict alerts.
-    found = [(who[sender(m)], repo, n) for m in msgs if who.get(sender(m))
+    print(f"Handle every message, then acknowledge: {PLUGIN}/bin/peer ack {msgs[-1]['id']}")
+    record_prs(reg, msgs)
+
+
+def record_prs(reg, msgs):
+    """A PR link in a peer's report records that home as the PR's owner, for CI and conflict alerts."""
+    who = names(reg)
+    found = [(who[m.get("from_handle")], repo, n) for m in msgs if who.get(m.get("from_handle"))
              for repo, n in PR_URL.findall(f"{m.get('subject')} {m.get('body')}")]
     if found:
         r = load()
@@ -1532,74 +1451,45 @@ def board_report():
         print("\n".join(lines))
 
 
+def reports(reg):
+    """The unhandled reports, for a command that must not take silence for none."""
+    bind(reg)
+    msgs = unhandled(reg)
+    return die("Orca did not answer, so what is unhandled is unknown: try again", 1) if msgs is None else msgs
+
+
 def cmd_pending(argv):
     reg = load()
-    run = bind(reg)
-    delivery, msgs = pending_batch(run)
-    if not delivery:
+    msgs = reports(reg)
+    if not msgs:
         return print("no unhandled reports")
-    show_batch(reg, run, delivery, msgs, full="--full" in argv)
+    show(reg, msgs, full="--full" in argv)
     sys.exit(1)
 
 
 def cmd_ack(argv):
-    """Acknowledge a batch only once every message in it has been shown: messages join a batch until it is
-    acknowledged, and an ack covers them all, read or not."""
+    """Everything up to the named report is handled. One that came in after it stays on the list, and is shown."""
     if len(argv) != 1:
         die("usage: peer ack <id>")
     reg = load()
-    run = bind(reg)
-    delivery, msgs = pending_batch(run)
-    if not delivery:
+    msgs = reports(reg)
+    if not msgs:
         return print("no unhandled reports")
-    ids = [m.get("id") for m in msgs]
-    if delivery != argv[0] and not (consumes() and argv[0] in ids):
-        print(f"{argv[0]} is not the open batch: it was acknowledged already, or the id is wrong. The open one:")
-        show_batch(reg, run, delivery, msgs)
+    done = next((m for m in msgs if m.get("id") == argv[0]), None)
+    if done:
+        reg["handled"] = {reg["run"]: max(done["sequence"], reg["handled"][reg["run"]])}
+        save(reg)
+        # Mark it read in Orca too, or Orca tells the next session that takes over about all of it again.
+        for _ in range(50):
+            if not (orca("orchestration", "check", "--run", reg["run"])[0].get("result") or {}).get("messages"):
+                break
+        msgs = unhandled(reg) or []
+    print(f"acknowledged {argv[0]}" if done else f"{argv[0]} is not an unhandled report: acknowledged already, or the id "
+          "is wrong")
+    if msgs:
+        print("Not handled yet:")
+        show(reg, msgs)
         sys.exit(1)
-    seen = seen_ids()
-    new = [m for m in msgs if m.get("type") != "heartbeat" and m.get("id") not in seen]
-    if new:
-        print(f"Not acknowledged: {len(new)} message(s) joined this batch after you read it. Handle them too, then "
-              f"`peer ack {delivery}` again:")
-        who = names(reg)
-        for m in new:
-            print(describe(who, m))
-        mark_seen(new)
-        sys.exit(1)
-    if consumes():
-        return ack_read(reg, run, argv[0], ids)
-    d, raw = orca("orchestration", "check", "--run", run, "--ack", delivery)
-    if not d.get("ok", True):
-        die("ack failed:\n" + raw[:800], 1)
-    print(f"acknowledged {delivery}")
-    delivery, msgs = pending_batch(run)
-    if delivery:
-        print("The next batch:")
-        show_batch(reg, run, delivery, msgs)
-        sys.exit(1)
-
-
-def ack_read(reg, run, ref, ids):
-    """On an Orca that marks mail read: mark it read now. A message that came in meanwhile is kept and shown."""
-    late = [m for m in take(run) if m.get("type") != "heartbeat" and m.get("id") not in ids]
-    carry(late)  # whatever happens next, mail take() marked read stays listed
-    unread = peek(run)
-    left = [m.get("id") for m in unread or [] if m.get("id") in ids]
-    if unread is None or left:
-        die(f"ack failed: {', '.join(left) + ' still unread' if left else 'Orca did not answer'}. Nothing was "
-            f"dropped: run `peer ack {ref}` again.", 1)
-    keep = [m for m in carried() if m.get("id") not in ids]
-    CARRIED.write_text(json.dumps(keep)) if keep else CARRIED.unlink(missing_ok=True)
-    if not late:
-        return print(f"acknowledged {ref}")
-    print(f"acknowledged {ref}, but {len(late)} message(s) came in meanwhile. Handle them too, then "
-          f"`peer ack {late[-1].get('id')}`:")
-    who = names(reg)
-    for m in late:
-        print(describe(who, m))
-    mark_seen(late)
-    sys.exit(1)
 
 
 def transcript(reg, home, h):
@@ -1696,9 +1586,9 @@ def cmd_watch(argv):
 
 
 def hold_lock():
-    """A running watch means a live interactive coordinator: hold the coordinator lock as owner and keep it fresh, so a
-    check-in never routes beside it (an unrefreshed lock expires after DEV_TEAM_LOCK_TTL_MIN). A check-in's lock is
-    left alone."""
+    """A coordinator's command, or a running watch, means a live interactive coordinator: hold the coordinator lock as
+    owner and keep it fresh, so a check-in never routes beside it (an unrefreshed lock expires after
+    DEV_TEAM_LOCK_TTL_MIN). A check-in's lock is left alone."""
     ttl = float(os.environ.get("DEV_TEAM_LOCK_TTL_MIN", "30")) * 60
     try:
         holder, fresh = LOCK.read_text().strip(), time.time() - LOCK.stat().st_mtime < ttl
@@ -1711,8 +1601,7 @@ def hold_lock():
 
 
 def watch(minutes):
-    reg = load()
-    run = bind(reg)
+    bind(load())
     end, limit, board = time.time() + minutes * 60, size_limit(), board_on()
     flagged_file = STATE / "size-flagged.txt"
     last, since, active = {}, {}, {}
@@ -1723,15 +1612,13 @@ def watch(minutes):
         is_open, value, flip = hours_now()
         if is_open != was_open:
             return print(hours_event(is_open, value, flip, active))
-        delivery, msgs = pending_batch(run)
-        if delivery:
-            return show_batch(reg, run, delivery, msgs)
-        missed = unconfirmed_nudges()
-        if missed:
-            return print("\n".join(missed))
+        reg = load()
+        msgs = unhandled(reg) or []
+        if any(map(untold, msgs)):
+            print("MAIL | Orca could not tell you about a report (text typed in your terminal and not sent, or a prompt open):")
+            return show(reg, msgs)
         now = time.time()
         if now >= next_active:
-            reg = load()
             active = {home: h for home, h in reg["homes"].items() if h.get("dispatch") and not h.get("asleep") and working(h)}
             next_active = now + 120
         if now >= next_size:
@@ -1807,7 +1694,7 @@ def cmd_hook(argv):
         return  # a peer's session, or another session beside the coordinator
     lines = [g for g in [board_guard()] if g]
     if peers and coordinator and reg.get("run"):
-        lines += peer_lines(reg)
+        lines += peer_lines(reg, mode)
         is_open, value, flip = hours_now()
         if not is_open and mode == "prompt":  # a note, never a reason to send the turn back
             lines.append(f"Outside working hours ({value}; open again {flip}): the team starts nothing on its own. "
@@ -1821,11 +1708,21 @@ def cmd_hook(argv):
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}))
 
 
-def peer_lines(reg):
-    run = reg["run"]
-    orca("orchestration", "run-use", "--id", run)
-    delivery, msgs = pending_batch(run)
-    msgs = [m for m in msgs if m.get("type") != "heartbeat"] if delivery else []
+def watch_reason():
+    """What in this project only a running watch does, or None. Everywhere else a watch is worth having, not required."""
+    if hours_now()[2]:
+        return "only it sees working hours end"
+    if (ws_root() / "standards" / "checkins.md").exists():
+        return "it keeps check-ins from routing beside you"
+    return None
+
+
+def peer_lines(reg, mode):
+    why = too_old(orca_version())
+    if why:
+        return [why] if mode == "prompt" else []
+    orca("orchestration", "run-use", "--id", reg["run"])
+    msgs = unhandled(reg) or []
     who = names(reg)
     asks = [m for m in msgs if m.get("type") in ("question", "escalation")]
     lines = []
@@ -1835,13 +1732,15 @@ def peer_lines(reg):
     if len(msgs) > len(asks):
         lines += ["Peer reports not handled yet:"] + ["  " + describe(who, m) for m in msgs if m not in asks]
     if msgs:
-        mark_seen(msgs)
+        record_prs(reg, msgs)
         lines.append(f"Handle each (a question relayed to the Owner counts once it is on your Waiting on you list), then "
-                     f"acknowledge: {PLUGIN}/bin/peer ack {delivery}")
-    busy_homes = [home for home, h in sorted(reg["homes"].items()) if h.get("dispatch") and not h.get("asleep") and working(h)]
-    if busy_homes and not watcher_running():
-        lines.append(f"{len(busy_homes)} peer task(s) in flight ({', '.join(busy_homes)}) and no watcher: start "
-                     f"`{PLUGIN}/bin/peer watch 240` in the background so their reports wake you.")
+                     f"acknowledge: {PLUGIN}/bin/peer ack {msgs[-1]['id']}")
+    reason = None if watcher_running() else watch_reason()
+    busy_homes = [home for home, h in sorted(reg["homes"].items())
+                  if h.get("dispatch") and not h.get("asleep") and working(h)] if reason else []
+    if busy_homes:
+        lines.append(f"{len(busy_homes)} peer task(s) in flight ({', '.join(busy_homes)}) and no watch: {reason}. Start "
+                     f"`{PLUGIN}/bin/peer watch 240` in the background.")
     return lines
 
 
@@ -1933,13 +1832,15 @@ def cmd_team(argv):
     save(reg)
 
 
-CMDS = {"dispatch": cmd_dispatch, "tell": cmd_tell, "nudge": cmd_nudge, "switch": cmd_switch, "sleep": cmd_sleep, "release": cmd_sleep,
+CMDS = {"dispatch": cmd_dispatch, "tell": cmd_tell, "switch": cmd_switch, "sleep": cmd_sleep, "release": cmd_sleep,
         "adopt": cmd_adopt, "watch": cmd_watch, "pending": cmd_pending, "ack": cmd_ack, "pr": cmd_pr, "prs": cmd_prs,
         "sizes": cmd_sizes, "limits": cmd_limits, "list": cmd_list, "team": cmd_team, "board-stamp": cmd_board_stamp,
         "hook": cmd_hook, "wrap-up": cmd_wrap_up}
 
 # What a peer may run itself: reading the team's state, and the hooks every session runs. The rest act for the coordinator.
-PEER_OK = {"sizes", "limits", "list", "prs", "hook", "nudge"}
+PEER_OK = {"sizes", "limits", "list", "prs", "hook"}
+# What works on any Orca: these read no worker or mail record. The hook says it itself, without failing the prompt.
+ANY_ORCA = {"sizes", "limits", "pr", "board-stamp", "hook"}
 
 
 def peer_home():
@@ -1954,4 +1855,6 @@ if __name__ == "__main__":
     if sys.argv[1] not in PEER_OK and (home := peer_home()):
         die(f"this is {home}'s terminal: `peer {sys.argv[1]}` is the coordinator's. To reach another peer, send the "
             "coordinator a status message saying who it is for and what to tell them; it passes it on.")
+    if sys.argv[1] not in ANY_ORCA and (why := too_old(orca_version())):
+        die(why)
     CMDS[sys.argv[1]](sys.argv[2:])

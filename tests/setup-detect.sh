@@ -20,7 +20,7 @@ esac
 EOF
 printf '#!/bin/bash\n[ "$1 $2" = "auth status" ] && echo "$FAKE_CLAUDE_AUTH"\n' > "$T/bin/claude"
 printf '#!/bin/bash\n[ "$1" = --version ] && echo "Docker version 27.0.1, build x" && exit\n[ -n "$FAKE_DOCKER_UP" ] && echo 27.0.1\n' > "$T/bin/docker"
-printf '#!/bin/bash\necho "1.2.3"\n' > "$T/orca-bin/orca"
+printf '#!/bin/bash\necho "${FAKE_ORCA:-1.4.280}"\n' > "$T/orca-bin/orca"
 printf '#!/bin/sh\necho "python3: not found" >&2; exit 127\n' > "$T/nopy/python3"
 chmod +x "$T"/bin/* "$T/orca-bin/orca" "$T/nopy/python3"
 BASE="$T/bin:/usr/bin:/bin"
@@ -127,6 +127,10 @@ detect "$T/empty" "${ORCA[@]}" FAKE_CLAUDE_AUTH='{ "authMethod": "claude.ai", "s
 ok "in Orca on Pro: in-conversation"                 'q "d[\"claude\"][\"plan\"]==\"pro\" and d[\"suggest\"][\"runtime\"][\"value\"]==\"in-conversation\""'
 detect "$T/empty" "${ORCA[@]}" FAKE_CLAUDE_AUTH='{ "authMethod": "api_key" }'
 ok "in Orca with an API key: small"                  'q "d[\"claude\"][\"plan\"]==\"api\" and d[\"suggest\"][\"runtime\"][\"value\"]==\"orca-small\""'
+detect "$T/empty" "${ORCA[@]}" FAKE_ORCA=1.4.99 FAKE_CLAUDE_AUTH="$A"
+ok "an older Orca: in-conversation, says to update"  'q "d[\"suggest\"][\"runtime\"][\"value\"]==\"in-conversation\" and \"check-ins\" not in d[\"suggest\"][\"extras\"][\"available\"] and any(\"Orca 1.4.99 is older\" in n for n in d[\"notices\"])"'
+detect "$T/empty" "${ORCA[@]}" FAKE_ORCA=1.5.0 FAKE_CLAUDE_AUTH="$A"
+ok "a newer Orca is fine"                            'q "d[\"suggest\"][\"runtime\"][\"value\"]==\"orca-large\" and not any(\"older\" in n for n in d[\"notices\"])"'
 detect "$T/empty" PATH="$T/nopy:$T/orca-bin:$BASE" ORCA_TERMINAL_HANDLE=term_1 FAKE_GH_LOGGED_IN=1 FAKE_CLAUDE_AUTH="$A"
 ok "no python3: in-conversation, says why"           'q "d[\"suggest\"][\"runtime\"][\"value\"]==\"in-conversation\" and \"python3\" not in d[\"machine\"][\"tools\"]"'
 ok "no python3: board and check-ins unavailable"    'q "d[\"suggest\"][\"extras\"][\"available\"]==[] and len(d[\"suggest\"][\"extras\"][\"unavailable\"])==2 and any(\"Python 3.9\" in n for n in d[\"notices\"])"'

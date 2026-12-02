@@ -9,7 +9,7 @@ Your own session becomes the **coordinator**. It routes work, checks gates, keep
 
 ## Turn it on
 
-Add one line to the dev-team section of `CLAUDE.md`:
+You need Orca 1.4.280 or newer. Add one line to the dev-team section of `CLAUDE.md`:
 
 ```
 - **Runtime: Orca.** Roles run as top-level Orca peers per the dev-team `workflow/orca.md`; never spawn subagents. Team model: opus. Fallback model: sonnet. Advisor: none. Peer size limit: 400k. Worktree cards: off.
@@ -51,7 +51,7 @@ To change the line, edit it and run `peer switch` in the same turn, which moves 
 
 ## The coordinator's loop
 
-The coordinator runs the team through `peer`, a helper around Orca's commands. Between turns it waits on `peer watch`, which costs no tokens, and wakes when a peer sends a message or needs help: stopped on an error or a usage limit, past its size limit, or working with an unchanged screen for 20 minutes. A failing check or a conflict on a team PR whose owner is idle wakes it too, and goes back to that owner. Plugin hooks keep the coordinator from going idle while anything is unhandled. It never holds its turn on a wait: launches and closes run in the background, and `peer tell` nudges a peer in the background, so it can keep answering you.
+The coordinator runs the team through `peer`, a helper around Orca's commands. Between turns it does nothing: Orca wakes it when a peer sends a message. Beside that it keeps `peer watch` running, which costs no tokens and wakes it when a peer needs help: stopped on an error or a usage limit, past its size limit, or working with an unchanged screen for 20 minutes. A failing check or a conflict on a team PR whose owner is idle wakes it too, and goes back to that owner. Plugin hooks keep the coordinator from going idle while anything is unhandled. It never holds its turn on a wait: launches and closes run in the background, so it can keep answering you.
 
 ## Sharing the machine
 

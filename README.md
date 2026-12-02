@@ -13,7 +13,7 @@ A [Claude Code](https://code.claude.com) plugin that runs feature work the way a
 
 Run both inside your project and pick **Install for you, in this repo only (local scope)**. User scope would load the plugin into every session in every project. Then ask Claude to `set up dev-team in this project` ([Get started](https://j-t-mcc.github.io/dev-team/getting-started/)).
 
-You need macOS or Linux (WSL on Windows) and git. Orca, the Owner board, check-ins and the audit also need Python 3.9+, and Orca and the board need the GitHub CLI (`gh`).
+You need macOS or Linux (WSL on Windows) and git. Orca, the Owner board, check-ins and the audit also need Python 3.9+, and Orca (1.4.280 or newer) and the board need the GitHub CLI (`gh`).
 
 ## How it works
 

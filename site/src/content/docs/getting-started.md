@@ -14,7 +14,7 @@ In Claude Code, inside your project:
 
 Pick **Install for you, in this repo only (local scope)**. The first choice, user scope, loads the plugin into every session in every project. From a shell, `claude plugin install dev-team@dev-team --scope local` skips the menu.
 
-You need macOS or Linux (WSL on Windows) and git. The [Orca runtime](/dev-team/orca/), [Owner board](/dev-team/board/), [check-ins](/dev-team/checkins/) and [audit](/dev-team/costs/#the-audit) also need Python 3.9+, and Orca and the board need the GitHub CLI (`gh`).
+You need macOS or Linux (WSL on Windows) and git. The [Orca runtime](/dev-team/orca/), [Owner board](/dev-team/board/), [check-ins](/dev-team/checkins/) and [audit](/dev-team/costs/#the-audit) also need Python 3.9+, and Orca (1.4.280 or newer) and the board need the GitHub CLI (`gh`).
 
 ## Set up the project
 
