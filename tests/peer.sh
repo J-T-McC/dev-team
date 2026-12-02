@@ -479,7 +479,7 @@ state start_fail false; state stage '"settled"'
 
 state orphan_on_close true
 run sleep dt-dev-1
-ok "an orphaned terminal counts as closed" '[[ $OUT == *"dt-dev-1: asleep"* ]] && [[ $OUT != *"did not close"* ]] && [ "$(home dt-dev-1 terminal)" = None ]'
+ok "a closed terminal Orca lists as orphaned counts as closed" '[[ $OUT == *"dt-dev-1: asleep"* ]] && [[ $OUT != *"did not close"* ]] && [ "$(home dt-dev-1 terminal)" = None ]'
 
 state orphan_on_close false; state close_lag 2
 setreg 'r["homes"]["dt-dev-1"].update(terminal="term_x", asleep=False)'; fake 's["terminals"]["term_x"]={"open": True, "path": "/wt/x"}'
@@ -502,10 +502,25 @@ ok "a peer can still read the team"        '[ $RC = 0 ] && [[ $OUT == *"dt-dev-1
 setreg 'r["homes"]["dt-dev-1"].update(terminal=None, asleep=True)'
 state orphan_on_close false
 run dispatch dt-dev-1 senior-developer "T04"
-state stage '"settled"'; fake "s['orphaned'] = ['$(home dt-dev-1 terminal)']"
+state stage '"settled"'; TD=$(home dt-dev-1 terminal); fake "s['orphaned'] = ['$TD']"
 run list
-ok "list clears an orphaned terminal"      '[[ $OUT == *"dt-dev-1"*"asleep"* ]] && [ "$(home dt-dev-1 terminal)" = None ]'
-state orphaned '[]'
+ok "list keeps a live session no tab shows" '[[ $OUT == *"dt-dev-1"*"idle"* ]] && [ "$(home dt-dev-1 terminal)" = "$TD" ]'
+run dispatch --keep dt-dev-1 senior-developer "Fix findings"
+ok "--keep continues it"                   '[ $RC = 0 ] && ! launched'
+state stage '"settled"'
+run dispatch dt-dev-1 senior-developer "T04b"
+ok "a fresh dispatch closes it first"      '[ $RC = 0 ] && called "\"terminal\", \"close\", \"--terminal\", \"$TD\"" && [ "$(home dt-dev-1 terminal)" != "$TD" ]'
+state stage '"settled"'; TD=$(home dt-dev-1 terminal); fake "s['orphaned'] = ['$TD']; s['terminals']['$TD']['dead'] = True"
+run list
+ok "list clears one that is closed"        '[[ $OUT == *"dt-dev-1"*"asleep"* ]] && [ "$(home dt-dev-1 terminal)" = None ]'
+state orphaned '[]'; state no_tab true
+run dispatch dt-dev-1 senior-developer "T04c"
+ok "a session Orca opens without a tab gets its task" '[ $RC = 0 ] && [[ $OUT == *"dispatched dt-dev-1"* ]] && [ "$(home dt-dev-1 worktree)" = /wt/a ]'
+state no_tab false; state stage '"settled"'; state dies_on_start true
+run dispatch dt-dev-1 senior-developer "T04d"
+NEW=$(fake "print('term_%d' % s['nt'])")
+ok "a terminal that is gone at once leaves no stray" '[ $RC = 1 ] && [[ $OUT == *"dispatch again" ]] && called "\"close\", \"--terminal\", \"$NEW\"" && ! called worker-start'
+state dies_on_start false
 run dispatch dt-dev-1 senior-developer "T05"
 state stage '"settled"'
 shows "$(home dt-dev-1 terminal)" "✻ Working… (esc to interrupt) · ← 1 agent
@@ -684,6 +699,24 @@ run team --create
 ok "team --create again makes nothing"     '[ $RC = 0 ] && ! called "\"worktree\", \"create\""'
 run dispatch dt-dev-2 senior-developer "Implement T02" --worktree new-top-level --name dt-dev-2
 ok "first dispatch reuses the made worktree" '[ $RC = 0 ] && ! called "\"worktree\", \"create\"" && launched | grep -q "\"path:/wt/dt-dev-2\""'
+# a home first set up somewhere else, the main checkout say, moves to a worktree of its own when a dispatch names one
+setreg "r['homes']['dt-reviewer'].update(worktree='$PWD', own=None, labelled=None)"
+run team --create
+ok "team --create says how to move it"     '[ $RC = 0 ] && ! called "\"worktree\", \"create\"" && [[ $OUT == *"dt-reviewer: stays in "*"--worktree new-top-level --name dt-reviewer"* ]]'
+state taken '["dt-reviewer", "dt-product"]'
+run dispatch dt-reviewer reviewer "Review PR 1" --worktree new-top-level --name dt-reviewer
+ok "a dispatch moves it, whatever name Orca gives" '[ $RC = 0 ] && launched | grep -q "\"path:/wt/dt-reviewer-2\"" && [ "$(home dt-reviewer worktree)" = /wt/dt-reviewer-2 ]'
+ok "and the new worktree shows its name"   'called "\"path:/wt/dt-reviewer-2\", \"--display-name\""'
+state stage '"settled"'
+run dispatch dt-reviewer reviewer "Review PR 2" --worktree new-top-level --name dt-reviewer
+ok "the next one reuses it"                '[ $RC = 0 ] && ! called "\"worktree\", \"create\"" && launched | grep -q "\"path:/wt/dt-reviewer-2\""'
+state stage '"settled"'; state dies_on_start true
+setreg 'r["homes"].pop("dt-product")'
+run dispatch dt-product product-manager "Intake" --worktree new-top-level --name dt-product
+ok "a failed launch keeps the worktree it made" '[ $RC = 1 ] && [[ $OUT == *"without --worktree" ]] && [ "$(home dt-product worktree) $(home dt-product asleep)" = "/wt/dt-product-2 True" ]'
+state dies_on_start false; state taken '[]'
+run dispatch dt-product product-manager "Intake"
+ok "and the retry uses it"                 '[ $RC = 0 ] && ! called "\"worktree\", \"create\"" && launched | grep -q "\"path:/wt/dt-product-2\""'
 run team --rename dt-dev-2 Sandra
 ok "rename: the new name, on the worktree too" '[ "$(home dt-dev-2 name)" = Sandra ] && called "\"--display-name\", \"Sandra · developer\""'
 run team --rename dt-dev-2 "two words"

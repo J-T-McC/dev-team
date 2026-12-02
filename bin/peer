@@ -429,11 +429,12 @@ def on(h):
 
 
 def term_info(h):
-    """The home's terminal metadata (agentIdentity, worktreePath, …), or {} when it is gone — closed, or orphaned."""
+    """The home's terminal metadata (agentIdentity, worktreePath, …), or {} when it is gone. Orca keeps listing a closed
+    terminal, as orphaned and disconnected; orphaned alone is a live session that no tab shows at the moment."""
     term = (h or {}).get("terminal")
     d, _ = orca("terminal", "show", "--terminal", term, *on(h)) if term else ({}, "")
     t = (find(d, "terminal") or {}) if d.get("ok") else {}
-    return {} if t.get("orphaned") else t
+    return {} if t.get("orphaned") and not t.get("connected") else t
 
 
 def screen(h):
@@ -629,11 +630,10 @@ BASE_ROLES = ("product-manager", "designer", "principal-engineer", "reviewer")
 
 
 def refresh_worktree(home, path):
-    """Before a BASE_ROLES task, the home's own worktree (named after the home, as Team setup makes them) moves to the
-    default branch's latest commit, so the new session loads the current CLAUDE.md and reads current code
-    (workflow/orca-recommended.md § Roles and git). Left alone with uncommitted changes, or with
-    commits that are on no remote branch and not in the default branch."""
-    if Path(path).name != home or not Path(path).is_dir():
+    """Before a BASE_ROLES task, the home's own worktree moves to the default branch's latest commit, so the new session
+    loads the current CLAUDE.md and reads current code (workflow/orca-recommended.md § Roles and git). Left alone with
+    uncommitted changes, or with commits that are on no remote branch and not in the default branch."""
+    if not Path(path).is_dir():
         return None
     g = lambda *a: git("-C", path, *a)
     if subprocess.run(["git", "-C", path, "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
@@ -696,7 +696,7 @@ def close_session(home, h):
     term = h.get("terminal")
     if not term:
         return None
-    if not term_info(h):  # closed or orphaned already, maybe with its MCP servers still running
+    if not term_info(h):  # closed already, maybe with its MCP servers still running
         h["terminal"] = None
         cleanup(home, h, term)
         return None
@@ -753,6 +753,20 @@ def new_worktree(sel, name, base):
     return "path:" + path
 
 
+def own_worktree(home, h):
+    """Whether the home's worktree was made for it, not shared: the main checkout, or one from an earlier layout. Orca
+    adds a number to a name that is taken, so `own` remembers the one peer made."""
+    path = (h or {}).get("worktree")
+    return bool(path) and (Path(path).name == home or h.get("own") == path)
+
+
+def sleeping_home(role, name, path, own):
+    """A home with a worktree and no session yet."""
+    return {"role": role, "terminal": None, "worktree": path, "dispatch": None, "title": "",
+            "since": time.strftime("%Y-%m-%d %H:%M"), "asleep": True, "env": None, "name": name,
+            "own": path if own else None}
+
+
 def pick_name(reg):
     taken = {h.get("name") for h in reg["homes"].values()}
     return random.choice([n for n in NAMES if n not in taken] or NAMES)
@@ -763,9 +777,9 @@ def label(home, h):
 
 
 def label_worktree(home, h):
-    """A home's own worktree (named after it, as Team setup makes them) shows the home's name and role in Orca."""
+    """A home's own worktree shows the home's name and role in Orca."""
     path = h.get("worktree")
-    if h.get("env") or not path or Path(path).name != home or h.get("labelled") == path:
+    if h.get("env") or not own_worktree(home, h) or h.get("labelled") == path:
         return
     d, _ = orca("worktree", "set", "--worktree", "path:" + path, "--display-name", label(home, h))
     if d.get("ok"):
@@ -883,8 +897,8 @@ def cmd_dispatch(argv):
             "Orca's recovery guide (worker-stop, then worker-abandon if it reports stop_unknown).")
     wt = val.get("--worktree")
     name = (h or {}).get("name") or pick_name(reg)
-    if h and h.get("worktree") and not env and wt == "new-top-level" and val.get("--name") == home:
-        wt = None  # `peer team --create` made it already: reuse it
+    if own_worktree(home, h) and not env and wt == "new-top-level" and val.get("--name") == home:
+        wt = None  # made already, by `peer team --create` or an earlier dispatch: reuse it
     model, effort, flags = (h or {}).get("model"), (h or {}).get("effort"), []
     version, sel = (h or {}).get("orca"), (h or {}).get("worktree_sel")
     if "--keep" in on_:
@@ -925,7 +939,7 @@ def cmd_dispatch(argv):
             save(reg)
             die(why)
         if not env and h and h.get("worktree") and wt in (None, "path:" + h["worktree"]):
-            if role in BASE_ROLES:
+            if role in BASE_ROLES and own_worktree(home, h):
                 notes.append(refresh_worktree(home, h["worktree"]))
             notes.append(sync_plugin(home, h["worktree"]))
         for n in filter(None, notes):
@@ -940,13 +954,20 @@ def cmd_dispatch(argv):
             # A fresh session per task, launched with the pinned settings: a new terminal, so new MCP servers,
             # settings, and plugin updates load too, and a shell from before an Orca update is never reused.
             cmd = shlex.join(shlex.split(os.environ.get("DEV_TEAM_CLAUDE", "claude")) + flags)
-            d, raw = orca("terminal", "create", "--worktree",
-                          new_worktree(target, val.get("--name"), val.get("--base-branch")),
+            dest = new_worktree(target, val.get("--name"), val.get("--base-branch"))
+            if dest != target:  # recorded now, so a launch that fails leaves a home to wake, not a second worktree
+                h = reg["homes"][home] = dict(h or {}, **sleeping_home(role, name, dest[len("path:"):],
+                                                                       val.get("--name") == home))
+                save(reg)
+            d, raw = orca("terminal", "create", "--worktree", dest,
                           "--title", label(home, {"name": name, "role": role}), "--command", cmd)
             term = find(d, "handle") or die("terminal create failed:\n" + raw[:800], 1)
             orca("terminal", "wait", "--terminal", term, "--for", "tui-idle", "--timeout-ms", "90000")
-            path = term_info({"terminal": term}).get("worktreePath") or \
-                die(f"cannot tell the worktree of the new terminal {term}", 1)
+            path = term_info({"terminal": term}).get("worktreePath")
+            if not path:
+                orca("terminal", "close", "--terminal", term)
+                die(f"Orca can't say which worktree the new terminal {term} is in, so it was closed and no task was "
+                    "started: dispatch again" + (", without --worktree" if dest != target else ""), 1)
             version = orca_version()
             place = ["--terminal", term, "--worktree", "path:" + path]
         # Recorded before worker-start, so a failed start still leaves the new session closable.
@@ -984,7 +1005,7 @@ def cmd_dispatch(argv):
         "since": time.strftime("%Y-%m-%d %H:%M"), "model": model, "effort": effort, "asleep": False,
         "env": env, "worktree_sel": sel if env else None, "orca": version,
         "once": any(once) if mode != "keep" else (h or {}).get("once", False),
-        "name": name, "labelled": reg["homes"].get(home, {}).get("labelled"),
+        "name": name, "labelled": reg["homes"].get(home, {}).get("labelled"), "own": (h or {}).get("own"),
     }
     save(reg)
     if (w.get("dispatch") or {}).get("status") == "failed" or (w.get("worker") or {}).get("state") == "failed":
@@ -1808,13 +1829,15 @@ def cmd_team(argv):
             die("the dev-team section has no Team setup § Homes rule naming the homes; /dev-team:orca recommended "
                 "writes one. Without it, each home is made by its first dispatch.")
         for home in named:
-            if (reg["homes"].get(home) or {}).get("worktree"):
+            h = reg["homes"].get(home)
+            if h and (h.get("env") or h.get("worktree")):
+                if not h.get("env") and not own_worktree(home, h):
+                    print(f"{home}: stays in {h['worktree']}; its next dispatch moves it to its own worktree with "
+                          f"--worktree new-top-level --name {home}")
                 continue
             role = home_role(home) or die(f"{home}: can't tell its role from the name; its first dispatch makes it")
             path = new_worktree("new-top-level", home, None)[len("path:"):]
-            reg["homes"][home] = {"role": role, "terminal": None, "worktree": path, "dispatch": None, "title": "",
-                                  "since": time.strftime("%Y-%m-%d %H:%M"), "asleep": True, "env": None,
-                                  "name": pick_name(reg)}
+            reg["homes"][home] = sleeping_home(role, pick_name(reg), path, True)
             label_worktree(home, reg["homes"][home])
             save(reg)
             print(f"{home}: made {path}; no session until its first task")

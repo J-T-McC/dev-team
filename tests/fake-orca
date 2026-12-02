@@ -3,7 +3,8 @@
 
 state.json: stage (running|settled) of the current dispatch, terminals (open, worktree, command), each terminal's screen
             (screens, else screen), the Orca version (1.4.280 unless set; no_version: status reports none), orphaned
-            terminals, close_drops (closes lost) and close_disconnects (a closed terminal stays listed, disconnected),
+            terminals (no tab shows them; no_tab: every terminal), dies_on_start (a new terminal is gone at once), taken
+            (worktree names in use, so Orca adds a number), close_drops (closes lost) and close_disconnects (a closed terminal stays listed, disconnected),
             start_fail (worker-start fails at agent readiness), and recheck_fail (the dispatch reads failed after a
             ready start). worker-start --on starts a remote terminal itself (rterm_N).
             runs: the Runs that exist; run_gone deletes them all. mail: messages, with sequence, read and delivered_at
@@ -112,11 +113,11 @@ if cmd == ["orchestration", "check"]:
 if cmd in (["orchestration", "send"], ["orchestration", "reply"]):
     out({"messageId": "msg_sent", **({"warnings": [s["held"]]} if s.get("held") else {})})
 if cmd == ["worktree", "create"]:
-    out({"worktree": {"path": "/wt/" + arg("--name")}})
+    out({"worktree": {"path": "/wt/" + arg("--name") + ("-2" if arg("--name") in s.get("taken", []) else "")}})
 if cmd == ["terminal", "create"]:
     s["nt"] += 1
     h = f"term_{s['nt']}"
-    s["terminals"][h] = {"open": True, "path": path_of(arg("--worktree")), "command": arg("--command")}
+    s["terminals"][h] = {"open": not s.get("dies_on_start"), "path": path_of(arg("--worktree")), "command": arg("--command")}
     out({"terminal": {"handle": h}})
 t = s["terminals"].get(term) or {}
 if cmd == ["terminal", "show"]:
@@ -127,14 +128,16 @@ if cmd == ["terminal", "show"]:
     if not t.get("open") and not s.get("stay_open"):
         out({"error": "terminal_not_found"}, ok=False)
     out({"terminal": {"handle": term, "agentIdentity": "claude", "worktreePath": t.get("path"),
-                      "orphaned": term in s.get("orphaned", []), **({"connected": False} if t.get("dead") else {})}})
+                      "orphaned": term in s.get("orphaned", []) or bool(s.get("no_tab")),
+                      "connected": not t.get("dead")}})
 if cmd == ["terminal", "close"]:
     if term in s["terminals"] and s.get("close_drops"):  # a close sent as the session exits, lost
         s["close_drops"] -= 1
     elif term in s["terminals"] and s.get("close_disconnects"):  # Orca keeps listing it, disconnected, no PTY
         s["terminals"][term]["dead"] = True
     elif term in s["terminals"] and s.get("orphan_on_close"):
-        s.setdefault("orphaned", []).append(term)  # Orca keeps showing it, as orphaned
+        s["terminals"][term]["dead"] = True  # Orca keeps showing it, as orphaned and disconnected
+        s.setdefault("orphaned", []).append(term)
     elif term in s["terminals"] and s.get("close_lag"):
         s["terminals"][term]["lag"] = s["close_lag"]
     elif term in s["terminals"] and not s.get("stay_open"):
