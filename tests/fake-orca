@@ -1,28 +1,30 @@
 #!/usr/bin/env python3
 """A stand-in for the orca CLI, for tests/peer.sh. State and a call log live in $FAKE_ORCA_DIR.
 
-state.json: stage (running|settled) of the current dispatch, inbox batches, terminals (open, worktree, command),
-            each terminal's screen (screens, else screen), what a plain `terminal send` prints, the Orca version,
-            orphaned terminals, close_drops (closes lost) and close_disconnects (a closed terminal stays listed,
-            disconnected), start_fail (worker-start fails at agent readiness), and recheck_fail (the dispatch
-            reads failed after a ready start). worker-start --on starts a remote terminal itself (rterm_N).
-            From version 1.4.280, worker-show and check are concise unless --full; before it, --full is refused.
-            From 1.4.280 (or with consume), a plain check marks its batch read and --ack does nothing; --peek reads
-            without marking; arrive_on_take is a message that arrives with the first plain check; check_fail fails
-            a plain check. no_version:
-            status reports no version.
+state.json: stage (running|settled) of the current dispatch, terminals (open, worktree, command), each terminal's screen
+            (screens, else screen), the Orca version (1.4.280 unless set; no_version: status reports none), orphaned
+            terminals, close_drops (closes lost) and close_disconnects (a closed terminal stays listed, disconnected),
+            start_fail (worker-start fails at agent readiness), and recheck_fail (the dispatch reads failed after a
+            ready start). worker-start --on starts a remote terminal itself (rterm_N).
+            runs: the Runs that exist; run_gone deletes them all. mail: messages, with sequence, read and delivered_at
+            (unset: Orca has not told the recipient). `inbox` lists them newest first and marks nothing; a plain `check`
+            returns the unread ones and marks them read; arrive_on_take is a message that arrives with the first plain
+            check. held: the warning a send comes back with. mail_fail: inbox fails.
+            An Orca before 1.4.280 refuses --full.
 calls.log:  one JSON argv array per call.
 """
-import json, os, sys
+import fcntl, json, os, sys
 
 D = os.environ["FAKE_ORCA_DIR"]
+LOCKED = open(os.path.join(D, "lock"), "w")
+fcntl.flock(LOCKED, fcntl.LOCK_EX)  # commands run side by side; held until this call exits
 STATE = os.path.join(D, "state.json")
 JSON = "--json" in sys.argv
 argv = [a for a in sys.argv[1:] if a != "--json"]
 with open(os.path.join(D, "calls.log"), "a") as f:
     f.write(json.dumps(argv, ensure_ascii=False) + "\n")
 s = json.load(open(STATE)) if os.path.exists(STATE) else {}
-for k, v in {"n": 0, "nt": 0, "stage": "running", "batches": [], "dispatches": {}, "terminals": {}, "screens": {}}.items():
+for k, v in {"n": 0, "nt": 0, "stage": "running", "mail": [], "runs": [], "dispatches": {}, "terminals": {}, "screens": {}}.items():
     s.setdefault(k, v)
 
 
@@ -36,6 +38,13 @@ def out(result=None, ok=True):
     sys.exit(0 if ok else 1)
 
 
+def error(code, message):
+    json.dump(s, open(STATE, "w"))
+    print(json.dumps({"ok": False, "error": {"code": code, "message": message}}))
+    print(f"error: {code}: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
 def path_of(sel):
     return sel[5:] if sel.startswith("path:") else "/wt/" + sel
 
@@ -46,11 +55,19 @@ def screen(term):
 
 cmd = argv[:2]
 term = arg("--terminal")
+VERSION = tuple(int(n) for n in s.get("version", "1.4.280").split("."))
+if "--full" in argv and VERSION < (1, 4, 280):
+    error("invalid_argument", "Unknown flag --full")
+if s.pop("run_gone", None):
+    s["runs"] = []
 if cmd == ["orchestration", "run-create"]:
-    out({"run": {"id": "run_0a1b2c"}})
-VERSION = tuple(int(n) for n in s.get("version", "1.0.0").split("."))
+    s["runs"].append("run_0a1b2c" + ("" if not s.get("made") else str(s["made"])))
+    s["made"] = s.get("made", 0) + 1
+    out({"run": {"id": s["runs"][-1]}})
+if cmd == ["orchestration", "run-use"] and arg("--id") not in s["runs"]:
+    error("run_not_found", f"Run {arg('--id')} was not found.")
 if cmd == ["status"]:
-    out({"runtime": {"state": "ready", **({} if s.get("no_version") else {"appVersion": s.get("version", "1.0.0")})}})
+    out({"runtime": {"state": "ready", **({} if s.get("no_version") else {"appVersion": s.get("version", "1.4.280")})}})
 if cmd == ["orchestration", "worker-start"]:
     if s.get("start_fail"):
         out({"failedStage": "agent_readiness"}, ok=False)
@@ -70,14 +87,8 @@ if cmd == ["orchestration", "worker-start"]:
 if cmd == ["orchestration", "worker-show"]:
     d = s["dispatches"].get(arg("--dispatch"), {})
     failed = s.get("recheck_fail")
-    if VERSION < (1, 4, 280) and "--full" in argv:  # an Orca from before the concise view
-        print(json.dumps({"ok": False, "error": {"code": "invalid_argument", "message": "Unknown flag --full"}}))
-        sys.exit(1)
-    if VERSION >= (1, 4, 280) and "--full" not in argv:  # the concise view: flat
-        stage = "agent_readiness" if s.get("ready_fail") else "settled" if failed else s["stage"]
-        out({"dispatchId": arg("--dispatch"), "stage": stage, "terminal": d.get("terminal"),
-             "state": "failed" if failed or s.get("ready_fail") else "succeeded" if stage == "settled" else "ready",
-             "workspace": "repo1::" + d.get("path", ""), **({"lastError": "terminal already owns an active dispatch"} if failed else {})})
+    if not d:
+        error("dispatch_not_found", f"Worker Dispatch {arg('--dispatch')} was not found.")
     if s.get("ready_fail"):
         out({"worker": {"stage": "agent_readiness", "state": "running", "agentTerminalHandle": d.get("terminal")},
              "projection": {"stage": {"detail": "agent_readiness"}, "worker": "failed"}})
@@ -85,30 +96,21 @@ if cmd == ["orchestration", "worker-show"]:
                     "agentTerminalHandle": d.get("terminal"), "worktreeId": "repo1::" + d.get("path", "")},
          "dispatch": {"status": "failed" if failed else "dispatched",
                       "lastFailure": json.dumps({"subject": "terminal already owns an active dispatch"}) if failed else None}})
+if cmd == ["orchestration", "inbox"]:
+    if s.get("mail_fail"):
+        error("runtime_unavailable", "Orca is busy or restarting.")
+    if arg("--run") and arg("--run") not in s["runs"]:
+        error("run_not_found", f"Run {arg('--run')} was not found.")
+    out({"messages": sorted(s["mail"], key=lambda m: -m["sequence"])[:int(arg("--limit") or 100)]})
 if cmd == ["orchestration", "check"]:
-    consumes = VERSION >= (1, 4, 280) or s.get("consume")
-
-    def shape(m):  # the concise view renames from_handle and leaves out the rest
-        if "--full" in argv or VERSION < (1, 4, 280):
-            return m
-        return {"from": m.get("from_handle", "").replace("dispatch:", ""), **{k: m[k] for k in ("id", "type", "subject", "body") if k in m}}
-    if arg("--ack"):
-        if not consumes:
-            s["batches"] = [b for b in s["batches"] if b["deliveryId"] != arg("--ack")]
-        out()
-    if "--peek" in argv:
-        out({"messages": [shape(m) for b in s["batches"] for m in b["messages"]]})
-    if consumes:  # a plain check marks the batch read; only the full record still names its delivery
-        if s.get("check_fail"):
-            out({"error": {"code": "consumer_fenced"}}, ok=False)
-        if not s["batches"]:
-            out({"messages": [], "count": 0})
-        b = s["batches"].pop(0)
-        if s.get("arrive_on_take"):
-            s["batches"].append({"deliveryId": "dlv_late", "messages": [s.pop("arrive_on_take")]})
-        full = {"deliveryId": b["deliveryId"], "deliveryAcknowledged": True} if "--full" in argv else {}
-        out({"messages": [shape(m) for m in b["messages"]], **full})
-    out(s["batches"][0] if s["batches"] else {})
+    took = [m for m in s["mail"] if not m.get("read")]
+    for m in took:
+        m["read"] = 1
+    if took and s.get("arrive_on_take"):
+        s["mail"].append(s.pop("arrive_on_take"))
+    out({"messages": took, "count": len(took)})
+if cmd in (["orchestration", "send"], ["orchestration", "reply"]):
+    out({"messageId": "msg_sent", **({"warnings": [s["held"]]} if s.get("held") else {})})
 if cmd == ["worktree", "create"]:
     out({"worktree": {"path": "/wt/" + arg("--name")}})
 if cmd == ["terminal", "create"]:
@@ -144,6 +146,6 @@ if cmd == ["terminal", "read"]:
         sys.exit(0)
     out({"terminal": {"tail": screen(term).split("\n")}})
 if cmd == ["terminal", "send"] and not JSON:
-    print(s.get("send_reply", "sent"))
+    print("sent")
     sys.exit(0)
 out()

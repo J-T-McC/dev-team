@@ -8,18 +8,13 @@ name=$1; hours=${2:-4}
 # New worker problems since the last run, in this project's team Run only: one Orca serves every project on the
 # machine. No Run yet means no peer has been dispatched here.
 run=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("run") or "")' "$STATE_DIR/peers.json" 2>/dev/null)
-# Orca 1.4.280 lists workers concisely unless asked for --full, a flag older Orcas refuse (bin/peer FULL_FROM).
-[ -n "$run" ] && full=$(orca status --json 2>/dev/null | python3 -I -c '
-import json, re, sys
-v = (json.load(sys.stdin).get("result") or {}).get("runtime", {}).get("appVersion") or ""
-print("--full" if tuple(map(int, re.findall(r"\d+", v)[:3])) >= (1, 4, 280) else "")' 2>/dev/null)
-[ -n "$run" ] && new=$(orca orchestration worker-list --run "$run" $full --json 2>/dev/null | python3 -I -c '
+# A row lists attention categories when it needs action. A finished worker whose terminal Orca can't vouch for has some
+# too, and needs none from us.
+[ -n "$run" ] && new=$(orca orchestration worker-list --run "$run" --json 2>/dev/null | python3 -I -c '
 import json, sys
 seen = set(open(sys.argv[1]).read().split()) if __import__("os").path.exists(sys.argv[1]) else set()
 rows = json.load(sys.stdin).get("result", {}).get("workers", [])
-# A full row nests projection.attention.requiresAction; a concise one lists attention categories only when it needs action.
-ids = [(r.get("projection") or r)["dispatchId"] for r in rows
-       if ((r["projection"]["attention"].get("requiresAction")) if r.get("projection") else r.get("attention"))]
+ids = [r["dispatchId"] for r in rows if r.get("attention") and r.get("state") != "succeeded"]
 fresh = [i for i in ids if i not in seen]
 open(sys.argv[1], "w").write("\n".join(seen | set(ids)))
 print(len(fresh))' "$STATE_DIR/$name.seen")

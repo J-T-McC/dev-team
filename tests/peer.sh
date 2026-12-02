@@ -45,6 +45,20 @@ reg()   { python3 -c 'import json,sys;r=json.load(open(".git/dev-team/peers.json
 home()  { reg "r['homes']['$1']['$2']"; }
 setreg() { python3 -c 'import json,sys;p=".git/dev-team/peers.json";r=json.load(open(p));exec(sys.argv[1]);json.dump(r,open(p,"w"))' "$1"; }
 fake()  { python3 -c 'import json,sys;p=sys.argv[1];s=json.load(open(p));exec(sys.argv[2]);json.dump(s,open(p,"w"))' "$T/orca/state.json" "$1"; }
+# mail <type> <id> <from> <subject> <body> [more row fields]: a message to the coordinator, sent just now, its note delivered
+mail()  { python3 - "$T/orca/state.json" "$@" <<'PY'
+import json, sys, time
+p, kind, mid, who, subject, body = sys.argv[1:7]
+s = json.load(open(p))
+now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+box = s.setdefault("mail", [])
+box.append({"id": mid, "type": kind, "from_handle": who, "subject": subject, "body": body, "read": 0, "created_at": now,
+            "delivered_at": now, "sequence": max([m["sequence"] for m in box], default=0) + 1,
+            **json.loads(sys.argv[7] if len(sys.argv) > 7 else "{}")})
+json.dump(s, open(p, "w"))
+PY
+}
+unread() { python3 -c 'import json,sys;print(sum(not m.get("read") for m in json.load(open(sys.argv[1]))["mail"]))' "$T/orca/state.json"; }
 prs()   { python3 -c 'import json,sys;p=sys.argv[1];s=json.load(open(p));exec(sys.argv[2]);json.dump(s,open(p,"w"))' "$T/prs.json" "$1"; }
 
 # dispatch: a new home, launched with the pinned settings
@@ -127,7 +141,7 @@ ok "sleep leaves a working peer awake"     '[[ $OUT == *"still working"* ]] && !
 state stage '"settled"'
 run sleep --idle
 ok "sleep --idle closes every idle peer"   '[[ $OUT == *"dt-dev-1: asleep"* ]] && [[ $OUT == *"dt-reviewer: asleep"* ]] && [ "$(home dt-dev-1 terminal)" = None ]'
-run tell dt-dev-1 "Install" "Yes" --wait
+run tell dt-dev-1 "Install" "Yes"
 ok "tell refuses a sleeping peer"          '[ $RC = 2 ] && [[ $OUT == *"asleep"* ]] && ! called "\"send\""'
 run dispatch --keep dt-dev-1 senior-developer "Fix"
 ok "--keep refuses a sleeping peer"        '[ $RC = 2 ] && ! called worker-start'
@@ -138,39 +152,26 @@ ok "dispatch wakes it in its worktree"     '[ $RC = 0 ] && [[ $OUT == *"(wake,"*
 
 # tell
 state stage '"settled"'
-run tell dt-dev-1 "Install" "Yes, install the build" --wait
+run tell dt-dev-1 "Install" "Yes, install the build"
 ok "tell refuses a settled peer"           '[ $RC = 2 ] && [[ $OUT == *"peer dispatch --keep"* ]] && ! called "\"send\""'
 state stage '"running"'
-run tell dt-dev-1 "Install" "Yes, install the build" --wait
-ok "tell mails the dispatch and nudges"    '[ $RC = 0 ] && called "\"--to\", \"dispatch:$(home dt-dev-1 dispatch)\"" && called "From coordinator: Install" && [[ $OUT == *"nudge delivered"* ]]'
-state send_reply '"accepted; retry with --retry-request 4f2a-9c; no turn start was observed"'; shows "$(home dt-dev-1 terminal)" "> From coordinator: Install"
-run tell dt-dev-1 "Install" "Yes" --wait
-ok "busy peer: nudge queued"               '[ $RC = 0 ] && [[ $OUT == *"nudge queued"* ]] && called "\"--retry-request\", \"4f2a-9c\""'
-shows "$(home dt-dev-1 terminal)" ""
-run tell dt-dev-1 "Install" "Yes" --wait
-ok "unconfirmed nudge exits 2"             '[ $RC = 2 ] && [[ $OUT == *"NUDGE NOT CONFIRMED"* ]]'
-waitfor() { for _ in $(seq 100); do eval "$1" && return 0; sleep 0.1; done; return 1; }
+run tell dt-dev-1 "Install" "Yes, install the build"
+ok "tell mails the dispatch; Orca wakes it" '[ $RC = 0 ] && called "\"--to\", \"dispatch:$(home dt-dev-1 dispatch)\"" && [[ $OUT == "sent; Orca wakes dt-dev-1 to read it" ]]'
+ok "and types nothing into its terminal"   '! called "\"terminal\", \"send\""'
+state held '"Queued. dt-dev-1 is at a prompt that needs a person; delivery is held while it stays open."'
 run tell dt-dev-1 "Install" "Yes"
-ok "tell returns at once; the nudge runs in the background" '[ $RC = 0 ] && [[ $OUT == *"nudging dt-dev-1 in the background"* ]]'
-waitfor '[ -s .git/dev-team/nudges-unconfirmed.txt ]'
-run watch 0.02
-ok "watch reports a nudge that didn't land"  '[[ $OUT == *"NUDGE | dt-dev-1 | not confirmed for '"'Install'"'"* ]]'
-ok "a running watch holds the coordinator lock" '[ "$(cat .git/dev-team/coordinator.lock)" = owner ]'
+ok "a message Orca is holding says why"    '[ $RC = 0 ] && [[ $OUT == "sent, but Orca has not woken dt-dev-1 yet: Queued."*"needs a person"* ]]'
+state held '""'
+rm -f .git/dev-team/coordinator.lock
+run tell dt-dev-1 "Install" "Yes"
+ok "a coordinator's command takes the lock" '[ "$(cat .git/dev-team/coordinator.lock)" = owner ]'
+rm .git/dev-team/coordinator.lock
+run watch 0.01
+ok "a running watch holds it too"          '[ "$(cat .git/dev-team/coordinator.lock)" = owner ]'
 echo advance > .git/dev-team/coordinator.lock
 run watch 0.01
-ok "but leaves a check-in's lock alone"        '[ "$(cat .git/dev-team/coordinator.lock)" = advance ]'
+ok "but both leave a check-in's lock alone" '[ "$(cat .git/dev-team/coordinator.lock)" = advance ]'
 rm .git/dev-team/coordinator.lock
-shows "$(home dt-dev-1 terminal)" "✻ Tinkering… (12s · esc to interrupt)"
-run tell dt-dev-1 "Busy" "Yes"
-sleep 1; waitfor '! pgrep -f "peer nudge dt-dev-1 Busy" >/dev/null'
-run watch 0.01
-ok "a busy peer's nudge isn't reported as missed" '[[ $OUT != *"NUDGE | dt-dev-1 | not confirmed for '"'Busy'"'"* ]]'
-shows "$(home dt-dev-1 terminal)" ""
-run watch 0.01
-ok "and reports it once"                     '[[ $OUT != *NUDGE* ]]'
-state send_reply '"sent"'; shows "$(home dt-dev-1 terminal)" "❯ "
-run tell dt-dev-1 "Deploy" "Go"
-ok "a background nudge reaches the terminal" 'waitfor "called \"From coordinator: Deploy\""'
 
 # two peer commands saving side by side keep each other's changes (the registry is written under a lock, per home)
 python3 - "$PEER" <<'PYEOF'
@@ -184,102 +185,135 @@ b["homes"]["dt-tmp"] = {"role": "senior-developer", "name": "Tess"}; m.save(b)
 PYEOF
 ok "side-by-side saves keep both changes"    '[ "$(home dt-dev-1 note)" = "from a" ] && [ "$(home dt-tmp name)" = Tess ]'
 setreg 'r["homes"].pop("dt-tmp"); r["homes"]["dt-dev-1"].pop("note")'
-state send_reply '"sent"'; shows "$(home dt-dev-1 terminal)" "❯ "
+shows "$(home dt-dev-1 terminal)" "❯ "
 run tell dt-dev-1 "Re: schedule" "Weekly" --reply msg_9
 ok "--reply answers the ask"               'called "\"reply\", \"--run\", \"run_0a1b2c\", \"--id\", \"msg_9\""'
 
-# pending and watch
+# the coordinator's mail: read without marking it, handled only once acked
+D1=$(home dt-dev-1 terminal)
 BODY=$(python3 -c 'print("x" * 800 + "\nFriction: #4 +1")')
-state batches "[{\"deliveryId\":\"dlv_1\",\"messages\":[{\"type\":\"heartbeat\",\"subject\":\"alive\"}]},
-                {\"deliveryId\":\"dlv_2\",\"messages\":[{\"type\":\"status\",\"id\":\"msg_3\",\"from_handle\":\"$(home dt-dev-1 terminal)\",\"subject\":\"Done\",\"body\":$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1]))' "$BODY")},
-                {\"type\":\"question\",\"id\":\"msg_4\",\"from_handle\":\"$(home dt-dev-1 terminal)\",\"subject\":\"May I install?\",\"body\":\"Steps ready\"}]}]"
 run pending
-ok "pending acks a heartbeat-only batch"   'called "\"--ack\", \"dlv_1\""'
-ok "pending shows the real batch"          '[ $RC = 1 ] && [[ $OUT == *"question | dt-dev-1 | id msg_4 | May I install?"* ]] && [[ $OUT == *"peer ack dlv_2"* ]] && ! called "--ack\", \"dlv_2"'
+ok "pending: nothing unhandled"            '[ $RC = 0 ] && [[ $OUT == "no unhandled reports" ]]'
+mail heartbeat msg_2 "$D1" alive ""
+mail status msg_3 "$D1" Done "$BODY"
+mail question msg_4 "dispatch:$(home dt-dev-1 dispatch)" "May I install?" "Steps ready"
+run pending
+ok "pending shows reports, senders, the ack id" '[ $RC = 1 ] && [[ $OUT == *"question | dt-dev-1 | id msg_4 | May I install?"* ]] && [[ $OUT == *"peer ack msg_4"* ]] && [[ $OUT != *alive* ]]'
+ok "and marks nothing read"                '[ "$(unread)" = 3 ] && ! called "\"check\""'
 ok "a cut-off report keeps its Friction line" '[[ $OUT == *"… Friction: #4 +1"* ]]'
 ok "a cut-off report says it was cut"      '[[ $OUT == *"[cut: "*"more characters; \`peer pending --full\`"* ]]'
 run pending --full
 ok "pending --full shows it whole"         '[ $RC = 1 ] && [[ $OUT != *"[cut: "* ]] && [[ $OUT == *"$(printf "x%.0s" {1..800})"* ]]'
-run watch 0.02
-ok "watch returns on the batch"            '[ $RC = 0 ] && [[ $OUT == *"May I install?"* ]] && [ ! -e .git/dev-team/watch.pid ]'
+DEV_TEAM_STUCK_MIN=0 run watch 0.01
+ok "watch leaves mail Orca told you about to Orca" '[[ $OUT == "nothing after 0.01 min" ]]'
+orca orchestration check --run run_0a1b2c >/dev/null
+run pending
+ok "a plain check, as Orca's note asks, takes nothing off the list" '[ "$(unread)" = 0 ] && [ $RC = 1 ] && [[ $OUT == *msg_3*msg_4* ]]'
+state mail_fail true
+run pending
+ok "pending: no answer is not an empty list" '[ $RC = 1 ] && [[ $OUT == *"Orca did not answer"* ]]'
+state mail_fail false
 
 # guard hooks
 hook prompt '{"session_id":"s1"}'
 ok "hook: questions first, then reports"   '[[ $OUT == *"additionalContext"* ]] && python3 -c "import json,sys;t=json.loads(sys.argv[1])[\"hookSpecificOutput\"][\"additionalContext\"];sys.exit(not t.index(\"PEER QUESTIONS\") < t.index(\"msg_4\") < t.index(\"not handled yet\") < t.index(\"msg_3\"))" "$OUT"'
 hook stop '{"session_id":"s1"}'
-ok "hook: stop blocks on unhandled reports" '[[ $OUT == *"\"decision\": \"block\""* ]]'
+ok "hook: stop blocks on unhandled reports" '[[ $OUT == *"\"decision\": \"block\""* ]] && [[ $OUT == *"peer ack msg_4"* ]]'
 hook stop '{"session_id":"s1","stop_hook_active":true}'
 ok "hook: a second stop is let through"    '[ -z "$OUT" ]'
 ORCA_TERMINAL_HANDLE=term_2 hook stop '{"session_id":"s2"}'
-ok "hook: quiet in a peer's session"       '[ -z "$OUT" ] && ! called check'
+ok "hook: quiet in a peer's session"       '[ -z "$OUT" ] && ! called inbox'
 run ack dlv_x
-ok "ack: a wrong id shows the open batch"  '[ $RC = 1 ] && [[ $OUT == *"dlv_x is not the open batch"* ]] && ! called "\"--ack\""'
-fake "s['batches'][0]['messages'].append({'type': 'worker_done', 'id': 'msg_5', 'from_handle': '$(home dt-dev-1 terminal)', 'subject': 'T09 done', 'body': 'PR 40'})"
-run ack dlv_2
-ok "ack: refused while unread messages joined" '[ $RC = 1 ] && [[ $OUT == *"1 message(s) joined"*"msg_5"* ]] && [[ $OUT != *msg_4* ]] && ! called "\"--ack\", \"dlv_2\""'
-run ack dlv_2
-ok "ack: once each was shown, it acks"     '[ $RC = 0 ] && [[ $OUT == "acknowledged dlv_2" ]] && called "\"--ack\", \"dlv_2\""'
-state batches '[]'
+ok "ack: a wrong id handles nothing"       '[ $RC = 1 ] && [[ $OUT == *"dlv_x is not an unhandled report"*msg_3*msg_4* ]]'
+mail worker_done msg_5 "$D1" "T09 done" "PR 40"
+run ack msg_4
+ok "ack: up to that report, then what came in since" '[ $RC = 1 ] && [[ $OUT == "acknowledged msg_4"*"id msg_5 | T09 done"*"peer ack msg_5"* ]] && [[ $OUT != *msg_3* ]]'
+mail status msg_6 "$D1" "Started" "x"
+fake "s['arrive_on_take'] = {'type': 'worker_done', 'id': 'msg_7', 'from_handle': '$D1', 'subject': 'Late', 'body': 'y', 'sequence': 99}"
+run ack msg_6
+ok "ack: one that comes in meanwhile stays listed" '[ $RC = 1 ] && [[ $OUT == "acknowledged msg_6"*"id msg_7 | Late"* ]]'
+ok "ack: marks the mail read in Orca too"  '[ "$(unread)" = 0 ]'
+run ack msg_7
+ok "ack: then nothing is left"             '[ $RC = 0 ] && [[ $OUT == "acknowledged msg_7" ]]'
+run ack msg_7
+ok "ack: again is harmless"                '[ $RC = 0 ] && [[ $OUT == "no unhandled reports" ]]'
+python3 - "$T/orca/state.json" <<'PY'
+import json, sys
+s = json.load(open(sys.argv[1]))
+s["mail"] += [{"id": f"msg_h{n}", "type": "heartbeat", "sequence": 100 + n, "read": 0} for n in range(1500)]
+s["mail"].insert(0, {"id": "msg_8", "type": "status", "from_handle": "t", "subject": "Behind them", "body": "", "read": 0, "sequence": 100})
+json.dump(s, open(sys.argv[1], "w"))
+PY
+run pending
+ok "a report far behind newer mail is found" '[ $RC = 1 ] && [[ $OUT == *"id msg_8 | Behind them"* ]]'
+run ack msg_8
+
+# mail Orca could not tell the coordinator about
+mail status msg_9 "$D1" "Go?" "x" '{"delivered_at": null, "sequence": 2000}'
+run watch 0.01
+ok "watch gives Orca its time to deliver"  '[[ $OUT == "nothing after 0.01 min" ]]'
+DEV_TEAM_STUCK_MIN=0 run watch 0.02
+ok "then says so itself"                   '[[ $OUT == "MAIL | "*"id msg_9 | Go?"*"peer ack msg_9"* ]] && [ ! -e .git/dev-team/watch.pid ]'
+orca orchestration check --run run_0a1b2c >/dev/null
+DEV_TEAM_STUCK_MIN=0 run watch 0.01
+ok "but not once the coordinator has read it" '[[ $OUT == "nothing after 0.01 min" ]]'
+run ack msg_9
+
+# a Run from before peer kept its own record of handled mail
+setreg 'r.pop("handled")'; echo '[{"id": "msg_5", "type": "worker_done"}]' > .git/dev-team/carried.json
+run pending
+ok "a Run from an earlier version: what was set aside is still listed" '[ $RC = 1 ] && [[ $OUT == *"id msg_5"* ]] && [[ $OUT != *msg_4* ]] && [ ! -e .git/dev-team/carried.json ]'
+setreg 'r.pop("handled")'
+run pending
+ok "and what Orca shows read is handled"   '[ $RC = 0 ] && [[ $OUT == "no unhandled reports" ]]'
+
+# a watch is required only where nothing else does its job
 hook stop '{"session_id":"s1"}'
-ok "hook: work in flight, no watcher"      '[[ $OUT == *"block"* ]] && [[ $OUT == *"1 peer task(s) in flight (dt-dev-1)"* ]]'
+ok "hook: work in flight needs no watch"   '[ -z "$OUT" ]'
+mkdir -p docs/standards; touch docs/standards/checkins.md
+hook stop '{"session_id":"s1"}'
+ok "hook: with check-ins it does"          '[[ $OUT == *"block"*"1 peer task(s) in flight (dt-dev-1) and no watch: it keeps check-ins"* ]]'
 sleep 30 & W=$!; echo $W > .git/dev-team/watch.pid
 hook stop '{"session_id":"s1"}'
-ok "hook: quiet while a watcher runs"      '[ -z "$OUT" ]'
-kill $W; wait $W 2>/dev/null
-mv CLAUDE.md CLAUDE.off; hook prompt '{}'; mv CLAUDE.off CLAUDE.md
-ok "hook: quiet outside an Orca project"   '[ -z "$OUT" ] && ! called check'
-run pending
-ok "pending: nothing unhandled"            '[ $RC = 0 ] && [[ $OUT == "no unhandled reports" ]]'
+ok "hook: quiet while one runs"            '[ -z "$OUT" ]'
+kill $W; wait $W 2>/dev/null; rm -r docs
+cp CLAUDE.md CLAUDE.keep; printf -- '- **Hours: %s 00:00–23:59.**\n' "$(date +%a)" >> CLAUDE.md
+hook stop '{"session_id":"s1"}'
+ok "hook: with working hours it does"      '[[ $OUT == *"no watch: only it sees working hours end"* ]]'
+mv CLAUDE.md CLAUDE.off; hook prompt '{}'; mv CLAUDE.keep CLAUDE.md; rm CLAUDE.off
+ok "hook: quiet outside an Orca project"   '[ -z "$OUT" ] && ! called inbox'
 "$PEER" watch 0.05 >/dev/null 2>&1 & WP=$!
 for _ in $(seq 50); do [ "$(cat .git/dev-team/watch.pid 2>/dev/null)" = "$WP" ] && break; sleep 0.1; done
 echo 99999 > .git/dev-team/watch.pid; wait $WP
 ok "an exiting watcher leaves a newer one's PID file" '[ "$(cat .git/dev-team/watch.pid)" = 99999 ]'
 rm .git/dev-team/watch.pid
 
-# mail on an Orca whose plain check marks it read (1.4.280): pending, watch and hooks only peek, and ack marks it
-peeked() { ! grep '"check"' "$T/orca/calls.log" | grep -v -q -- '"--peek"'; }
-state version '"1.4.280"'
-state batches "[{\"deliveryId\":\"dlv_1\",\"messages\":[{\"type\":\"heartbeat\",\"subject\":\"alive\"}]},
-                {\"deliveryId\":\"dlv_2\",\"messages\":[{\"type\":\"worker_done\",\"id\":\"msg_13\",\"from_handle\":\"dispatch:$(home dt-dev-1 dispatch)\",\"subject\":\"T09 done\",\"body\":\"PR 40\"},
-                {\"type\":\"question\",\"id\":\"msg_14\",\"from_handle\":\"$(home dt-dev-1 terminal)\",\"subject\":\"May I install?\",\"body\":\"Steps ready\"}]}]"
+# Orca deletes a finished Run after a day; the next command starts another
+state mail '[]'; state run_gone true
+hook stop '{"session_id":"s1"}'
+ok "a deleted Run: the hook stays quiet and makes none" '[ -z "$OUT" ] && ! called run-create'
 run pending
-ok "new Orca: pending peeks, marks nothing" '[ $RC = 1 ] && peeked && [ "$(python3 -c "import json;print(len(json.load(open(\"$T/orca/state.json\"))[\"batches\"]))")" = 2 ]'
-ok "new Orca: reports, senders, the ack id" '[[ $OUT == *"worker_done | dt-dev-1 | id msg_13 | T09 done"* ]] && [[ $OUT == *"question | dt-dev-1 | id msg_14"* ]] && [[ $OUT == *"peer ack msg_14"* ]] && [[ $OUT != *alive* ]]'
-run watch 0.02
-ok "new Orca: watch returns on them, unread" '[[ $OUT == *"May I install?"* ]] && peeked'
+ok "the next command starts a new Run"     '[ $RC = 0 ] && [[ $OUT == *"deleted the team"*"no unhandled reports"* ]] && [ "$(reg "r[\"run\"], r[\"handled\"]")" = "('"'"'run_0a1b2c1'"'"', {'"'"'run_0a1b2c1'"'"': 0})" ]'
+run pending
+ok "and keeps it"                          '! called run-create && [[ $OUT == "no unhandled reports" ]]'
+state run_gone true
+for n in 1 2 3; do "$PEER" pending >/dev/null 2>&1 & done; wait
+ok "commands side by side share one new Run" '[ "$(python3 -c "import json;print(len(json.load(open(\"$T/orca/state.json\"))[\"runs\"]))")" = 1 ]'
+
+# an Orca older than the minimum
+state version '"1.4.279"'
+run dispatch dt-dev-1 senior-developer "T09"
+ok "an older Orca is refused, with the version needed" '[ $RC = 2 ] && [[ $OUT == "dev-team needs Orca 1.4.280 or newer, and this is 1.4.279: update Orca" ]] && ! called worker-show'
 hook prompt '{"session_id":"s1"}'
-ok "new Orca: the hook lists them, unread" '[[ $OUT == *"msg_13"* ]] && [[ $OUT == *"peer ack msg_14"* ]] && peeked'
-run pending
-ok "new Orca: still pending until acked"  '[ $RC = 1 ] && [[ $OUT == *msg_13* ]]'
-state check_fail true
-run ack msg_14
-ok "new Orca: an ack Orca didn't take fails loudly" '[ $RC = 1 ] && [[ $OUT == *"ack failed: msg_13, msg_14 still unread"* ]]'
-state check_fail false
-run ack dlv_2
-ok "new Orca: an id not in the list is refused" '[ $RC = 1 ] && [[ $OUT == *"dlv_2 is not the open batch"* ]] && peeked'
-fake "s['batches'][1]['messages'].append({'type': 'status', 'id': 'msg_15', 'from_handle': '$(home dt-dev-1 terminal)', 'subject': 'Go?', 'body': 'x'})"
-run ack msg_14
-ok "new Orca: refused while one joined unseen" '[ $RC = 1 ] && [[ $OUT == *"1 message(s) joined"*"msg_15"* ]] && peeked'
-fake "s['arrive_on_take'] = {'type': 'worker_done', 'id': 'msg_16', 'from_handle': '$(home dt-dev-1 terminal)', 'subject': 'Late', 'body': 'y'}"
-run ack msg_15
-ok "new Orca: ack marks them read"        'called "\"check\", \"--run\", \"run_0a1b2c\", \"--full\"" && ! called "\"--ack\"" && [ "$(python3 -c "import json;print(len(json.load(open(\"$T/orca/state.json\"))[\"batches\"]))")" = 0 ]'
-ok "new Orca: one that came in meanwhile is shown" '[ $RC = 1 ] && [[ $OUT == *"acknowledged msg_15, but 1 message(s) came in meanwhile"*"peer ack msg_16"*"id msg_16 | Late"* ]]'
-run pending
-ok "new Orca: and kept until acked"       '[ $RC = 1 ] && [[ $OUT == *"id msg_16 | Late"* ]] && [[ $OUT != *msg_13* ]]'
-run ack msg_16
-ok "new Orca: then acked"                 '[ $RC = 0 ] && [[ $OUT == "acknowledged msg_16" ]] && [ ! -e .git/dev-team/carried.json ]'
-run pending
-ok "new Orca: nothing left"               '[ $RC = 0 ] && [[ $OUT == "no unhandled reports" ]]'
-state batches '[{"deliveryId":"dlv_8","messages":[{"type":"heartbeat","id":"msg_18","subject":"alive"}]}]'
-run pending
-ok "new Orca: heartbeats alone are marked read" '[ $RC = 0 ] && [[ $OUT == "no unhandled reports" ]] && [ "$(python3 -c "import json;print(len(json.load(open(\"$T/orca/state.json\"))[\"batches\"]))")" = 0 ]'
-state version '"1.4.279"'; state consume true
-state batches "[{\"deliveryId\":\"dlv_7\",\"messages\":[{\"type\":\"status\",\"id\":\"msg_17\",\"from_handle\":\"$(home dt-dev-1 terminal)\",\"subject\":\"Taken\",\"body\":\"z\"}]}]"
-run pending
-ok "an older Orca that marks mail read is caught, the report kept" '[ $RC = 1 ] && [[ $OUT == *"id msg_17 | Taken"* ]] && [ -e .git/dev-team/orca-consumes ]'
-run ack msg_17
-ok "and from then on it only peeks"       '[ $RC = 0 ] && [[ $OUT == "acknowledged msg_17" ]]'
-rm .git/dev-team/orca-consumes; state consume false; state version '"1.0.0"'; state batches '[]'
+ok "the prompt hook says so"               '[[ $OUT == *"needs Orca 1.4.280"* ]]'
+hook stop '{"session_id":"s1"}'
+ok "and the stop hook lets the turn end"   '[ -z "$OUT" ]'
+run limits
+ok "what doesn't need Orca still runs"     '[ $RC = 0 ]'
+state version '"1.4.280"'; state no_version true
+run list
+ok "an unread version is let through"      '[ $RC = 0 ]'
+state no_version false
 mkdir -p docs; printf '%s\n' '| Feature | Phase | Next |' '|---|---|---|' "| notes | Requirements | $(printf 'x%.0s' {1..400}) |" > docs/status.md
 run watch 0.01
 ok "watch reports a status cell grown into a log" '[[ $OUT == *"STATUS | notes: its Next cell is 400 characters"* ]]'
@@ -351,7 +385,7 @@ ok "watch reports STALL"                   '[[ $OUT == "STALL | "* ]]'
 # working hours: nothing starts on its own outside them; the watch says when they end and start
 LATER=$(python3 -c 'import datetime; print((datetime.date.today() + datetime.timedelta(days=2)).strftime("%a"))')
 cp CLAUDE.md CLAUDE.open; printf -- '- **Hours: %s 09:00–17:00.**\n' "$LATER" >> CLAUDE.md; cp CLAUDE.md CLAUDE.closed
-state stage '"settled"'; state batches '[]'
+state stage '"settled"'; state mail '[]'
 run dispatch dt-dev-1 senior-developer "T09"
 ok "outside working hours, dispatch refuses" '[ $RC = 2 ] && [[ $OUT == *"outside working hours ($LATER 09:00–17:00; open again $LATER 09:00)"*"--owner"* ]] && ! launched'
 run dispatch dt-dev-1 senior-developer "T09" --owner
@@ -423,30 +457,14 @@ ok "the next task is on the team settings" '[ "$(command)" = "claude --model son
 state stage '"settled"'; state recheck_fail true
 run dispatch dt-dev-1 senior-developer "T03"
 ok "a dispatch that fails after ready is caught" '[ $RC = 1 ] && [[ $OUT == *"reported ready, but the dispatch failed"*"already owns an active dispatch"* ]] && [ "$(home dt-dev-1 dispatch)" != None ]'
-state recheck_fail false; state stage '"settled"'; state version '"1.1.0"'
+state recheck_fail false; state stage '"settled"'; state version '"1.4.281"'
 run dispatch --keep dt-dev-1 senior-developer "Fix findings"
-ok "--keep refuses a shell from an older Orca" '[ $RC = 2 ] && [[ $OUT == *"started under Orca 1.0.0, and Orca is now 1.1.0"* ]] && ! called worker-start'
+ok "--keep refuses a shell from an older Orca" '[ $RC = 2 ] && [[ $OUT == *"started under Orca 1.4.280, and Orca is now 1.4.281"* ]] && ! called worker-start'
 setreg 'r["homes"]["dt-dev-1"]["orca"] = None'; state start_fail true
 run dispatch --keep dt-dev-1 senior-developer "Fix findings"
 ok "a keep stuck at readiness says why"    '[ $RC = 1 ] && [[ $OUT == *"may predate the running Orca"* ]]'
 
-# Orca 1.4.280 shows a concise worker record unless asked for --full, a flag older Orcas refuse
-state start_fail false; state version '"1.4.280"'; state stage '"running"'
-run dispatch dt-dev-1 senior-developer "T04"
-ok "1.4.280: a working peer is refused"    '[ $RC = 2 ] && [[ $OUT == *"still working"* ]] && called "\"--full\""'
-state stage '"settled"'
-run dispatch dt-dev-1 senior-developer "T04"
-ok "1.4.280: a settled peer takes work"    '[ $RC = 0 ] && called worker-start'
-state version '"1.4.279"'
-run dispatch dt-dev-1 senior-developer "T05"
-ok "older Orca: no --full, working refused" '[ $RC = 2 ] && [[ $OUT == *"still working"* ]] && ! called "\"--full\""'
-state version '"1.4.280"'; state no_version true
-run dispatch dt-dev-1 senior-developer "T05"
-ok "unread version: concise, working refused" '[ $RC = 2 ] && [[ $OUT == *"still working"* ]] && ! called "\"--full\""'
-state stage '"settled"'; state recheck_fail true
-run dispatch dt-dev-1 senior-developer "T05"
-ok "unread version: settled, failure has its reason" '[ $RC = 1 ] && [[ $OUT == *"dispatch failed"*"already owns an active dispatch"* ]]'
-state no_version false; state recheck_fail false; state stage '"settled"'; state version '"1.1.0"'
+state start_fail false; state stage '"settled"'
 
 state orphan_on_close true
 run sleep dt-dev-1
@@ -550,14 +568,16 @@ run dispatch dt-dev-r senior-developer "Remote T1" --on gpu-box --worktree new-t
 ok "remote: Orca starts it, model and effort pinned" '[ $RC = 0 ] && ! launched && start_args | grep -q "\"--on\", \"gpu-box\", \"--agent\", \"claude\", \"--model\", \"opus\", \"--effort\", \"medium\", \"--worktree\", \"new-top-level\", \"--repo\", \"name:app\", \"--name\", \"feat-r\""'
 ok "remote: what a launch there cannot take is said" '[[ $OUT == *"on gpu-box a launch takes only the model and effort"* ]]'
 ok "remote: home keeps server, terminal, selector" '[ "$(home dt-dev-r env)" = gpu-box ] && [[ $(home dt-dev-r terminal) == rterm_* ]] && [ "$(home dt-dev-r worktree_sel)" = "id:repo1::/remote/feat-r" ]'
-run tell dt-dev-r "Go" "Yes" --wait
-ok "remote: tell nudges through its server" '[[ $OUT == *"nudge delivered"* ]] && called "\"--enter\", \"--environment\", \"gpu-box\""'
+run tell dt-dev-r "Go" "Yes"
+ok "remote: tell goes by the same mail"    '[[ $OUT == "sent; Orca wakes dt-dev-r to read it" ]] && called "\"--to\", \"dispatch:$(home dt-dev-r dispatch)\""'
 shows "$(home dt-dev-r terminal)" "  ⎿  API Error: 500 internal
 ❯ "
 DEV_TEAM_STUCK_MIN=0 run watch 0.02
 ok "remote: watch reads its screen there"  '[[ $OUT == "STUCK | dt-dev-r"* ]] && called "\"--screen\", \"--environment\", \"gpu-box\""'
+mkdir -p docs/standards; touch docs/standards/checkins.md
 hook stop '{"session_id":"x"}'
 ok "remote: in flight for the guard hook"  '[[ $OUT == *"in flight ("*"dt-dev-r"* ]]'
+rm -r docs
 state stage '"settled"'; RT=$(home dt-dev-r terminal)
 run dispatch dt-dev-r senior-developer "Remote T2"
 ok "remote: fresh closes there, relaunches in its worktree" '[ $RC = 0 ] && called "\"close\", \"--terminal\", \"$RT\", \"--environment\", \"gpu-box\"" && start_args | grep -q "\"--worktree\", \"id:repo1::/remote/feat-r\""'
@@ -596,10 +616,13 @@ printf -- '- **Owner board:** https://claude.ai/artifact/x\n' >> CLAUDE.md
 prs 's["acme/app#12"]["isDraft"] = False; s["acme/mobile#7"]["state"] = "MERGED"'
 DEV_TEAM_STALL_MIN=999 run watch 0.02
 ok "board on: ready and merged wake it"    '[[ $OUT == *"PR | #12 | dt-dev-1 | marked ready"* ]] && [[ $OUT == *"PR | mobile#7 | dt-dev-1 | merged"* ]]'
-state batches "[{\"deliveryId\":\"dlv_9\",\"messages\":[{\"type\":\"worker_done\",\"id\":\"msg_9\",\"from_handle\":\"$(home dt-dev-3 terminal)\",\"subject\":\"Done\",\"body\":\"Opened https://github.com/acme/app/pull/31\"}]}]"
+mail worker_done msg_9 "$(home dt-dev-3 terminal)" "Done" "Opened https://github.com/acme/app/pull/31"
 run pending
 ok "a PR link in a report records its owner" '[ "$(reg "r[\"prs\"][\"acme/app#31\"][\"home\"]")" = dt-dev-3 ]'
-state batches '[]'
+mail worker_done msg_10 "$(home dt-dev-3 terminal)" "Done" "Opened https://github.com/acme/app/pull/32"
+hook prompt '{"session_id":"x"}'
+ok "so does one the hook shows"            '[ "$(reg "r[\"prs\"][\"acme/app#32\"][\"home\"]")" = dt-dev-3 ]'
+run ack msg_10; state mail '[]'
 run prs --sweep
 ok "sweep: failing and conflicting PRs, owners" '[ $RC = 1 ] && [[ $OUT == *"#12"*"dt-dev-1"*"failing: lint, unit"* ]] && [[ $OUT == *"#30"*"?"*"merge conflict"* ]]'
 prs 's["acme/mobile#9"] = {"state": "OPEN", "isDraft": False, "mergeable": "MERGEABLE", "statusCheckRollup": []}'

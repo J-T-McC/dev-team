@@ -185,6 +185,9 @@ fi
 
 # ---- suggestions --------------------------------------------------------------------------------------------
 python_ok=; case $(v python3) in 3.[0-8].*|"") ;; *) python_ok=1 ;; esac
+# The oldest Orca the team runs on (bin/peer MIN_ORCA).
+MIN_ORCA=1.4.280
+orca_ok=; [ -n "$(v orca)" ] && [ "$(printf '%s\n' "$MIN_ORCA" "$(v orca)" | sort -V | head -1)" = "$MIN_ORCA" ] && orca_ok=1
 case $access in
   "no remote") sp=mine-shared why="no remote: a project only you have" ;;
   owner)       sp=mine-shared why="you own $remote" ;;
@@ -196,14 +199,14 @@ if [ "$style" = conventional ]; then sc=project wc="$conv of the last $n commits
 elif [ -n "$ticket" ]; then sc=project wc="recent commits name $ticket tickets"
 else sc=dev-team wc="no consistent style in the last $n commits"
 fi
-if [ "$in_orca" = true ] && [ -n "$python_ok" ] && [ -n "$gh_ok" ]; then
+if [ "$in_orca" = true ] && [ -n "$orca_ok" ] && [ -n "$python_ok" ] && [ -n "$gh_ok" ]; then
   case $plan in
     pro)     sr=in-conversation wr="Pro: every Orca task starts a fresh session, which uses up Pro's limits fast; small Orca is the alternative" ;;
     max_5x)  sr=orca-medium wr="running inside Orca on Max 5x" ;;
     max_20x) sr=orca-large wr="running inside Orca on Max 20x" ;;
     *)       sr=orca-small wr="running inside Orca; plan unknown" ;;
   esac
-elif [ "$in_orca" = true ]; then sr=in-conversation wr="Orca needs Python 3.9+ and gh logged in"
+elif [ "$in_orca" = true ]; then sr=in-conversation wr="the Orca runtime needs Orca $MIN_ORCA+, Python 3.9+ and gh logged in"
 elif [ -n "$(v orca)" ]; then sr=in-conversation wr="Orca is installed, but setup isn't running inside it"
 else sr=in-conversation wr="Orca isn't installed"
 fi
@@ -211,9 +214,9 @@ avail=; unavail=
 [ -n "$python_ok" ] && avail="$avail
 board" || unavail="$unavail
 board: needs Python 3.9+"
-if [ -n "$(v orca)" ] && [ -n "$python_ok" ]; then avail="$avail
+if [ -n "$orca_ok" ] && [ -n "$python_ok" ]; then avail="$avail
 check-ins"; else unavail="$unavail
-check-ins: needs Orca and Python 3.9+"; fi
+check-ins: needs Orca $MIN_ORCA+ and Python 3.9+"; fi
 [ "${remote%%/*}" = github.com ] && [ -n "$gh_ok" ] && avail="$avail
 tickets: GitHub"
 
@@ -222,6 +225,7 @@ notices=$(
     echo "dev-team is installed for every project (user scope), so every Claude Code session loads it. Reinstalling it for this repo only (local scope) limits it to this project."
   [ -n "$python_ok" ] || echo "Python 3.9 or newer is missing: the Orca runtime, Owner board, check-ins and audit need it (macOS: xcode-select --install; Linux: your package manager)."
   [ -n "$gh_ok" ] || echo "gh isn't installed or logged in: the Orca runtime and Owner board need it (gh auth login)."
+  [ -n "$(v orca)" ] && [ -z "$orca_ok" ] && echo "Orca $(v orca) is older than the Orca runtime and check-ins need ($MIN_ORCA): update it to use them."
   [ "$dev_team_dir" = taken ] && echo "A dev-team/ folder already exists and isn't dev-team's workspace: pick another folder for it."
 )
 

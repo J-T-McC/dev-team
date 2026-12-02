@@ -27,15 +27,14 @@ The coordinator's helper under the [Orca runtime](/dev-team/orca/). It keeps the
 | Command | What it does |
 |---|---|
 | `peer dispatch [--keep] <home> <role> <spec>` | starts a task in a fresh session (or the same one, with `--keep`). Options: `--model` and `--effort` for this task only; `--worktree <selector>` with `--name` and `--base-branch` for a new worktree; `--on <environment>` (and `--repo`) for a remote server; `--title`; `--owner` for a task you asked for, which runs outside working hours too |
-| `peer tell <home> <subject> <body> [--reply <id>] [--wait]` | sends a message and nudges the peer in the background to read it; `--wait` nudges in the foreground |
-| `peer nudge <home> <subject>` | the background nudge `peer tell` starts; not run by hand |
+| `peer tell <home> <subject> <body> [--reply <id>]` | sends a message, which Orca wakes the peer to read; `--reply` answers its question |
 | `peer switch [<home>...]` | gives live peers the Runtime line's current model and effort now |
 | `peer sleep <home>... \| --idle` | closes idle peers' sessions and keeps their worktrees (`peer release` is the old name) |
 | `peer adopt <home> <role> <terminal> [--on <environment>]` | makes a home of a terminal started outside `peer` |
-| `peer watch [minutes]` | waits, at no token cost, for a peer message, trouble, a nudge that didn't land, or working hours ending or starting (default 15 minutes; outside working hours it waits for opening) |
+| `peer watch [minutes]` | waits, at no token cost, for what Orca doesn't report: a peer in trouble, a PR change, a message Orca couldn't show the coordinator, or working hours ending or starting (default 15 minutes; outside working hours it waits for opening) |
 | `peer wrap-up` | at closing time, tells every working peer to finish at its next clean point with a hand-over note |
 | `peer pending [--full]` | the peer reports not handled yet (exit 1 if any); `--full` shows long ones uncut |
-| `peer ack <id>` | marks the reports `peer pending` showed as handled, unless messages joined after they were read: then it shows them instead |
+| `peer ack <id>` | marks every report up to that one as handled, and shows any that came in since |
 | `peer pr <home> <PR>... \| peer pr --drop <PR>...` | records or drops which home owns a PR |
 | `peer prs [--sweep]` | the team's PRs and owners; `--sweep` lists open ones with a failing check, a conflict, or no row in `status.md` |
 | `peer sizes` | each peer's context size against the Peer size limit, with a note when Claude Code compacts before the limit |
