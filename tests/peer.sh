@@ -710,6 +710,12 @@ ok "and the new worktree shows its name"   'called "\"path:/wt/dt-reviewer-2\", 
 state stage '"settled"'
 run dispatch dt-reviewer reviewer "Review PR 2" --worktree new-top-level --name dt-reviewer
 ok "the next one reuses it"                '[ $RC = 0 ] && ! called "\"worktree\", \"create\"" && launched | grep -q "\"path:/wt/dt-reviewer-2\""'
+mkdir -p "$T/own/dt-reviewer-2" && setreg "r['homes']['dt-reviewer'].update(worktree='$T/own/dt-reviewer-2', own='$T/own/dt-reviewer-2')"
+state stage '"settled"'
+run dispatch dt-reviewer reviewer "Check the main checkout" --worktree "path:$PWD"
+state stage '"settled"'
+run dispatch dt-reviewer reviewer "Review PR 3" --worktree new-top-level --name dt-reviewer
+ok "after a task elsewhere it goes back to its own" '[ $RC = 0 ] && ! called "\"worktree\", \"create\"" && launched | grep -q "\"path:$T/own/dt-reviewer-2\""'
 state stage '"settled"'; state dies_on_start true
 setreg 'r["homes"].pop("dt-product")'
 run dispatch dt-product product-manager "Intake" --worktree new-top-level --name dt-product

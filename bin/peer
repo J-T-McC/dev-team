@@ -761,10 +761,10 @@ def own_worktree(home, h):
 
 
 def sleeping_home(role, name, path, own):
-    """A home with a worktree and no session yet."""
+    """A home with a worktree and no session yet; own is the worktree made for it, when that is known."""
     return {"role": role, "terminal": None, "worktree": path, "dispatch": None, "title": "",
             "since": time.strftime("%Y-%m-%d %H:%M"), "asleep": True, "env": None, "name": name,
-            "own": path if own else None}
+            "own": own}
 
 
 def pick_name(reg):
@@ -897,8 +897,10 @@ def cmd_dispatch(argv):
             "Orca's recovery guide (worker-stop, then worker-abandon if it reports stop_unknown).")
     wt = val.get("--worktree")
     name = (h or {}).get("name") or pick_name(reg)
-    if own_worktree(home, h) and not env and wt == "new-top-level" and val.get("--name") == home:
-        wt = None  # made already, by `peer team --create` or an earlier dispatch: reuse it
+    own = h["worktree"] if own_worktree(home, h) else (h or {}).get("own")
+    if own and not env and wt == "new-top-level" and val.get("--name") == home:
+        # Made already, by `peer team --create` or an earlier dispatch: reuse it, or go back to it.
+        wt = None if own == h["worktree"] else "path:" + own if Path(own).is_dir() else wt
     model, effort, flags = (h or {}).get("model"), (h or {}).get("effort"), []
     version, sel = (h or {}).get("orca"), (h or {}).get("worktree_sel")
     if "--keep" in on_:
@@ -938,10 +940,10 @@ def cmd_dispatch(argv):
         if why:
             save(reg)
             die(why)
-        if not env and h and h.get("worktree") and wt in (None, "path:" + h["worktree"]):
-            if role in BASE_ROLES and own_worktree(home, h):
-                notes.append(refresh_worktree(home, h["worktree"]))
-            notes.append(sync_plugin(home, h["worktree"]))
+        if not env and h and target in ("path:" + p for p in (h.get("worktree"), own) if p):
+            if role in BASE_ROLES and target == f"path:{own}":
+                notes.append(refresh_worktree(home, own))
+            notes.append(sync_plugin(home, target[len("path:"):]))
         for n in filter(None, notes):
             print(n)
         if env:
@@ -956,8 +958,9 @@ def cmd_dispatch(argv):
             cmd = shlex.join(shlex.split(os.environ.get("DEV_TEAM_CLAUDE", "claude")) + flags)
             dest = new_worktree(target, val.get("--name"), val.get("--base-branch"))
             if dest != target:  # recorded now, so a launch that fails leaves a home to wake, not a second worktree
-                h = reg["homes"][home] = dict(h or {}, **sleeping_home(role, name, dest[len("path:"):],
-                                                                       val.get("--name") == home))
+                made = dest[len("path:"):]
+                own = made if val.get("--name") == home else own
+                reg["homes"][home] = dict(h or {}, **sleeping_home(role, name, made, own))
                 save(reg)
             d, raw = orca("terminal", "create", "--worktree", dest,
                           "--title", label(home, {"name": name, "role": role}), "--command", cmd)
@@ -973,7 +976,7 @@ def cmd_dispatch(argv):
         # Recorded before worker-start, so a failed start still leaves the new session closable.
         reg["homes"][home] = dict(h or {}, role=role, terminal=term, worktree=path or (h or {}).get("worktree"),
                                   dispatch=None, title=title, since=time.strftime("%Y-%m-%d %H:%M"), model=model,
-                                  effort=effort, asleep=False, env=env, orca=version, once=any(once), name=name)
+                                  effort=effort, asleep=False, env=env, orca=version, once=any(once), name=name, own=own)
         label_worktree(home, reg["homes"][home])
         save(reg)
 
@@ -1005,7 +1008,7 @@ def cmd_dispatch(argv):
         "since": time.strftime("%Y-%m-%d %H:%M"), "model": model, "effort": effort, "asleep": False,
         "env": env, "worktree_sel": sel if env else None, "orca": version,
         "once": any(once) if mode != "keep" else (h or {}).get("once", False),
-        "name": name, "labelled": reg["homes"].get(home, {}).get("labelled"), "own": (h or {}).get("own"),
+        "name": name, "labelled": reg["homes"].get(home, {}).get("labelled"), "own": own,
     }
     save(reg)
     if (w.get("dispatch") or {}).get("status") == "failed" or (w.get("worker") or {}).get("state") == "failed":
@@ -1837,7 +1840,7 @@ def cmd_team(argv):
                 continue
             role = home_role(home) or die(f"{home}: can't tell its role from the name; its first dispatch makes it")
             path = new_worktree("new-top-level", home, None)[len("path:"):]
-            reg["homes"][home] = sleeping_home(role, pick_name(reg), path, True)
+            reg["homes"][home] = sleeping_home(role, pick_name(reg), path, path)
             label_worktree(home, reg["homes"][home])
             save(reg)
             print(f"{home}: made {path}; no session until its first task")
