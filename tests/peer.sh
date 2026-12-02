@@ -59,6 +59,7 @@ ok "the home has a name from the list"     'grep -q "\"$(home dt-dev-1 name)\"" 
 ok "the role line tells the peer its name" 'start_args | grep -q "\[dev-team home dt-dev-1\]\. .*Your name on the team is $(home dt-dev-1 name)\."'
 ok "worker-start takes the new terminal"   '[ $RC = 0 ] && start_args | grep -q "\"--terminal\", \"term_1\", \"--worktree\", \"path:/wt/feat-a\""'
 ok "spec opens with the role line"         'start_args | grep -q "You are the dev-team senior-developer peer \[dev-team home dt-dev-1\]"'
+ok "a fresh session has no kept-session line" '! start_args | grep -q "continues your session"'
 ok "later calls reuse the run"             '! called run-create && called "\"run-use\", \"--id\", \"run_0a1b2c\""'
 ok "home recorded with its model"          '[ "$(reg "[r[\"homes\"][\"dt-dev-1\"][k] for k in (\"terminal\",\"worktree\",\"model\",\"effort\")]")" = "['"'"'term_1'"'"', '"'"'/wt/feat-a'"'"', '"'"'sonnet'"'"', '"'"'medium'"'"']" ]'
 run dispatch dt-architect principal-engineer "Plan F1" --worktree path:/wt/feat-a
@@ -96,6 +97,7 @@ ok "fresh task: relaunched, same worktree" 'launched | grep -q "path:/wt/feat-a"
 state stage '"settled"'
 run dispatch --keep dt-dev-1 senior-developer "Fix review findings"
 ok "--keep: same session, no launch"       '[ $RC = 0 ] && ! launched && ! called "\"close\"" && start_args | grep -q "\"--terminal\", \"term_4\""'
+ok "--keep: the spec says whose ids to use" 'start_args | grep -q "never an earlier one.s\."'
 state stage '"settled"'
 run dispatch dt-dev-1 senior-developer "Implement T03" --worktree path:/wt/other
 ok "another worktree: launched there"      'launched | grep -q "path:/wt/other" && [ "$(home dt-dev-1 worktree)" = /wt/other ]'

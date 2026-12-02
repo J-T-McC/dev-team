@@ -41,7 +41,8 @@ A Workspace line in `CLAUDE.local.md` without `just me` is guest mode.
   status.md            features in flight: phase, role, blockers, approvals
   status-done.md       finished features and fixes, newest first
   triage.md            requests agents cannot take (human-only), with the reason
-  friction-log.md      what slowed the team down, logged as it happens (workflow/friction.md)
+  friction-log.md      what slowed the team down, logged as it happens; open entries only (workflow/friction.md)
+  friction-done.md     finished friction entries, newest first
   architecture/        ADRs, shared by all features: adr-001-session-storage.md
   backlog/             index.md (open items), archive.md (done, dropped), B001-bulk-import.md
   fixes/               fast-path records: 2026-10-18-login-timeout.md
@@ -59,7 +60,7 @@ A Workspace line in `CLAUDE.local.md` without `just me` is guest mode.
 ```
 
 - **One folder per feature** holds everything that feature produces. ADRs stay in `<ws>/architecture/` because they outlive the feature that made them; the plan links them.
-- **Indexes hold only live rows.** A held or parked feature with an open PR is live: its row stays until the PR merges or closes (under Orca, `peer prs --sweep` lists open PRs no row names). At Done, the Orchestrator moves the feature's row from `status.md` to the top of `status-done.md` (feature, date, outcome, folder); a fast-path fix gets a row in its § Fixes when it merges. The Product Manager moves done and dropped backlog rows to `backlog/archive.md`. Agents re-read the live files constantly; the archives cost nothing until someone opens them.
+- **Indexes hold only live rows.** A held or parked feature with an open PR is live: its row stays until the PR merges or closes (under Orca, `peer prs --sweep` lists open PRs no row names). A finished friction entry moves to `friction-done.md` (`workflow/friction.md` § Fixing). At Done, the Orchestrator moves the feature's row from `status.md` to the top of `status-done.md` (feature, date, outcome, folder); a fast-path fix gets a row in its § Fixes when it merges. The Product Manager moves done and dropped backlog rows to `backlog/archive.md`. Agents re-read the live files constantly; the archives cost nothing until someone opens them.
 - **Names sort and never collide.** Backlog IDs are three digits (`B001`), ADRs three digits, tasks two (`T01`), questions three (`q001`), fixes start with their date. Every workspace date is the machine's local day (`date +%F`), never UTC, so an approval and the line it approves agree. Feature folders follow the `folders` setting; `F###` numbers are assigned by the Product Manager in PRD order. **Claim a number by creating its file** the moment you pick it, before citing it anywhere; if any file with that number exists (`B026-*`), whatever its name, another role took it: take the next. Check by number and create in one command (`ls <dir>/B026-* 2>/dev/null || : > <dir>/B026-<slug>.md`), then list the number again: two files means a clash, and the later one takes the next number. Roles running side by side otherwise pick the same one.
 - **Link, don't search.** A feature's Handoff lists **Related** features by folder name and the ADRs its plan made or follows.
 - **No HTML comments in workspace Markdown.** Orca shows a file that has one as raw text. A note for the reader is a plain line. A template a role fills in before sending it on is named `*.tmpl.md`, and may keep comments for the filler.

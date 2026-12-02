@@ -10,7 +10,8 @@ dev-team/                 workspace root
   status.md               work in flight: phase, role, blockers, approvals
   status-done.md          finished work, newest first
   triage.md               requests only a person can do
-  friction-log.md         what slowed the team down
+  friction-log.md         what slowed the team down, still open
+  friction-done.md        friction entries that are finished
   architecture/           ADRs: adr-001-session-storage.md
   backlog/                index.md, archive.md, B001-bulk-import.md
   fixes/                  2026-10-18-login-timeout.md
@@ -63,7 +64,7 @@ Setup's first question fills the line in. For a shared project of yours, the sec
 
 ## Small files on purpose
 
-Agents re-read the live files all the time, so finished work moves out to `status-done.md` and `backlog/archive.md`. A live brief, plan or design stays under about 25 KB (`standards/documentation.md` § Size and reading). Past that, a hook warns the agent. Edits replace old text instead of piling up below it, because git keeps the history.
+Agents re-read the live files all the time, so finished work moves out to `status-done.md`, `backlog/archive.md` and `friction-done.md`. A live brief, plan or design stays under about 25 KB (`standards/documentation.md` § Size and reading). Past that, a hook warns the agent. Edits replace old text instead of piling up below it, because git keeps the history.
 
 In a features folder shared with other people, the team writes only in folders it created.
 

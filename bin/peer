@@ -48,6 +48,8 @@ ROLE_LINE = ("You are the dev-team {role} peer [dev-team home {home}]. If the de
              "ask for any decision or go with your preamble's `ask` command, never in a status message. Read messages with "
              "`orca orchestration check`, and check again until it is empty. A check that shows a deliveryId (an older "
              "Orca) needs `check --ack <deliveryId>` before the next: an unacknowledged batch hides the ones behind it.")
+KEEP_LINE = (" This task continues your session, which holds earlier tasks' ids: `ask` and `worker_done` use the Task "
+             "and Dispatch IDs at the top of this message, never an earlier one's.")
 ADVISOR_LINE = (" You have an advisor model: use it for hard questions other roles bring you and hard calls in your "
                 "own plans, not for routine work.")
 # A peer's screen while it still runs something: a turn, or a background shell, monitor, or agent.
@@ -948,6 +950,8 @@ def cmd_dispatch(argv):
         save(reg)
 
     body = ROLE_LINE.format(role=role, home=home) + f" Your name on the team is {name}."
+    if mode == "keep":
+        body += KEEP_LINE
     if advised(flags) and not env:
         body += ADVISOR_LINE
     d, raw = orca("orchestration", "worker-start", "--run", run, "--task-title", title, "--spec", body + "\n\n" + spec,
