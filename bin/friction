@@ -8,7 +8,7 @@
 #
 # The log to list and move is this checkout's, else the main checkout's: a worktree may not hold an uncommitted one.
 # Under the Orca runtime it is the main checkout's first: that is the live one, and a peer's worktree holds an old copy
-# when the workspace is committed. (Orca itself shares only gitignored folders between worktrees.)
+# when the workspace is committed. (orca.yaml's sharedDirectories can't help there: it takes only gitignored folders.)
 PLUGIN=$(cd "$(dirname "$0")/.." && pwd)
 P=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 trees=()
