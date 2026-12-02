@@ -757,6 +757,14 @@ setreg 'r["homes"]["dt-product"].update(terminal=None, asleep=True, dispatch=Non
 run dispatch dt-product product-manager "Revise the PRD again"
 ok "a commit on no remote branch: it stays"              '[ $RC = 0 ] && [ "$(at dt-product)" != "$(tip)" ] && [[ $OUT == *"on no remote branch"* ]]'
 
+# a document role set up in the main checkout: the Owner's branch there is never moved
+echo CLAUDE.md >> .git/info/exclude  # a clean checkout, which a move would not skip
+git checkout -q -b owners-work HEAD~1
+setreg "r['homes']['dt-designer'] = {'role': 'designer', 'worktree': '$T/p5', 'terminal': None, 'asleep': True, 'env': None, 'name': 'Ida'}"
+run dispatch dt-designer designer "Design the form"
+ok "the main checkout stays on its branch"               '[ $RC = 0 ] && [ "$(git symbolic-ref --short HEAD)" = owners-work ] && [[ $OUT != *"moved to the latest"* ]]'
+git checkout -q main
+
 # a reviewer's worktree also starts each task on the latest main (a detached PR head carries its older CLAUDE.md)
 git worktree add -q --detach "$T/p5-wt/dt-reviewer" HEAD~1
 setreg 'r["homes"]["dt-reviewer"] = {"role": "reviewer", "worktree": "'"$T/p5-wt/dt-reviewer"'", "terminal": None, "asleep": True, "env": None, "name": "Uma"}'
