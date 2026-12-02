@@ -373,6 +373,10 @@ def bind(reg):
     elif (orca("orchestration", "run-use", "--id", reg["run"])[0].get("error") or {}).get("code") == "run_not_found":
         print("Orca has deleted the team's last Run (it does, a day after the work ends): starting a new one")
         new_run(reg)
+        left = set_aside()
+        if left:
+            print("Reports from it that were never acknowledged, shown this once:")
+            print("\n".join(describe(names(reg), m, full=True) for m in left))
     save(reg)
     return reg["run"]
 
@@ -1109,7 +1113,8 @@ def names(reg):
 # `inbox`, which marks nothing.
 
 def mailbox(run, after):
-    """The Run's mail to the coordinator past that sequence number, oldest first; None when Orca didn't answer."""
+    """The Run's mail to the coordinator past that sequence number, oldest first; None when Orca didn't answer. Recent
+    mail from before it counts while unread: Orca can move a message into this mailbox after newer ones were handled."""
     limit = 200
     while True:
         # --run as well: without it, a Run Orca has deleted reads as an empty mailbox
@@ -1118,7 +1123,7 @@ def mailbox(run, after):
             return None
         rows = (d.get("result") or {}).get("messages") or []
         if len(rows) < limit or min(m["sequence"] for m in rows) <= after:
-            return sorted((m for m in rows if m["sequence"] > after), key=lambda m: m["sequence"])
+            return sorted((m for m in rows if m["sequence"] > after or not m.get("read")), key=lambda m: m["sequence"])
         limit *= 5
 
 
@@ -1131,21 +1136,27 @@ def unhandled(reg):
     return msgs if msgs is None else [m for m in msgs if m.get("type") != "heartbeat"]
 
 
+def set_aside():
+    """Reports an earlier version of peer marked read in Orca and kept in carried.json, taken once."""
+    old = STATE / "carried.json"
+    try:
+        return json.loads(old.read_text())
+    except (OSError, ValueError):
+        return []
+    finally:
+        old.unlink(missing_ok=True)
+
+
 def start_handled(reg, run):
-    """A Run from before `handled` was kept: what Orca shows read is handled, except reports an earlier version marked
-    read and kept aside in carried.json."""
+    """A Run from before `handled` was kept: what Orca shows read is handled, except what was set aside."""
     msgs = mailbox(run, -1)
     if msgs is None:
         return False
-    old = STATE / "carried.json"
-    try:
-        kept = {m.get("id") for m in json.loads(old.read_text())}
-    except (OSError, ValueError):
-        kept = set()
+    kept = {m.get("id") for m in set_aside()}
     left = [m["sequence"] for m in msgs if m.get("type") != "heartbeat" and (not m.get("read") or m.get("id") in kept)]
     reg["handled"] = {run: min(left) - 1 if left else max((m["sequence"] for m in msgs), default=0)}
     save(reg)
-    for f in (old, STATE / "orca-consumes", STATE / "seen-messages", STATE / "nudges-unconfirmed.txt"):
+    for f in (STATE / "orca-consumes", STATE / "seen-messages", STATE / "nudges-unconfirmed.txt"):
         f.unlink(missing_ok=True)
     return True
 
@@ -1466,7 +1477,7 @@ def cmd_ack(argv):
         return print("no unhandled reports")
     done = next((m for m in msgs if m.get("id") == argv[0]), None)
     if done:
-        reg["handled"] = {reg["run"]: done["sequence"]}
+        reg["handled"] = {reg["run"]: max(done["sequence"], reg["handled"][reg["run"]])}
         save(reg)
         # Mark it read in Orca too, or Orca tells the next session that takes over about all of it again.
         for _ in range(50):

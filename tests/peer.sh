@@ -259,6 +259,13 @@ DEV_TEAM_STUCK_MIN=0 run watch 0.01
 ok "but not once the coordinator has read it" '[[ $OUT == "nothing after 0.01 min" ]]'
 run ack msg_9
 
+# Orca can move a message into the mailbox after newer ones were handled
+fake "s['mail'].append({'id': 'msg_moved', 'type': 'status', 'from_handle': '$D1', 'subject': 'Moved', 'body': '', 'read': 0, 'sequence': 1999})"
+run pending
+ok "a message that joins late, with an old number, is listed" '[ $RC = 1 ] && [[ $OUT == *"id msg_moved | Moved"* ]]'
+run ack msg_moved
+ok "and acking it reopens nothing"         '[ $RC = 0 ] && [[ $OUT == "acknowledged msg_moved" ]]'
+
 # a Run from before peer kept its own record of handled mail
 setreg 'r.pop("handled")'; echo '[{"id": "msg_5", "type": "worker_done"}]' > .git/dev-team/carried.json
 run pending
@@ -296,6 +303,10 @@ run pending
 ok "the next command starts a new Run"     '[ $RC = 0 ] && [[ $OUT == *"deleted the team"*"no unhandled reports"* ]] && [ "$(reg "r[\"run\"], r[\"handled\"]")" = "('"'"'run_0a1b2c1'"'"', {'"'"'run_0a1b2c1'"'"': 0})" ]'
 run pending
 ok "and keeps it"                          '! called run-create && [[ $OUT == "no unhandled reports" ]]'
+setreg 'r.pop("handled")'; state run_gone true
+echo "[{\"id\": \"msg_old\", \"type\": \"worker_done\", \"from_handle\": \"$D1\", \"subject\": \"T08 done\", \"body\": \"PR 39\"}]" > .git/dev-team/carried.json
+run pending
+ok "what an earlier version set aside is shown before it goes" '[[ $OUT == *"deleted the team"*"shown this once"*"dt-dev-1 | id msg_old | T08 done"*"no unhandled reports"* ]] && [ ! -e .git/dev-team/carried.json ]'
 state run_gone true
 for n in 1 2 3; do "$PEER" pending >/dev/null 2>&1 & done; wait
 ok "commands side by side share one new Run" '[ "$(python3 -c "import json;print(len(json.load(open(\"$T/orca/state.json\"))[\"runs\"]))")" = 1 ]'
