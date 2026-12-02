@@ -51,7 +51,7 @@ run next
 ok "next counts the done file too"          '[ "$OUT" = 10 ]'
 run done 9
 ok "a second move goes on top"             '[ "$(grep "^## " "$D" | cut -c1-6 | tr "\n" " ")" = "## 9.  ## 8.  ## 7.  " ]'
-git -C "$T/p" commit -q --allow-empty -m init && git -C "$T/p" worktree add -q "$T/wt" 2>/dev/null
+git -C "$T/p" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init && git -C "$T/p" worktree add -q "$T/wt"
 CWD=$T/wt run next
 ok "from a worktree: the main checkout's log" '[ $RC = 0 ] && [ "$OUT" = 10 ]'
 run bogus
