@@ -23,6 +23,7 @@ cp -n "${CLAUDE_PLUGIN_ROOT}/seeds/status.md"          "$WS/status.md"
 cp -n "${CLAUDE_PLUGIN_ROOT}/seeds/status-done.md"     "$WS/status-done.md"
 cp -n "${CLAUDE_PLUGIN_ROOT}/seeds/triage.md"          "$WS/triage.md"
 cp -n "${CLAUDE_PLUGIN_ROOT}/seeds/friction-log.md"    "$WS/friction-log.md"
+cp -n "${CLAUDE_PLUGIN_ROOT}/seeds/friction-done.md"   "$WS/friction-done.md"
 cp -n "${CLAUDE_PLUGIN_ROOT}/seeds/backlog-index.md"   "$WS/backlog/index.md"
 cp -n "${CLAUDE_PLUGIN_ROOT}/seeds/backlog-archive.md" "$WS/backlog/archive.md"
 for f in planning documentation review coding testing architecture design; do  # only those that apply, below

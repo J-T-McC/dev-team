@@ -11,7 +11,7 @@ fresh() {  # fresh <claude-file> [workspace root]: a project whose dev-team sect
   cp "$REPO"/seeds/standards/*.md "$W/standards/"
   cp "$REPO/seeds/stack.md" "$W/stack/stack.md"; cp "$REPO/seeds/backlog-index.md" "$W/backlog/index.md"
   cp "$REPO/seeds/backlog-archive.md" "$W/backlog/archive.md"
-  for f in status status-done triage friction-log; do cp "$REPO/seeds/$f.md" "$W/$f.md"; done
+  for f in status status-done triage friction-log friction-done; do cp "$REPO/seeds/$f.md" "$W/$f.md"; done
   sed "s|\`dev-team\` · features \`dev-team/features\`|\`${2:-docs}\` · features \`${2:-docs}/features\`|" \
     "$REPO/seeds/CLAUDE.project.md" > "$T/p/$1"
 }
@@ -31,6 +31,13 @@ ok "renamed suffix or case is not drift"     '[[ $OUT != *"Test types"* ]]'
 fresh CLAUDE.md
 rm "$T/p/docs/friction-log.md"; run
 ok "missing workspace file reported"         '[ $RC = 1 ] && [ "$OUT" = "docs/friction-log.md: missing file (seed friction-log.md)" ]'
+
+fresh CLAUDE.md
+printf '\n## 3. Open one\n- **Changed:** open\n\n## 4. Fixed one\n- **Changed:** a helper now checks it\n' >> "$T/p/docs/friction-log.md"; run
+ok "finished friction entries reported"      '[ $RC = 1 ] && [ "$OUT" = "docs/friction-log.md: 1 finished entries (a Changed line that is not open): move them to friction-done.md with the plugin'"'"'s bin/friction done <n>... (bin/friction closed lists them)" ]'
+fresh CLAUDE.md
+drop "$T/p/docs/friction-log.md" "What slows" "Re-read this file just before adding an entry. What slows"; run
+ok "a header that says to re-read the log"   '[ $RC = 1 ] && [[ $OUT == *"friction-log.md: its header says to re-read the log"*"bin/friction next"* ]]'
 
 fresh CLAUDE.md
 drop "$T/p/CLAUDE.md" "- **Build small.**" "- Keep it small:"

@@ -36,6 +36,6 @@ A reply that leaves anything open ends with a numbered **Waiting on you** list, 
 
 ## The friction log
 
-Any role that's slowed down or sent the wrong way logs it in `friction-log.md`, and every report ends with `Friction: none` or what was logged. Between features the orchestrator changes the workflow to stop the entry that stands out, and brings you any change to files every agent loads, such as `CLAUDE.md`, first. Token burns are measured with `/dev-team:audit` ([what it checks](/dev-team/costs/#the-audit)).
+Any role that's slowed down or sent the wrong way logs it in `friction-log.md`, and every report ends with `Friction: none` or what was logged. Between features the orchestrator changes the workflow to stop the entry that stands out, and brings you any change to files every agent loads, such as `CLAUDE.md`, first. Finished entries move to `friction-done.md`, so the log agents read stays short. Token burns are measured with `/dev-team:audit` ([what it checks](/dev-team/costs/#the-audit)).
 
 Full rules: [handoffs](https://github.com/J-T-McC/dev-team/blob/main/workflow/handoffs.md), [communication](https://github.com/J-T-McC/dev-team/blob/main/workflow/communication.md), [friction](https://github.com/J-T-McC/dev-team/blob/main/workflow/friction.md).

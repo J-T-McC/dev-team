@@ -10,7 +10,7 @@ field() { printf '%s' "$in" | grep -o "\"$1\" *: *\"[^\"]*\"" | head -1 | sed 's
 f=$(field file_path)
 case "$f" in *.md) ;; *) exit 0 ;; esac
 [ -f "$f" ] || exit 0
-case "$(basename "$f")" in *-log.md | *-archive.md | archive.md | status-done.md) exit 0 ;; esac
+case "$(basename "$f")" in *-log.md | *-archive.md | archive.md | *-done.md) exit 0 ;; esac
 real="$(cd "$(dirname "$f")" && pwd -P)/$(basename "$f")"
 resolve() { case "$2" in /*) (cd "$2" 2>/dev/null && pwd -P) ;; *) (cd "$1/$2" 2>/dev/null && pwd -P) ;; esac; }
 

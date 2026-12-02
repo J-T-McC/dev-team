@@ -31,9 +31,9 @@ ok "under the limit: silent"                '[ -z "$OUT" ]'
 hook s1 "$T/p/docs/notes.md"
 ok "elsewhere in the workspace: told too"   '[[ $OUT == *"docs/notes.md is now 30 KB"* ]]'
 mkdir -p "$T/p/docs/backlog"
-for f in friction-log.md status-done.md friction-archive.md backlog/archive.md; do big "$T/p/docs/$f" 30; done
+for f in friction-log.md friction-done.md status-done.md friction-archive.md backlog/archive.md; do big "$T/p/docs/$f" 30; done
 big "$T/p/README.md" 30
-for f in docs/friction-log.md docs/status-done.md docs/friction-archive.md docs/backlog/archive.md README.md; do
+for f in docs/friction-log.md docs/friction-done.md docs/status-done.md docs/friction-archive.md docs/backlog/archive.md README.md; do
   hook s1 "$T/p/$f"; ok "silent: $f"        '[ -z "$OUT" ]'
 done
 

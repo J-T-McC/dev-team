@@ -1,6 +1,6 @@
 # Friction log
 
-Problems with how the team works, logged as they happen and fixed as maintenance, so the same mistake does not come back and the Owner does not have to stop work to correct it. The log is `<ws>/friction-log.md`; this file is the canonical home of its rules.
+Problems with how the team works, logged as they happen and fixed as maintenance, so the same mistake does not come back and the Owner does not have to stop work to correct it. The log is `<ws>/friction-log.md`, which holds open entries only; finished ones move to `<ws>/friction-done.md`. This file is the canonical home of their rules. `${CLAUDE_PLUGIN_ROOT}/bin/friction` does the bookkeeping, so nobody reads the whole log for it.
 
 ## What counts
 
@@ -14,7 +14,7 @@ Problems with how the team works, logged as they happen and fixed as maintenance
 ## Logging
 
 - **Any role logs friction in the same turn it hits it.**
-- **Number a new entry by re-reading the file just before writing,** then taking the next free number: roles write at the same time. After writing, check your number appears once; if it is doubled, yours takes the next. When an entry already covers it, raise that entry's count and add one line instead.
+- **Number a new entry with `bin/friction next`,** run just before writing, never by reading the log: roles write at the same time. After writing, check your number appears once (`grep -c '^## <n>\.' <ws>/friction-log.md`); if it is doubled, yours takes the next. When an open entry already covers it (`grep '^## ' <ws>/friction-log.md` lists them), raise that entry's count and add one line instead. A problem a done entry covers that comes back is a new entry naming it (`#12 is back`): its fix did not hold.
 - **Each entry gives:** the area (from the list above), what happened, what it cost (the Owner's time, tokens, a delay), the cause in the workflow, how many times, and what changed — or `open`.
 - **Every report ends with one line:** `Friction: none`, or what was logged (`Friction: logged #12; +1 on #7`).
 
@@ -30,7 +30,9 @@ Problems with how the team works, logged as they happen and fixed as maintenance
 
 ## Fixing
 
-Fixing is maintenance, done by the orchestrator (the coordinator under the Orca runtime): between features, or when the Owner asks, pick the entry that stands out — it keeps repeating, or it costs the most — and change the workflow so it stops: a rule in the project's `CLAUDE.md` or `CLAUDE.local.md`, a spec template, a helper script, a memory. Record the change in the entry, and tell the Owner in one line.
+Fixing is maintenance, done by the orchestrator (the coordinator under the Orca runtime): between features, or when the Owner asks, pick the entry that stands out — it keeps repeating, or it costs the most — and change the workflow so it stops: a rule in the project's `CLAUDE.md` or `CLAUDE.local.md`, a spec template, a helper script, a memory. Record the change in the entry, move it with `bin/friction done <n>`, and tell the Owner in one line.
+
+- **Finished entries move to `<ws>/friction-done.md`, whole and newest first:** one whose change is made, and one closed without a change (a duplicate, or not ours to fix: its Changed line says why). `bin/friction closed` lists those whose Changed line is no longer `open`; `bin/friction done <n>…` moves them without passing their text through anyone's context.
 
 - Changes to checked-in files that agents load (`CLAUDE.md`, `AGENTS.md`, project skills) go to the Owner first: they reach everyone on the repository.
 - A fix that belongs in the dev-team plugin itself goes to the Owner as a suggestion for it.
