@@ -45,7 +45,7 @@ Every launch names its model and effort, read from the Runtime line, so a `/mode
 
 - `Team model` is an alias such as `opus` or an exact id, with an optional effort (`opus/high`). Peers don't launch without it. Otherwise each role keeps its default effort, and the [Role models](/dev-team/roles/#models-and-effort) line overrides either, per role.
 - `Fallback model` is used while the team model is busy or out of usage, until it resets.
-- `Advisor` is a model the product-manager and principal-engineer (or the roles you name) consult for hard questions and the hard calls in their own plans. Other roles bring their hard questions to those two.
+- `Advisor` is a model the product-manager and principal-engineer (or the roles you name) consult for hard questions and the hard calls in their own plans. Other roles bring their hard questions to those two, and launch without an advisor even when your own Claude Code settings name one.
 
 To change the line, edit it and run `peer switch` in the same turn, which moves the live peers over. `DEV_TEAM_CLAUDE` adds flags of your own, such as a permission mode, to every peer's `claude` command.
 

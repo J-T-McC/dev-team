@@ -35,9 +35,9 @@ The coordinator's helper under the [Orca runtime](/dev-team/orca/). It keeps the
 | `peer watch [minutes]` | waits, at no token cost, for a peer message, trouble, a nudge that didn't land, or working hours ending or starting (default 15 minutes; outside working hours it waits for opening) |
 | `peer wrap-up` | at closing time, tells every working peer to finish at its next clean point with a hand-over note |
 | `peer pending [--full]` | the peer reports not handled yet (exit 1 if any); `--full` shows long ones uncut |
-| `peer ack <delivery>` | marks a batch of reports handled, unless messages joined it after it was read: then it shows them instead |
+| `peer ack <id>` | marks the reports `peer pending` showed as handled, unless messages joined after they were read: then it shows them instead |
 | `peer pr <home> <PR>... \| peer pr --drop <PR>...` | records or drops which home owns a PR |
-| `peer prs [--sweep]` | the team's PRs and owners; `--sweep` lists open ones with a failing check or a conflict |
+| `peer prs [--sweep]` | the team's PRs and owners; `--sweep` lists open ones with a failing check, a conflict, or no row in `status.md` |
 | `peer sizes` | each peer's context size against the Peer size limit, with a note when Claude Code compacts before the limit |
 | `peer limits [--clear [<model>]]` | models out of usage, as the watcher saw them |
 | `peer list [--board-json <dir>]` | homes, names, roles, models, worktrees and tasks; or the board's peers rows as files |

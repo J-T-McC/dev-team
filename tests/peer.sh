@@ -29,6 +29,7 @@ cd "$T/proj" && git init -q
 runtime() { printf -- '- **Runtime: Orca.** Roles run as Orca peers. %s Peer size limit: 2k. Worktree cards: off.\n- **Role models:** senior-developer: sonnet/medium; reviewer: high\n' "$1" > CLAUDE.md; }
 runtime "Team model: opus. Fallback model: sonnet. Advisor: fable."
 fail=0
+OFF=" --settings '{\"advisorModel\": \"\"}'"  # the advisor, turned off for roles not on the Advisor list
 DENY=" --disallowedTools AskUserQuestion,EnterPlanMode,ExitPlanMode,Artifact,ArtifactData,ArtifactComments,Workflow,ScheduleWakeup,CronCreate"  # bin/peer PEER_DENIED
 
 ok()    { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
@@ -53,7 +54,7 @@ ok "first call creates the team run"      'called run-create && [ "$(reg "r[\"ru
 ok "the caller is the coordinator"         '[ "$(reg "r[\"coordinator\"][\"terminal\"]")" = term_coord ]'
 run dispatch dt-dev-1 senior-developer "Implement T01" --worktree new-child --name feat-a --base-branch feat
 ok "new worktree made as a child"          'called "\"worktree\", \"create\", \"--name\", \"feat-a\", \"--base-branch\", \"feat\", \"--parent-worktree\", \"current\""'
-ok "role model and effort, no fallback twin" 'launched | grep -q "\"--worktree\", \"path:/wt/feat-a\", \"--title\", \"$(home dt-dev-1 name) · developer\", \"--command\", \"claude --model sonnet --effort medium$DENY\"\]"'
+ok "role model and effort, no fallback twin" 'launched | grep -q "\"--worktree\", \"path:/wt/feat-a\", \"--title\", \"$(home dt-dev-1 name) · developer\", \"--command\"" && [ "$(command)" = "claude --model sonnet --effort medium$OFF$DENY" ]'
 ok "the home has a name from the list"     'grep -q "\"$(home dt-dev-1 name)\"" "$REPO/bin/peer"'
 ok "the role line tells the peer its name" 'start_args | grep -q "\[dev-team home dt-dev-1\]\. .*Your name on the team is $(home dt-dev-1 name)\."'
 ok "worker-start takes the new terminal"   '[ $RC = 0 ] && start_args | grep -q "\"--terminal\", \"term_1\", \"--worktree\", \"path:/wt/feat-a\""'
@@ -64,7 +65,7 @@ run dispatch dt-architect principal-engineer "Plan F1" --worktree path:/wt/feat-
 ok "team model, role effort, fallback, advisor" '[ "$(command)" = "claude --model opus --effort xhigh --fallback-model sonnet --settings '"'"'{\"advisorModel\": \"fable\"}'"'"'$DENY" ]'
 ok "advisor roles hear about it"           'start_args | grep -q "You have an advisor model"'
 DEV_TEAM_CLAUDE="claude --permission-mode acceptEdits" run dispatch dt-reviewer reviewer "Review F1" --worktree path:/wt/feat-a
-ok "effort-only override, no advisor"      '[ "$(command)" = "claude --permission-mode acceptEdits --model opus --effort high --fallback-model sonnet$DENY" ] && ! start_args | grep -q "advisor model"'
+ok "effort-only override, no advisor"      '[ "$(command)" = "claude --permission-mode acceptEdits --model opus --effort high --fallback-model sonnet$OFF$DENY" ] && ! start_args | grep -q "advisor model"'
 runtime "Worktree cards: off."
 run dispatch dt-product product-manager "Brief APP-1" --worktree path:/wt/feat-a
 ok "no Team model: refuses to launch"      '[ $RC = 2 ] && [[ $OUT == *"no Team model"* ]] && ! launched'
@@ -227,6 +228,56 @@ mv CLAUDE.md CLAUDE.off; hook prompt '{}'; mv CLAUDE.off CLAUDE.md
 ok "hook: quiet outside an Orca project"   '[ -z "$OUT" ] && ! called check'
 run pending
 ok "pending: nothing unhandled"            '[ $RC = 0 ] && [[ $OUT == "no unhandled reports" ]]'
+"$PEER" watch 0.05 >/dev/null 2>&1 & WP=$!
+for _ in $(seq 50); do [ "$(cat .git/dev-team/watch.pid 2>/dev/null)" = "$WP" ] && break; sleep 0.1; done
+echo 99999 > .git/dev-team/watch.pid; wait $WP
+ok "an exiting watcher leaves a newer one's PID file" '[ "$(cat .git/dev-team/watch.pid)" = 99999 ]'
+rm .git/dev-team/watch.pid
+
+# mail on an Orca whose plain check marks it read (1.4.280): pending, watch and hooks only peek, and ack marks it
+peeked() { ! grep '"check"' "$T/orca/calls.log" | grep -v -q -- '"--peek"'; }
+state version '"1.4.280"'
+state batches "[{\"deliveryId\":\"dlv_1\",\"messages\":[{\"type\":\"heartbeat\",\"subject\":\"alive\"}]},
+                {\"deliveryId\":\"dlv_2\",\"messages\":[{\"type\":\"worker_done\",\"id\":\"msg_13\",\"from_handle\":\"dispatch:$(home dt-dev-1 dispatch)\",\"subject\":\"T09 done\",\"body\":\"PR 40\"},
+                {\"type\":\"question\",\"id\":\"msg_14\",\"from_handle\":\"$(home dt-dev-1 terminal)\",\"subject\":\"May I install?\",\"body\":\"Steps ready\"}]}]"
+run pending
+ok "new Orca: pending peeks, marks nothing" '[ $RC = 1 ] && peeked && [ "$(python3 -c "import json;print(len(json.load(open(\"$T/orca/state.json\"))[\"batches\"]))")" = 2 ]'
+ok "new Orca: reports, senders, the ack id" '[[ $OUT == *"worker_done | dt-dev-1 | id msg_13 | T09 done"* ]] && [[ $OUT == *"question | dt-dev-1 | id msg_14"* ]] && [[ $OUT == *"peer ack msg_14"* ]] && [[ $OUT != *alive* ]]'
+run watch 0.02
+ok "new Orca: watch returns on them, unread" '[[ $OUT == *"May I install?"* ]] && peeked'
+hook prompt '{"session_id":"s1"}'
+ok "new Orca: the hook lists them, unread" '[[ $OUT == *"msg_13"* ]] && [[ $OUT == *"peer ack msg_14"* ]] && peeked'
+run pending
+ok "new Orca: still pending until acked"  '[ $RC = 1 ] && [[ $OUT == *msg_13* ]]'
+state check_fail true
+run ack msg_14
+ok "new Orca: an ack Orca didn't take fails loudly" '[ $RC = 1 ] && [[ $OUT == *"ack failed: msg_13, msg_14 still unread"* ]]'
+state check_fail false
+run ack dlv_2
+ok "new Orca: an id not in the list is refused" '[ $RC = 1 ] && [[ $OUT == *"dlv_2 is not the open batch"* ]] && peeked'
+fake "s['batches'][1]['messages'].append({'type': 'status', 'id': 'msg_15', 'from_handle': '$(home dt-dev-1 terminal)', 'subject': 'Go?', 'body': 'x'})"
+run ack msg_14
+ok "new Orca: refused while one joined unseen" '[ $RC = 1 ] && [[ $OUT == *"1 message(s) joined"*"msg_15"* ]] && peeked'
+fake "s['arrive_on_take'] = {'type': 'worker_done', 'id': 'msg_16', 'from_handle': '$(home dt-dev-1 terminal)', 'subject': 'Late', 'body': 'y'}"
+run ack msg_15
+ok "new Orca: ack marks them read"        'called "\"check\", \"--run\", \"run_0a1b2c\", \"--full\"" && ! called "\"--ack\"" && [ "$(python3 -c "import json;print(len(json.load(open(\"$T/orca/state.json\"))[\"batches\"]))")" = 0 ]'
+ok "new Orca: one that came in meanwhile is shown" '[ $RC = 1 ] && [[ $OUT == *"acknowledged msg_15, but 1 message(s) came in meanwhile"*"peer ack msg_16"*"id msg_16 | Late"* ]]'
+run pending
+ok "new Orca: and kept until acked"       '[ $RC = 1 ] && [[ $OUT == *"id msg_16 | Late"* ]] && [[ $OUT != *msg_13* ]]'
+run ack msg_16
+ok "new Orca: then acked"                 '[ $RC = 0 ] && [[ $OUT == "acknowledged msg_16" ]] && [ ! -e .git/dev-team/carried.json ]'
+run pending
+ok "new Orca: nothing left"               '[ $RC = 0 ] && [[ $OUT == "no unhandled reports" ]]'
+state batches '[{"deliveryId":"dlv_8","messages":[{"type":"heartbeat","id":"msg_18","subject":"alive"}]}]'
+run pending
+ok "new Orca: heartbeats alone are marked read" '[ $RC = 0 ] && [[ $OUT == "no unhandled reports" ]] && [ "$(python3 -c "import json;print(len(json.load(open(\"$T/orca/state.json\"))[\"batches\"]))")" = 0 ]'
+state version '"1.4.279"'; state consume true
+state batches "[{\"deliveryId\":\"dlv_7\",\"messages\":[{\"type\":\"status\",\"id\":\"msg_17\",\"from_handle\":\"$(home dt-dev-1 terminal)\",\"subject\":\"Taken\",\"body\":\"z\"}]}]"
+run pending
+ok "an older Orca that marks mail read is caught, the report kept" '[ $RC = 1 ] && [[ $OUT == *"id msg_17 | Taken"* ]] && [ -e .git/dev-team/orca-consumes ]'
+run ack msg_17
+ok "and from then on it only peeks"       '[ $RC = 0 ] && [[ $OUT == "acknowledged msg_17" ]]'
+rm .git/dev-team/orca-consumes; state consume false; state version '"1.0.0"'; state batches '[]'
 mkdir -p docs; printf '%s\n' '| Feature | Phase | Next |' '|---|---|---|' "| notes | Requirements | $(printf 'x%.0s' {1..400}) |" > docs/status.md
 run watch 0.01
 ok "watch reports a status cell grown into a log" '[[ $OUT == *"STATUS | notes: its Next cell is 400 characters"* ]]'
@@ -254,12 +305,12 @@ run limits
 ok "the limit is recorded"                 '[[ $OUT == "fable"*"resets $RESET"* ]]'
 state stage '"settled"'
 run dispatch dt-architect principal-engineer "Plan F2"
-ok "advisor skipped while its model is out" '[ $RC = 0 ] && [[ $OUT == *"advisor fable is out of usage"* ]] && ! launched | grep -q advisorModel'
+ok "advisor skipped while its model is out" '[ $RC = 0 ] && [[ $OUT == *"advisor fable is out of usage"* ]] && [[ "$(command)" == *"$OFF$DENY" ]]'
 shows "$T1" "❯ "; shows "$(home dt-architect terminal)" "hit your Opus 5.5 limit · resets $RESET"
 DEV_TEAM_STUCK_MIN=0 run watch 0.02
 state stage '"settled"'
 run dispatch dt-architect principal-engineer "Plan F3"
-ok "team model out: launches on the fallback" '[[ $OUT == *"launching on the fallback, sonnet"* ]] && [ "$(command)" = "claude --model sonnet --effort xhigh$DENY" ]'
+ok "team model out: launches on the fallback" '[[ $OUT == *"launching on the fallback, sonnet"* ]] && [ "$(command)" = "claude --model sonnet --effort xhigh$OFF$DENY" ]'
 run limits --clear fable
 ok "limits --clear removes one"            '[[ $OUT == "cleared: fable" ]] && [[ "$("$PEER" limits)" != *fable* ]]'
 python3 - <<'PY'
@@ -326,15 +377,18 @@ state stage '"settled"'
 run dispatch dt-dev-1 senior-developer "T10" --owner
 ok "Peer tools: all keeps every tool"      '[ $RC = 0 ] && [[ "$(command)" != *disallowedTools* ]]'
 state stage '"settled"'
+run dispatch dt-architect principal-engineer "Plan F3" --owner
+ok "Advisor: none turns it off for its roles too" '[ $RC = 0 ] && [[ "$(command)" == *"$OFF" ]] && ! start_args | grep -q "advisor model"'
+state stage '"settled"'
 runtime "Team model: opus. Fallback model: none. Advisor: none. Peer MCP: none."
 run dispatch dt-dev-1 senior-developer "T11" --owner
-ok "Peer MCP: none launches with no MCP server" '[ $RC = 0 ] && [ "$(command)" = "claude --model sonnet --effort medium$DENY --strict-mcp-config" ]'
+ok "Peer MCP: none launches with no MCP server" '[ $RC = 0 ] && [ "$(command)" = "claude --model sonnet --effort medium$OFF$DENY --strict-mcp-config" ]'
 state stage '"settled"'
 printf '%s' '{"mcpServers": {"serena": {"command": "serena"}, "rea": {"command": "rea"}}}' > "$T/claude/.claude.json"
 runtime "Team model: opus. Fallback model: none. Advisor: none. Peer MCP: serena."
 run dispatch dt-dev-1 senior-developer "T12" --owner
 CFG="$(git rev-parse --path-format=absolute --git-common-dir)/dev-team/peer-mcp.json"
-ok "Peer MCP: serena keeps only serena"   '[ $RC = 0 ] && [ "$(command)" = "claude --model sonnet --effort medium$DENY --strict-mcp-config --mcp-config $CFG" ] && [ "$(python3 -c "import json; print(list(json.load(open(\"$CFG\"))[\"mcpServers\"]))")" = "['"'"'serena'"'"']" ]'
+ok "Peer MCP: serena keeps only serena"   '[ $RC = 0 ] && [ "$(command)" = "claude --model sonnet --effort medium$OFF$DENY --strict-mcp-config --mcp-config $CFG" ] && [ "$(python3 -c "import json; print(list(json.load(open(\"$CFG\"))[\"mcpServers\"]))")" = "['"'"'serena'"'"']" ]'
 ok "its config is private"                '[ "$(python3 -c "import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))" "$CFG")" = 0o600 ]'
 state stage '"settled"'
 runtime "Team model: opus. Fallback model: none. Advisor: none. Peer MCP: serena, Claude Docs."
@@ -355,7 +409,7 @@ rm "$T/claude/settings.json"; mv CLAUDE.keep CLAUDE.md
 mkdir -p "$T/p2" && cd "$T/p2" && git init -q && rm -f "$T/orca/state.json"
 runtime "Team model: opus. Fallback model: sonnet. Advisor: none."
 run dispatch dt-dev-1 senior-developer "Spike" --worktree path:/wt/a --model haiku --effort low
-ok "one-task model and effort"             '[ $RC = 0 ] && [ "$(command)" = "claude --model haiku --effort low --fallback-model sonnet$DENY" ] && [ "$(home dt-dev-1 once)" = True ]'
+ok "one-task model and effort"             '[ $RC = 0 ] && [ "$(command)" = "claude --model haiku --effort low --fallback-model sonnet$OFF$DENY" ] && [ "$(home dt-dev-1 once)" = True ]'
 ok "list marks it as this task's"          '[[ $("$PEER" list) == *"haiku/low (this task)"* ]]'
 run switch
 ok "switch leaves a one-task model alone"  '[[ $OUT == *"dt-dev-1: on a model chosen for this one task"* ]] && ! called "/model"'
@@ -363,7 +417,7 @@ state stage '"settled"'
 run dispatch --keep dt-dev-1 senior-developer "Fix" --model opus
 ok "--keep refuses a one-task model"       '[ $RC = 2 ] && [[ $OUT == *"needs a fresh session"* ]]'
 run dispatch dt-dev-1 senior-developer "T02"
-ok "the next task is on the team settings" '[ "$(command)" = "claude --model sonnet --effort medium$DENY" ] && [ "$(home dt-dev-1 once)" = False ]'
+ok "the next task is on the team settings" '[ "$(command)" = "claude --model sonnet --effort medium$OFF$DENY" ] && [ "$(home dt-dev-1 once)" = False ]'
 state stage '"settled"'; state recheck_fail true
 run dispatch dt-dev-1 senior-developer "T03"
 ok "a dispatch that fails after ready is caught" '[ $RC = 1 ] && [[ $OUT == *"reported ready, but the dispatch failed"*"already owns an active dispatch"* ]] && [ "$(home dt-dev-1 dispatch)" != None ]'
@@ -546,6 +600,12 @@ ok "a PR link in a report records its owner" '[ "$(reg "r[\"prs\"][\"acme/app#31
 state batches '[]'
 run prs --sweep
 ok "sweep: failing and conflicting PRs, owners" '[ $RC = 1 ] && [[ $OUT == *"#12"*"dt-dev-1"*"failing: lint, unit"* ]] && [[ $OUT == *"#30"*"?"*"merge conflict"* ]]'
+prs 's["acme/mobile#9"] = {"state": "OPEN", "isDraft": False, "mergeable": "MERGEABLE", "statusCheckRollup": []}'
+run pr dt-dev-1 https://github.com/acme/mobile/pull/9
+mkdir -p docs; printf '%s\n' '| Feature | Next |' '|---|---|' '| f | merge PR #12 once green |' '| g | held: mobile #9 waits on a decision |' > docs/status.md
+run prs --sweep
+ok "sweep: an open PR no status row names" '[ $RC = 1 ] && [[ $OUT == *"#30"*"no row in status.md names it"* ]] && [ "$(grep -c "no row" <<< "$OUT")" = 1 ]'
+rm -r docs; run pr --drop https://github.com/acme/mobile/pull/9
 
 # the Owner board: stamp, guard, drift after a watch, peers rows
 mkdir -p docs; echo "| f | Implementation |" > docs/status.md
