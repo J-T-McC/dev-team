@@ -54,6 +54,23 @@ ok "a second move goes on top"             '[ "$(grep "^## " "$D" | cut -c1-6 | 
 git -C "$T/p" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init && git -C "$T/p" worktree add -q "$T/wt"
 CWD=$T/wt run next
 ok "from a worktree: the main checkout's log" '[ $RC = 0 ] && [ "$OUT" = 10 ]'
+
+# a committed workspace: each worktree has its own copy of the log, as old as its commit
+P=$T/c; mkdir -p "$P/docs" && git -C "$P" init -q && cp "$REPO/seeds/friction-log.md" "$P/docs/"
+g() { git -C "$P" -c user.name=t -c user.email=t@t "$@"; }
+printf '\n## 1. Old one\n- **Changed:** open\n' >> "$P/docs/friction-log.md"
+g add -A && g commit -qm one && g worktree add -q "$T/c-peer" && g worktree add -q "$T/c-dev"
+printf '\n## 2. New one\n- **Changed:** a rule says so\n' >> "$P/docs/friction-log.md"
+CWD=$T/c-peer run next
+ok "committed: a worktree's old copy never gives a number again" '[ "$OUT" = 3 ]'
+printf '\n## 3. Logged on a branch\n- **Changed:** open\n' >> "$T/c-dev/docs/friction-log.md"
+CWD=$P run next
+ok "committed: an entry in another worktree counts" '[ "$OUT" = 4 ]'
+CWD=$T/c-dev run closed
+ok "no Orca: a worktree works on its own copy" '[ $RC = 0 ] && [ -z "$OUT" ]'
+printf -- '- **Runtime: Orca.** Roles run as Orca peers.\n' > "$P/CLAUDE.md"
+CWD=$T/c-peer run done 2
+ok "Orca: a worktree works on the live copy" '[ $RC = 0 ] && grep -q "^## 2\." "$P/docs/friction-done.md" && ! grep -q "^## 2\." "$P/docs/friction-log.md" && [ ! -e "$T/c-peer/docs/friction-done.md" ]'
 run bogus
 ok "usage"                                  '[ $RC = 1 ] && [[ $OUT == usage:* ]]'
 

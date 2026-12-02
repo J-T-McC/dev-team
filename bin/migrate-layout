@@ -103,6 +103,9 @@ if (W / "fixes").is_dir():
             moves.append((f, f.with_name(f"{added_date(f.relative_to(ROOT))}-{f.name}")))
 
 rel = lambda p: str(p.relative_to(ROOT))
+if not moves:
+    print(f"No type-first documents under {WS}/: nothing to do.")
+    sys.exit(0)
 print(f"Workspace {WS}/, features {FEATS}/, folders '{NAMING}': {len(features)} features, {len(moves)} moves.")
 for old, new in moves:
     print(f"  {rel(old)} -> {rel(new)}")

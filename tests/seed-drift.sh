@@ -24,9 +24,12 @@ ok "seed copy is up to date"                 '[ $RC = 0 ] && [ "$OUT" = "up to d
 fresh CLAUDE.md
 drop "$T/p/docs/standards/review.md" "## Review order (active)" "## Notes"
 drop "$T/p/docs/standards/testing.md" "## Test types and coverage" "## TEST TYPES AND COVERAGE (customized)"
+drop "$T/p/docs/standards/review.md" "## Checklists" "## Checklists *(active)*"
+drop "$T/p/docs/standards/coding.md" "## Naming" "## Naming _(describes practice)_"
 run
 ok "missing section reported"                '[ $RC = 1 ] && [[ $OUT == *"standards/review.md: missing section \"Review order (active)\""* ]]'
 ok "renamed suffix or case is not drift"     '[[ $OUT != *"Test types"* ]]'
+ok "a note in italics is not drift"          '[[ $OUT != *Checklists* ]] && [[ $OUT != *Naming* ]]'
 
 fresh CLAUDE.md
 rm "$T/p/docs/friction-log.md"; run
@@ -102,6 +105,11 @@ ok "status.md approvals history: reported"    '[[ $OUT == *"status.md: an approv
 printf '# Friction log\n\n<!-- a note -->\n' >> "$(dirname "$W")/friction-log.md"
 run
 ok "an HTML comment in workspace Markdown: reported" '[[ $OUT == *"friction-log.md: an HTML comment"* ]]'
+printf '# Plan\n\nBetween `<!-- BEGIN x -->` and ``<!-- END x -->``.\n\n```html\n<!-- in a block -->\n```\n' > "$(dirname "$W")/quoted.md"
+printf '# Plan\n\n```\ncode\n```\n\n<!-- a note\nover two lines -->\n' > "$(dirname "$W")/two-lines.md"
+run
+ok "a comment quoted as code is not one"     '[[ $OUT != *quoted.md* ]]'
+ok "a comment over two lines is"             '[[ $OUT == *"two-lines.md: an HTML comment"* ]]'
 printf '# Prompt\n\n<!-- for the filler only -->\n' > "$(dirname "$W")/prompt.tmpl.md"
 run
 ok "a template's comments are not drift"     '[[ $OUT != *"prompt.tmpl.md"* ]]'

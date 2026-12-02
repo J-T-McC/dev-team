@@ -14,7 +14,7 @@ Problems with how the team works, logged as they happen and fixed as maintenance
 ## Logging
 
 - **Any role logs friction in the same turn it hits it.**
-- **Number a new entry with `bin/friction next`,** run just before writing, never by reading the log: roles write at the same time. After writing, check your number appears once (`grep -c '^## <n>\.' <ws>/friction-log.md`); if it is doubled, yours takes the next. When an open entry already covers it (`grep '^## ' <ws>/friction-log.md` lists them), raise that entry's count and add one line instead. A problem a done entry covers that comes back is a new entry naming it (`#12 is back`): its fix did not hold.
+- **Number a new entry with `bin/friction next`,** from any worktree, run just before writing, never by reading the log: roles write at the same time. After writing, check your number appears once (`grep -c '^## <n>\.' <ws>/friction-log.md`); if it is doubled, yours takes the next. When an open entry already covers it (`grep '^## ' <ws>/friction-log.md` lists them), raise that entry's count and add one line instead. A problem a done entry covers that comes back is a new entry naming it (`#12 is back`): its fix did not hold.
 - **Each entry gives:** the area (from the list above), what happened, what it cost (the Owner's time, tokens, a delay), the cause in the workflow, how many times, and what changed — or `open`.
 - **Every report ends with one line:** `Friction: none`, or what was logged (`Friction: logged #12; +1 on #7`).
 
