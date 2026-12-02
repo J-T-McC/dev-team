@@ -64,10 +64,11 @@ RESUME = "Resume this session with"  # Claude prints it on exit: what is above i
 MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 ROLE_RANK = {"product-manager": 1, "designer": 2, "principal-engineer": 3, "senior-developer": 4, "reviewer": 5}
 # Each home gets a first name the first time it's used, shown beside its role (workflow/orca.md § Topology).
-NAMES = ("Ada", "Alma", "Ari", "Bea", "Bob", "Bruno", "Cal", "Cleo", "Dara", "Eli", "Elsa", "Esme", "Finn", "Gus",
-         "Hana", "Hugo", "Ida", "Ines", "Iris", "Ivo", "Jada", "Jonah", "Juno", "Kai", "Kit", "Lena", "Leo", "Lou",
-         "Mae", "Mara", "Maya", "Milo", "Nell", "Nia", "Nico", "Noor", "Ola", "Omar", "Otis", "Pablo", "Pia", "Quinn",
-         "Rafa", "Remy", "Rita", "Rosa", "Ruth", "Sana", "Sandra", "Saul", "Sol", "Tess", "Theo", "Uma", "Vera",
+NAMES = ("Ada", "Alma", "Ari", "Bea", "Bill", "Bob", "Bruno", "Cal", "Chloe", "Cleo", "Coco", "Dara", "Eli", "Elsa",
+         "Esme", "Finn", "Frank", "Gus", "Hana", "Hugo", "Ida", "Ines", "Iris", "Ivo", "Jada", "Jonah", "Juno", "Kai",
+         "Kit", "Lena", "Leo", "Lou", "Luie", "Mae", "Mara", "Maya", "Milo", "Nala", "Nell", "Nemo", "Nermal", "Nia",
+         "Nico", "Noor", "Ola", "Omar", "Otis", "Pablo", "Pia", "Quinn", "Rafa", "Remy", "Renaldo", "Rick", "Rita",
+         "Rosa", "Ruth", "Sana", "Sandra", "Saul", "Shanon", "Sheeba", "Sol", "Tess", "Theo", "Tracy", "Uma", "Vera",
          "Wren", "Yara", "Yuki", "Zane", "Zora")
 ROLE_WORD = {"product-manager": "product manager", "designer": "designer", "principal-engineer": "lead engineer",
              "senior-developer": "developer", "reviewer": "reviewer"}
