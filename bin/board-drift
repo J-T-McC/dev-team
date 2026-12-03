@@ -95,7 +95,7 @@ def task_count(folder):
     for line in open(idx):
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if line.lstrip().startswith("|") and re.fullmatch(r"T\d+", cells[0]):
-            state = cells[-1].lower()
+            state = cells[-1].replace("*", "").strip().lower()  # "**done**" is done
             every += 1
             if not state.startswith(("dropped", "cancelled", "canceled")):
                 live += 1
