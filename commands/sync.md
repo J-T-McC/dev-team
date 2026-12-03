@@ -12,7 +12,7 @@ source "${CLAUDE_PLUGIN_ROOT}/bin/_workspace.sh" . && echo "root=$WS features=$F
 
 A project with no Workspace line uses the defaults; offer to add the line to its dev-team section so the settings are visible.
 
-2. **Old layout?** If `$WS/product/`, `$WS/plans/`, or `$WS/tasks/` exists, run `"${CLAUDE_PLUGIN_ROOT}/bin/migrate-layout"` (dry run) and show the plan. On approval, run it with `--apply`, then show `git status`. It moves files with `git mv`, rewrites links, names feature folders per the `folders` setting, and moves finished status rows and closed backlog rows to their archives.
+2. **Old layout?** If `$WS/product/`, `$WS/plans/`, or `$WS/tasks/` exists, run `"${CLAUDE_PLUGIN_ROOT}/bin/migrate-layout"` (dry run) and show the plan; "nothing to do" means those folders hold the project's own documents, so go on. On approval, run it with `--apply`, then show `git status`. It moves files with `git mv`, rewrites links, names feature folders per the `folders` setting, and moves finished status rows and closed backlog rows to their archives.
 
 3. **Directories and seeds** (`cp -n` never overwrites):
 

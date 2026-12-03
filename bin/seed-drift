@@ -8,15 +8,15 @@ PLUGIN=$(cd "$(dirname "$0")/.." && pwd)
 source "$PLUGIN/bin/_workspace.sh" "$P"
 found=0
 say() { echo "$1"; found=1; }
-norm() { sed -e 's/^## *//' -e 's/ *(.*) *$//' | tr '[:upper:]' '[:lower:]'; }
+norm() { sed -e 's/^## *//' -e 's/ *[*_]*(.*)[*_]* *$//' | tr '[:upper:]' '[:lower:]'; }
 
-# 1. Standards: seed "## " sections the project's copy lacks. "(active)" and case don't count.
+# 1. Standards: seed "## " sections the project's copy lacks. "(active)", in italics or not, and case don't count.
 for seed in "$PLUGIN"/seeds/standards/*.md; do
   f="$P/$WS/standards/$(basename "$seed")"
   [ -f "$f" ] || continue
   have=$(grep '^## ' "$f" | norm)
   while IFS= read -r h; do
-    printf '%s\n' "$have" | grep -qxF "$(printf '%s\n' "$h" | norm)" ||
+    grep -qxF "$(printf '%s\n' "$h" | norm)" <<<"$have" ||
       say "standards/$(basename "$seed"): missing section \"${h#\#\# }\""
   done < <(grep '^## ' "$seed")
 done
@@ -32,11 +32,18 @@ if grep -qs -e '^# Development Organization' -e '\*\*Workspace:\*\*' "$section";
     [ -e "$P/$WS/${pair#*:}" ] || say "$WS/${pair#*:}: missing file (seed ${pair%%:*})"
   done
   # HTML comments in workspace Markdown: Orca shows such a file as raw text (workflow/workspace.md). A template a role
-  # fills in (*.tmpl.md) keeps its comments: they are notes to the filler that must not reach the reader.
+  # fills in (*.tmpl.md) keeps its comments: they are notes to the filler that must not reach the reader. One quoted as
+  # code is no comment, to Orca either: fenced blocks and inline code are dropped first, as Orca does.
   while IFS= read -r f; do
     say "${f#$P/}: an HTML comment (<!-- -->): Orca shows the file as raw text; make it a plain line"
   done < <(find "$P/$WS" "$P/$FEATURES" -name '*.md' -not -name '*.tmpl.md' -not -path '*/.git/*' \
-             -exec grep -l -- '<!--' {} + 2>/dev/null | sort -u)
+             -exec awk 'FNR == 1 { fence = ""; open = said = 0 }
+               said { next }
+               match($0, /^[ \t]*(```|~~~)/) { c = substr($0, RLENGTH, 1); fence = fence == c ? "" : c; next }
+               fence != "" { next }
+               { gsub(/`+[^`]*`+/, "")
+                 if (!open && (i = index($0, "<!--"))) { open = 1; $0 = substr($0, i + 4) }
+                 if (open && index($0, "-->")) { print FILENAME; said = 1 } }' {} + 2>/dev/null | sort -u)
   # status.md as the seed now keeps it: a Next column, so the Phase cell holds only the phase; no approvals history.
   st="$P/$WS/status.md"
   if grep -qs '^| *Feature *|' "$st"; then
@@ -62,7 +69,7 @@ if grep -qs -e '^# Development Organization' -e '\*\*Workspace:\*\*' "$section";
   while IFS= read -r l; do
     # Under the Orca runtime the Runtime line replaces the in-conversation rule.
     [ -n "$orca" ] && [ "$l" = "Run roles in this conversation" ] && continue
-    printf '%s\n' "$have" | grep -qxF "$l" || say "$(basename "$section"): missing rule \"$l\""
+    grep -qxF "$l" <<<"$have" || say "$(basename "$section"): missing rule \"$l\""
   done < <(sed -n '/^## Rules/,/^## /p' "$PLUGIN/seeds/CLAUDE.project.md" | label)
 
   # The recommended Orca setup, when the project took it: rules its Team setup section lacks.
@@ -71,7 +78,7 @@ if grep -qs -e '^# Development Organization' -e '\*\*Workspace:\*\*' "$section";
     while IFS= read -r l; do
       hint="dev-team workflow/orca-recommended.md"
       [ "$l" = Workspace ] && hint="committed or not, as dev-team commands/orca.md step 4 writes it"
-      printf '%s\n' "$have" | grep -qxF "$l" || say "$(basename "$section"): Team setup has no \"$l\" rule ($hint)"
+      grep -qxF "$l" <<<"$have" || say "$(basename "$section"): Team setup has no \"$l\" rule ($hint)"
     done < <(sed -n '/^## Team setup/,$p' "$PLUGIN/seeds/orca-recommended.md" | label)
   fi
 

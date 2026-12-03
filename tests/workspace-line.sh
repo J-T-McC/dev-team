@@ -31,4 +31,17 @@ case $(start) in *"Guest mode:"*) echo "ok   session start: guest" ;; *) echo "F
 WS=dev-team; printf -- '- **Workspace:** `dev-team` · not committed · just me\n' > "$T/CLAUDE.local.md"
 case $(start) in *"Guest mode"*) echo "FAIL session start: just me reads as guest"; fail=1 ;;
   *"(just me)"*) echo "ok   session start: just me" ;; *) echo "FAIL session start: just me"; fail=1 ;; esac
+
+# The old type-first layout is announced for files the move would take, not for a folder of the project's own documents.
+WS=docs; rm -f "$T"/CLAUDE*.md; mkdir -p "$T/docs/product" && touch "$T/docs/product/release-notes.md"
+case $(start) in *"old type-first layout"*) echo "FAIL session start: a product folder of the project's own"; fail=1 ;;
+  *) echo "ok   session start: a product folder of the project's own" ;; esac
+M=$PWD/bin/migrate-layout; git -C "$T" init -q
+case $(cd "$T" && "$M") in *"nothing to do"*) echo "ok   migrate-layout: nothing to do there" ;;
+  *) echo "FAIL migrate-layout: nothing to do there"; fail=1 ;; esac
+touch "$T/docs/product/login-prd.md"
+case $(start) in *"old type-first layout"*) echo "ok   session start: a PRD in the old layout" ;;
+  *) echo "FAIL session start: a PRD in the old layout"; fail=1 ;; esac
+case $(cd "$T" && "$M") in *"docs/product/login-prd.md -> docs/features/login/prd.md"*) echo "ok   migrate-layout: plans its move" ;;
+  *) echo "FAIL migrate-layout: plans its move"; fail=1 ;; esac
 exit $fail

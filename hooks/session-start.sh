@@ -16,7 +16,9 @@ elif [ -f "$P/$WS/status.md" ]; then
 else
   echo "dev-team plugin active, but not set up in this project yet. If the user wants to use dev-team here, run the dev-team:bootstrap skill to set it up."
 fi
-[ -d "$P/$WS/product" ] && echo "dev-team: this workspace uses the old type-first layout — run /dev-team:sync to move it to feature folders."
+# Files the move would take, not the folder: a project may keep documents of its own in product/.
+compgen -G "$P/$WS/product/*-prd.md" >/dev/null || compgen -G "$P/$WS/plans/*-plan.md" >/dev/null &&
+  echo "dev-team: this workspace uses the old type-first layout — run /dev-team:sync to move it to feature folders."
 
 # The Orca runtime, Owner board and check-ins run Python scripts; without Python 3.9+ the guard hooks stay off.
 if grep -qsE 'Runtime: Orca|\*\*Owner board:\*\*' "$P/CLAUDE.md" "$P/CLAUDE.local.md" || [ -f "$P/$WS/standards/checkins.md" ]; then
