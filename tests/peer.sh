@@ -223,6 +223,10 @@ hook stop '{"session_id":"s1","stop_hook_active":true}'
 ok "hook: a second stop is let through"    '[ -z "$OUT" ]'
 ORCA_TERMINAL_HANDLE=term_2 hook stop '{"session_id":"s2"}'
 ok "hook: quiet in a peer's session"       '[ -z "$OUT" ] && ! called inbox'
+setreg 'r["coordinator"]={"terminal":"term_coord","session":"s1"}'
+ORCA_TERMINAL_HANDLE= hook prompt '{"session_id":"s1"}'  # Orca's Continue in chat: the same session, no terminal now
+ok "hook: a coordinator moved to a chat still gets the list and takes the Run" 'called "\"run-use\", \"--id\", \"run_0a1b2c\"" && [[ $OUT == *msg_3* ]]'
+setreg 'r["coordinator"]={"terminal":"term_coord","session":None}'
 run ack dlv_x
 ok "ack: a wrong id handles nothing"       '[ $RC = 1 ] && [[ $OUT == *"dlv_x is not an unhandled report"*msg_3*msg_4* ]]'
 mail worker_done msg_5 "$D1" "T09 done" "PR 40"
