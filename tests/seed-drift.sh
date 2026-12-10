@@ -37,10 +37,16 @@ ok "missing workspace file reported"         '[ $RC = 1 ] && [ "$OUT" = "docs/fr
 
 fresh CLAUDE.md
 printf '\n## 3. Open one\n- **Changed:** open\n\n## 4. Fixed one\n- **Changed:** a helper now checks it\n' >> "$T/p/docs/friction-log.md"; run
-ok "finished friction entries reported"      '[ $RC = 1 ] && [ "$OUT" = "docs/friction-log.md: 1 finished entries (a Changed line that is not open): move them to friction-done.md with the plugin'"'"'s bin/friction done <n>... (bin/friction closed lists them)" ]'
+ok "finished friction entries reported"      '[ $RC = 1 ] && [ "$OUT" = "docs/friction-log.md: 1 finished entries (a Changed line that is not open): move them to friction-done.md with the plugin'"'"'s bin/friction done <id>... (bin/friction closed lists them)" ]'
 fresh CLAUDE.md
 drop "$T/p/docs/friction-log.md" "What slows" "Re-read this file just before adding an entry. What slows"; run
-ok "a header that says to re-read the log"   '[ $RC = 1 ] && [[ $OUT == *"friction-log.md: its header says to re-read the log"*"bin/friction next"* ]]'
+ok "a header that says to re-read the log"   '[ $RC = 1 ] && [[ $OUT == *"friction-log.md: its header says to number an entry from the log"*"bin/friction id"* ]]'
+fresh CLAUDE.md
+drop "$T/p/docs/friction-log.md" "What slows" "A new entry takes the next number after the highest in this file. What slows"; run
+ok "a header that numbers from the highest"  '[ $RC = 1 ] && [[ $OUT == *"its header says to number an entry from the log"* ]]'
+fresh CLAUDE.md
+drop "$T/p/docs/friction-log.md" "What slows" "Number a new entry with the plugin's bin/friction next, never by reading this file. What slows"; run
+ok "a header naming bin/friction next: fine" '[ $RC = 0 ] && [ "$OUT" = "up to date" ]'
 
 fresh CLAUDE.md
 drop "$T/p/CLAUDE.md" "- **Build small.**" "- Keep it small:"

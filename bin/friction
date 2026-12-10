@@ -1,10 +1,11 @@
 #!/bin/bash
-# The friction log's bookkeeping (workflow/friction.md), so nobody reads the whole log to number or move an entry.
+# The friction log's bookkeeping (workflow/friction.md), so nobody reads the whole log to name or move an entry.
 #
-#   friction next          the next free entry number: one past the highest in friction-log.md and friction-done.md,
-#                          counting every worktree's copy, so a committed workspace never gives a number twice
-#   friction closed        the log's entries whose Changed line is neither open nor none: their headings, to review
-#   friction done <n>...   move those entries, whole, to the top of friction-done.md (made from the seed if missing)
+#   friction id            a new entry's id: the time and four random characters (261209-1432-k4qx), made without
+#                          reading the log, so roles writing at the same moment never share one (`next`: the same)
+#   friction closed        the log's entries whose Changed line is not open, none or nothing: their headings, to review
+#   friction done <id>...  move those entries, whole, to the top of friction-done.md (made from the seed if missing);
+#                          an id, or the number of an entry from before ids (12 or #12)
 #
 # The log to list and move is this checkout's, else the main checkout's: a worktree may not hold an uncommitted one.
 # Under the Orca runtime it is the main checkout's first: that is the live one, and a peer's worktree holds an old copy
@@ -15,21 +16,35 @@ trees=()
 while IFS= read -r r; do trees+=("$r"); done < <(git -C "$P" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
 main=${trees[0]:-$P}
 first=$P; grep -qs 'Runtime: Orca' "$main/CLAUDE.md" "$main/CLAUDE.local.md" && first=$main
-dir="" copies=""
+dir=""
 for r in "$first" "$P" "$main" ${trees[@]+"${trees[@]}"}; do
   source "$PLUGIN/bin/_workspace.sh" "$r"
-  [ -f "$r/$WS/friction-log.md" ] || continue
-  [ -n "$dir" ] || dir="$r/$WS"
-  copies+="$r/$WS"$'\n'
+  [ -f "$r/$WS/friction-log.md" ] && { dir="$r/$WS"; break; }
 done
 [ -n "$dir" ] || { echo "no friction-log.md in this project's workspace" >&2; exit 2; }
 
-COPIES=$copies exec python3 - "$PLUGIN/seeds/friction-done.md" "$dir" "$@" <<'EOF'
-import os, re, sys
+exec python3 - "$PLUGIN/seeds/friction-done.md" "$dir" "$@" <<'EOF'
+import re, secrets, sys, time
 
 seed, d, args = sys.argv[1], sys.argv[2], sys.argv[3:]
 LOG, DONE = f"{d}/friction-log.md", f"{d}/friction-done.md"
-NUM = re.compile(r"^## (\d+)\.\s")
+# An entry's key: its id, or the number of an entry from before ids ("## 12. "). A heading with neither is no entry's.
+KEY = re.compile(r"^## (?:(\d{6}-\d{4}-[a-z0-9]{4})(?=[\s.:]|$)|(\d+)\.\s)")
+ARG = re.compile(r"^(?:(\d{6}-\d{4}-[a-z0-9]{4})|#?(\d+))$")
+CHARS = "23456789abcdefghjkmnpqrstuvwxyz"  # no 0/o, 1/l/i to misread
+
+
+def key(m):
+    return m and (m.group(1) or m.group(2))
+
+
+def label(k):
+    return f"#{k}" if k.isdigit() else k
+
+
+def age(k):
+    """Sorts oldest first: every numbered entry is older than the first id."""
+    return (0, int(k), "") if k.isdigit() else (1, 0, k)
 
 
 def read(path):
@@ -41,12 +56,11 @@ def read(path):
 
 
 def split(text):
-    """(the lines before the first entry, [(number or None, lines)]): an entry runs from its ## heading to the next."""
+    """(the lines before the first entry, [(key or None, lines)]): an entry runs from its ## heading to the next."""
     head, parts = [], []
     for line in (text or "").splitlines():
         if line.startswith("## "):
-            m = NUM.match(line)
-            parts.append((int(m.group(1)) if m else None, [line]))
+            parts.append((key(KEY.match(line)), [line]))
         elif parts:
             parts[-1][1].append(line)
         else:
@@ -67,40 +81,38 @@ def is_open(lines):
     for line in lines:
         m = re.match(r"\s*(?:-\s*)?\*\*Changed:?\*\*:?\s*(.*)", line, re.I)
         if m:
-            return re.match(r"(open|none|not yet)\b", m.group(1).strip().lower()) is not None
+            return re.match(r"(open|none|not yet|nothing)\b", m.group(1).strip().lower()) is not None
     return True
 
 
 cmd = args[0] if args else ""
-if cmd == "next":
-    nums = [n for c in set(os.environ["COPIES"].splitlines()) for f in ("friction-log.md", "friction-done.md")
-            for n, _ in split(read(f"{c}/{f}"))[1] if n is not None]
-    print(max(nums, default=0) + 1)
+if cmd in ("id", "next") and len(args) == 1:
+    print(time.strftime("%y%m%d-%H%M-") + "".join(secrets.choice(CHARS) for _ in range(4)))
 elif cmd == "closed":
     for n, lines in split(read(LOG))[1]:
         if n is not None and not is_open(lines):
             print(lines[0])
-elif cmd == "done" and len(args) > 1 and all(a.lstrip("#").isdigit() for a in args[1:]):
-    want = {int(a.lstrip("#")) for a in args[1:]}
+elif cmd == "done" and len(args) > 1 and all(ARG.match(a) for a in args[1:]):
+    want = {key(ARG.match(a)) for a in args[1:]}
     for _ in range(3):  # roles append as they go: write only if the log did not change while this ran
         text = read(LOG)
         head, parts = split(text)
         moving = [p for p in parts if p[0] in want]
         missing = want - {n for n, _ in moving}
         if missing:
-            sys.exit(f"not in friction-log.md: {', '.join(f'#{n}' for n in sorted(missing))}; nothing moved")
+            sys.exit(f"not in friction-log.md: {', '.join(map(label, sorted(missing, key=age)))}; nothing moved")
         done_head, done_parts = split(read(DONE) or read(seed))
-        moving.sort(key=lambda p: -p[0])  # newest first
+        moving.sort(key=lambda p: age(p[0]), reverse=True)  # newest first
         if read(LOG) != text:
             continue
         with open(DONE, "w") as f:  # the done file first: a stop between the writes leaves a copy, never a loss
             f.write(join(done_head, moving + done_parts))
         with open(LOG, "w") as f:
             f.write(join(head, [p for p in parts if p[0] not in want]))
-        print(f"moved {', '.join(f'#{n}' for n, _ in reversed(moving))} to friction-done.md")
+        print(f"moved {', '.join(label(k) for k, _ in reversed(moving))} to friction-done.md")
         break
     else:
         sys.exit("friction-log.md kept changing; nothing moved: try again")
 else:
-    sys.exit("usage: friction next | closed | done <n>...")
+    sys.exit("usage: friction id | closed | done <id>...")
 EOF

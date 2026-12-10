@@ -54,14 +54,14 @@ if grep -qs -e '^# Development Organization' -e '\*\*Workspace:\*\*' "$section";
   fi
   [ -e "$P/$WS/status-done.md" ] && ! grep -qs '^## Fixes' "$P/$WS/status-done.md" &&
     say "$WS/status-done.md: no Fixes section (seed status-done.md): each fast-path fix gets a row there when it merges"
-  # The friction log holds open entries only, numbered without reading it (workflow/friction.md).
+  # The friction log holds open entries only, each headed with an id made without reading it (workflow/friction.md).
   fl="$P/$WS/friction-log.md"
   if [ -f "$fl" ]; then
-    sed '/^## /,$d' "$fl" | grep -qi 're-read' &&
-      say "$WS/friction-log.md: its header says to re-read the log to number an entry: number with the plugin's bin/friction next instead (seed friction-log.md)"
+    sed '/^## /,$d' "$fl" | grep -qiE 're-read|next number' &&
+      say "$WS/friction-log.md: its header says to number an entry from the log: head it with the id the plugin's bin/friction id prints instead (seed friction-log.md)"
     n=$(cd "$P" && "$PLUGIN/bin/friction" closed 2>/dev/null | grep -c .)
     [ "${n:-0}" -gt 0 ] &&
-      say "$WS/friction-log.md: $n finished entries (a Changed line that is not open): move them to friction-done.md with the plugin's bin/friction done <n>... (bin/friction closed lists them)"
+      say "$WS/friction-log.md: $n finished entries (a Changed line that is not open): move them to friction-done.md with the plugin's bin/friction done <id>... (bin/friction closed lists them)"
   fi
   orca=$(grep -s 'Runtime: Orca' "$section")
   label() { sed -n 's/^- \*\*\([^*:.]*\)[:.].*/\1/p' | sed 's/ *(.*) *$//'; }  # a note in brackets is not drift
