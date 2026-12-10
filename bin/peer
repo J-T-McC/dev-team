@@ -362,8 +362,8 @@ def too_old(version):
 
 def bind(reg):
     """The team's Run, created on first use and again when Orca has deleted it (it drops a finished one after a day);
-    this terminal is bound to it, so its mail wakes this session. The caller is recorded as the coordinator, whose
-    session the guard hooks watch, and holds the coordinator lock."""
+    this session, a terminal or an Orca chat, is bound to it, so its mail wakes it. The caller is recorded as the
+    coordinator, whose session the guard hooks watch, and holds the coordinator lock."""
     me = {"terminal": os.environ.get("ORCA_TERMINAL_HANDLE"), "session": os.environ.get("CLAUDE_CODE_SESSION_ID")}
     if me["terminal"] or me["session"]:
         reg["coordinator"] = me
