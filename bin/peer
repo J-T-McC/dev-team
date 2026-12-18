@@ -1888,8 +1888,9 @@ if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in CMDS:
         die(__doc__)
     if sys.argv[1] not in PEER_OK and (home := peer_home()):
-        die(f"this is {home}'s terminal: `peer {sys.argv[1]}` is the coordinator's. To reach another peer, send the "
-            "coordinator a status message saying who it is for and what to tell them; it passes it on.")
+        die(f"this is {home}'s terminal: `peer {sys.argv[1]}` is the coordinator's. To reach another peer, `ask` the "
+            "coordinator (your preamble's ask command), saying who it is for and what to tell them; it passes it on. "
+            "A status message wakes no one.")
     if sys.argv[1] not in ANY_ORCA and (why := too_old(orca_version())):
         die(why)
     CMDS[sys.argv[1]](sys.argv[2:])
