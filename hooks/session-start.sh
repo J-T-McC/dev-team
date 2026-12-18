@@ -26,6 +26,11 @@ if grep -qsE 'Runtime: Orca|\*\*Owner board:\*\*' "$P/CLAUDE.md" "$P/CLAUDE.loca
     echo "dev-team: this project uses the Orca runtime, Owner board or check-ins, which need Python 3.9 or newer, but python3 is missing or older. The coordinator's guard hooks are off until it is installed. Tell the user once how to get it: on macOS \`xcode-select --install\`, on Linux their package manager, on Windows WSL."
 fi
 
+# Orca starts its chats without Claude's Artifact tool unless its setting turns it on, and the board is written with it.
+if [ "${CLAUDE_CODE_ARTIFACT:-}" = 0 ] && grep -qs '\*\*Owner board:\*\*' "$P/CLAUDE.md" "$P/CLAUDE.local.md"; then
+  echo "dev-team: the Owner board is on, but this session has no Artifact tool, so it can't write the board and the board guard is off. Tell the user once: in an Orca chat, turn on Orca's setting \"Claude's Artifact tool\", then start a new chat or restart this one's agent."
+fi
+
 # Warn when an agent's memory directory grows beyond ~64KB so the user can ask that agent to curate it.
 mem_dir="$P/.claude/agent-memory"
 if [ -d "$mem_dir" ]; then

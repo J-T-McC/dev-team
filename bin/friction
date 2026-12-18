@@ -5,7 +5,8 @@
 #                          reading the log, so roles writing at the same moment never share one (`next`: the same)
 #   friction closed        the log's entries whose Changed line is not open, none or nothing: their headings, to review
 #   friction done <id>...  move those entries, whole, to the top of friction-done.md (made from the seed if missing);
-#                          an id, or the number of an entry from before ids (12 or #12)
+#                          an id, or the number of an entry from before ids (12 or #12). An id written by hand
+#                          (261216-1120-ana:) counts too: the heading's first word, when it starts with the date
 #
 # The log to list and move is this checkout's, else the main checkout's: a worktree may not hold an uncommitted one.
 # Under the Orca runtime it is the main checkout's first: that is the live one, and a peer's worktree holds an old copy
@@ -29,8 +30,9 @@ import re, secrets, sys, time
 seed, d, args = sys.argv[1], sys.argv[2], sys.argv[3:]
 LOG, DONE = f"{d}/friction-log.md", f"{d}/friction-done.md"
 # An entry's key: its id, or the number of an entry from before ids ("## 12. "). A heading with neither is no entry's.
-KEY = re.compile(r"^## (?:(\d{6}-\d{4}-[a-z0-9]{4})(?=[\s.:]|$)|(\d+)\.\s)")
-ARG = re.compile(r"^(?:(\d{6}-\d{4}-[a-z0-9]{4})|#?(\d+))$")
+# An id is the heading's first word when it starts with the date and a dash, so one written by hand still moves.
+KEY = re.compile(r"^## (?:(\d{6}-[\w-]+?)[.:]?(?=\s|$)|(\d+)\.\s)")
+ARG = re.compile(r"^(?:(\d{6}-[\w-]+)|#?(\d+))$")
 CHARS = "23456789abcdefghjkmnpqrstuvwxyz"  # no 0/o, 1/l/i to misread
 
 
@@ -79,7 +81,7 @@ def join(head, parts):
 
 def is_open(lines):
     for line in lines:
-        m = re.match(r"\s*(?:-\s*)?\*\*Changed:?\*\*:?\s*(.*)", line, re.I)
+        m = re.match(r"\s*(?:-\s*)?\*\*Changed?:?\*\*:?\s*(.*)", line, re.I)
         if m:
             return re.match(r"(open|none|not yet|nothing)\b", m.group(1).strip().lower()) is not None
     return True
@@ -101,6 +103,10 @@ elif cmd == "done" and len(args) > 1 and all(ARG.match(a) for a in args[1:]):
         missing = want - {n for n, _ in moving}
         if missing:
             sys.exit(f"not in friction-log.md: {', '.join(map(label, sorted(missing, key=age)))}; nothing moved")
+        twice = sorted({n for n, _ in moving if sum(k == n for k, _ in parts) > 1}, key=age)
+        if twice:
+            sys.exit(f"more than one entry is {', '.join(map(label, twice))}: give all but one a new id "
+                     "(`friction id`), then move it; nothing moved")
         done_head, done_parts = split(read(DONE) or read(seed))
         moving.sort(key=lambda p: age(p[0]), reverse=True)  # newest first
         if read(LOG) != text:

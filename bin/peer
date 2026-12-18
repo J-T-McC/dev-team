@@ -55,8 +55,9 @@ ADVISOR_LINE = (" You have an advisor model: use it for hard questions other rol
 # A peer's screen while it still runs something: a turn, or a background shell, monitor, or agent.
 # Busy: the working line (a spinner, a verb, an elapsed time: "✻ Pondering… (1m 12s · …)"), or a background shell,
 # monitor or other job that closing the session would kill. The status bar's "← 1 agent" is shown at an idle
-# prompt too, so it is not a job.
-BUSY = re.compile(r"\d+ (?:background )?(?:shells?|monitors?|agents?)\b|(?:shells?|monitors?|agents?),?[^\n]{0,30}"
+# prompt too, so it is not a job, and nor is a finished step's summary ("Ran 2 shell commands").
+BUSY = re.compile(r"\d+ (?:background )?(?:shells?|monitors?|agents?)\b(?! commands?\b)"
+                  r"|(?:shells?|monitors?|agents?),?[^\n]{0,30}"
                   r"still running|still running in (?:the )?background|esc to interrupt"
                   r"|^\s*[^\w\s]\s*\w[\w-]*(?:…|\.\.\.)\s*\((?:\d+[hms]\s*)+", re.I | re.M)
 AGENTS_BAR = re.compile(r"←\s*\d+\s+agents?\b")
@@ -878,8 +879,13 @@ def cmd_dispatch(argv):
         die(f"outside working hours ({value}; open again {flip}): the team starts nothing on its own. If the Owner "
             "asked for this task, add --owner.")
     home, role, spec = pos
+    where = ""
     if os.path.isfile(spec):
-        spec = Path(spec).read_text()
+        # The peer gets the text, not the file: name the file, so "this folder" in it can be found.
+        f = Path(os.path.abspath(spec))
+        rel = next((g.relative_to(r) for g in (f, f.resolve()) for r in (ROOT, ROOT.resolve()) if g.is_relative_to(r)), f)
+        where = f" This spec is `{rel}`, so its folder is `{rel.parent}/`."
+        spec = f.read_text()
     once = val.get("--model", ""), (val.get("--effort") or "").lower()
     if once[1] and once[1] not in EFFORTS:
         die(f"--effort is one of {', '.join(EFFORTS)}")
@@ -980,7 +986,7 @@ def cmd_dispatch(argv):
         label_worktree(home, reg["homes"][home])
         save(reg)
 
-    body = ROLE_LINE.format(role=role, home=home) + f" Your name on the team is {name}."
+    body = ROLE_LINE.format(role=role, home=home) + f" Your name on the team is {name}." + where
     if mode == "keep":
         body += KEEP_LINE
     if advised(flags) and not env:
@@ -1402,8 +1408,8 @@ def stamp():
 
 def board_guard():
     """The line the coordinator sees while <ws>/status.md has changed since the last board write; else None."""
-    if not board_on():
-        return None
+    if not board_on() or os.environ.get("CLAUDE_CODE_ARTIFACT") == "0":
+        return None  # a session without the Artifact tool can't write the board: the SessionStart hook says so once
     st = stamp()
     if st.get("root") and st["root"] != str(ROOT):
         return None  # the board is kept from another checkout
@@ -1537,7 +1543,10 @@ def context_k(f):
             except ValueError:
                 continue
             if e.get("type") == "assistant":
-                last = (e.get("message") or {}).get("usage") or last
+                u = (e.get("message") or {}).get("usage") or {}
+                # A turn that called the advisor sums the model calls before and after it: the last one is the context.
+                calls = [i for i in u.get("iterations") or [] if isinstance(i, dict) and i.get("type") == "message"]
+                last = (calls[-1] if calls else u) or last
     keys = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
     return sum(last.get(k, 0) for k in keys) // 1000 if last else 0
 
