@@ -22,7 +22,7 @@ It works under either runtime. The team still works from `status.md`, and the bo
 /dev-team:board
 ```
 
-It needs Claude Code's claude.ai artifacts (the `Artifact` and `ArtifactData` tools). Orca starts its chats without them: for a coordinator in an Orca chat, turn on Orca's **Claude's Artifact tool** setting, then start a new chat. The command asks for a project name, what to call you, a ticket link base and the repository. Then it publishes the page, seeds it from `status.md`, and adds the `**Owner board:** <url>` line that turns it on. Running it again republishes to the same link and keeps the data.
+It needs Claude Code's claude.ai artifacts (the `Artifact` and `ArtifactData` tools). Orca starts its chats without them: for a coordinator in an Orca chat, turn on Orca's **Claude's Artifact tool** setting; it applies the next time the chat's agent starts. The command asks for a project name, what to call you, a ticket link base and the repository. Then it publishes the page, seeds it from `status.md`, and adds the `**Owner board:** <url>` line that turns it on. Running it again republishes to the same link and keeps the data.
 
 The page is private unless you share it. People you share it with can read it, but only you can change its data (the orchestrator writes it as you). Nothing secret goes on it.
 

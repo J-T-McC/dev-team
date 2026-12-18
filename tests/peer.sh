@@ -21,7 +21,7 @@ elif a[:2] == ["pr", "list"]:
     print("\n".join(str(n) for n in prs.get("mine", [])))
 EOF
 chmod +x "$T/bin/gh"
-unset CLAUDE_CODE_SESSION_ID DEV_TEAM_CLAUDE
+unset CLAUDE_CODE_SESSION_ID DEV_TEAM_CLAUDE CLAUDE_CODE_ARTIFACT  # an Orca chat sets the last one
 export PATH="$T/bin:$PATH" FAKE_ORCA_DIR="$T/orca" CLAUDE_CONFIG_DIR="$T/claude" DEV_TEAM_WATCH_POLL=0 DEV_TEAM_STEP_SEC=0 \
        DEV_TEAM_RECHECK_SEC=0 FAKE_GH_PRS="$T/prs.json"
 export ORCA_TERMINAL_HANDLE=term_coord
