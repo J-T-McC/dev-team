@@ -514,7 +514,7 @@ ok "a close that was lost is sent again"   '[[ $OUT == *"dt-dev-1: asleep"* ]] &
 state close_drops 0
 setreg 'r["homes"]["dt-dev-1"].update(terminal="term_peer", asleep=False)'; fake 's["terminals"]["term_peer"]={"open": True, "path": "/wt/p"}'
 ORCA_TERMINAL_HANDLE=term_peer run tell dt-reviewer "Shared files" "Agree T20's files"
-ok "a peer can't run the coordinator's commands" '[ $RC = 2 ] && [[ $OUT == *"dt-dev-1'"'"'s terminal"*"send the coordinator"* ]] && ! called run-use && ! called send'
+ok "a peer can't run the coordinator's commands" '[ $RC = 2 ] && [[ $OUT == *"dt-dev-1'"'"'s terminal"*"`ask` the coordinator"*"wakes no one"* ]] && ! called run-use && ! called send'
 ORCA_TERMINAL_HANDLE=term_peer run list
 ok "a peer can still read the team"        '[ $RC = 0 ] && [[ $OUT == *"dt-dev-1 "* ]]'
 setreg 'r["homes"]["dt-dev-1"].update(terminal=None, asleep=True)'

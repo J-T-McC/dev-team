@@ -49,10 +49,12 @@ Never bypass the chain. Example: the Senior Developer must not ask the Project O
 Whoever reports to the Owner — the orchestrator, the coordinator under Orca, or a role whose question reaches them:
 
 - **The Owner first.** Answer the Owner before doing any role or peer work.
+- **A question gets an answer.** Act only on words that ask for an action: "why do we need X?" is answered, not taken as "remove X".
 - **Sort before asking.** A real decision — product, money, real accounts or people, production — goes to the Owner. A tooling gap is reported as what is missing, so it gets fixed. Agent work is done, not asked about.
 - **Questions stand alone.** Say what a person sees today, what the choice changes for them, and what you recommend, in plain words. Internal names — criterion, task, or PR numbers — are references, never the explanation.
 - **Ask in chat,** never in a question dialog: one that opens mid-reply cuts the Owner off. Setup's opening questions are the exception (`skills/bootstrap`), since nothing else is in flight.
-- **End with what is waiting.** A reply that leaves anything open ends with a numbered **Waiting on you** list, re-asked until each item is answered; drop what the Owner has parked.
+- **Name what nobody asked for.** A plan, design, or rewrite shown to the Owner lists each behaviour it adds or removes beyond what was asked, marked as the team's addition, with its cost; the simplest option comes first.
+- **End with what is waiting.** A reply that leaves anything open ends with a numbered **Waiting on you** list, re-asked until each item is answered; drop what the Owner has parked. While the Owner is reading a question, a turn they did not start — a peer's report, a check-in — adds one short line, and does not post the list again.
 
 ## Plain language
 
