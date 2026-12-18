@@ -102,14 +102,18 @@ shows term_1 "Done.
   2 background shells · ↓ to manage"
 run dispatch dt-dev-1 senior-developer "Implement T02"
 ok "refuses a peer with a background shell" '[ $RC = 2 ] && [[ $OUT == *"is busy"* ]] && ! called "\"close\"" && ! launched'
-shows term_1 "❯ "
+shows term_1 "⏺ Ran 2 shell commands (ctrl+o to expand)
+❯ "
 
 # dispatch: fresh, keep, another worktree, a failed start
 run dispatch dt-dev-1 senior-developer "Implement T02"
+ok "a finished step's summary is not a background shell" '[ $RC = 0 ] && [[ $OUT != *"is busy"* ]]'
 ok "fresh task: old session closed"        '[ $RC = 0 ] && called "\"worker-release\", \"--dispatch\", \"ctx_1\"" && called "\"terminal\", \"close\", \"--terminal\", \"term_1\""'
 ok "fresh task: relaunched, same worktree" 'launched | grep -q "path:/wt/feat-a" && start_args | grep -q "\"--terminal\", \"term_4\"" && [ "$(home dt-dev-1 terminal)" = term_4 ]'
 state stage '"settled"'
-run dispatch --keep dt-dev-1 senior-developer "Fix review findings"
+mkdir -p docs/ws/feat && echo "Fix review findings in review.md in this folder" > docs/ws/feat/spec.md
+run dispatch --keep dt-dev-1 senior-developer docs/ws/feat/spec.md
+ok "a spec file: the peer is told its path" 'start_args | grep -q "This spec is .docs/ws/feat/spec.md., so its folder is .docs/ws/feat/.\."'
 ok "--keep: same session, no launch"       '[ $RC = 0 ] && ! launched && ! called "\"close\"" && start_args | grep -q "\"--terminal\", \"term_4\""'
 ok "--keep: the spec says whose ids to use" 'start_args | grep -q "never an earlier one.s\."'
 state stage '"settled"'
@@ -390,6 +394,16 @@ PY
 python3 -c 'import json;p=".git/dev-team/peers.json";r=json.load(open(p));r["homes"]["dt-dev-1"]["worktree"]=r["homes"]["dt-reviewer"]["worktree"]="/wt/feat-a";json.dump(r,open(p,"w"))'
 run sizes
 ok "sizes picks each home's transcript"    '[[ $OUT == *"dt-dev-1"*"~5k / 2k  OVER"* ]] && [[ $OUT == *"dt-reviewer"*"~1k / 2k"* ]]'
+cp "$D/b.jsonl" "$T/b.keep"
+python3 - "$D/b.jsonl" <<'PY'
+import json, sys
+call = lambda kind, read: {"type": kind, "input_tokens": 2, "cache_read_input_tokens": read}
+u = {"input_tokens": 4, "cache_read_input_tokens": 3000, "iterations": [call("message", 1400), call("advisor_message", 0), call("message", 1600)]}
+open(sys.argv[1], "a").write(json.dumps({"type": "assistant", "message": {"usage": u}}) + "\n")
+PY
+run sizes
+ok "a turn with an advisor call counts its last model call, not the sum" '[[ $OUT == *"dt-reviewer"*"~1k / 2k" ]]'
+mv "$T/b.keep" "$D/b.jsonl"
 DEV_TEAM_STALL_MIN=999 run watch 0.02
 ok "watch reports SIZE"                    '[[ $OUT == "SIZE | dt-dev-1 | ~5k"* ]]'
 DEV_TEAM_STALL_MIN=999 run watch 0.02
@@ -675,6 +689,8 @@ hook stop '{"session_id":"x"}'
 ok "board guard: a status change blocks the stop" '[[ $OUT == *"block"*"status changed since the last board write: update the board, then"* ]]'
 hook prompt '{"session_id":"x"}'
 ok "board guard: the prompt hears it too"  '[[ $OUT == *"additionalContext"*"status changed since the last board write"* ]]'
+CLAUDE_CODE_ARTIFACT=0 hook stop '{"session_id":"x"}'
+ok "board guard: quiet where the Artifact tool is off (an Orca chat)" '[[ $OUT != *"board write"* ]]'
 ORCA_TERMINAL_HANDLE=$(home dt-dev-3 terminal) hook stop '{"session_id":"p"}'
 ok "board guard: not in a peer's session"  '[ -z "$OUT" ]'
 printf '%s' '{"data": {"pr": 7, "repo": "acme/mobile", "state": "review"}}' > "$T/rows/r1.json"
@@ -805,6 +821,9 @@ OUT=$(PATH="$T/nopy:$PATH" start)
 ok "no python3: session start says so"      '[[ $OUT == *"need Python 3.9 or newer"* ]]'
 OUT=$(start)
 ok "with python3: session start doesn't"    '[[ $OUT != *Python* ]]'
+ok "the Artifact tool on: no board warning" '[[ $OUT != *"Artifact tool"* ]]'
+OUT=$(CLAUDE_CODE_ARTIFACT=0 start)
+ok "an Orca chat without the Artifact tool: session start names the setting" '[[ $OUT == *"can'"'"'t write the board"*"Claude'"'"'s Artifact tool"* ]]'
 rm CLAUDE.md; OUT=$(PATH="$T/nopy:$PATH" start)
 ok "no board, Orca or check-ins: no warning" '[[ $OUT != *Python* ]]'
 

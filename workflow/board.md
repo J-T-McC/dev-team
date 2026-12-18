@@ -2,7 +2,7 @@
 
 A live page for the Project Owner: what needs them, who is on what, and every piece of work in flight. Once several roles run at once, the coordinator's conversation moves too fast to follow and the workspace documents are written for agents, not people — the board is the Owner's view. `<ws>/status.md` stays the source of truth: the board is derived from it (and from the task indexes and PRs, § Work rows), and no role reads the board for state.
 
-Works under either runtime. It needs Claude Code's claude.ai artifacts (the `Artifact` and `ArtifactData` tools). Set up with `/dev-team:board`; it is on when the project's dev-team section has an `**Owner board:** <url>` line. This file is the canonical home of the rules below.
+Works under either runtime. It needs Claude Code's claude.ai artifacts (the `Artifact` and `ArtifactData` tools). An Orca chat has them only with Orca's setting **Claude's Artifact tool** on; without them the SessionStart hook says so, and the board guard (§ Rules) stays off. Set up with `/dev-team:board`; it is on when the project's dev-team section has an `**Owner board:** <url>` line. This file is the canonical home of the rules below.
 
 ## Data
 
