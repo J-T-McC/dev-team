@@ -5,7 +5,7 @@
 ## Task sizing (active)
 - One sitting, one concern, independently verifiable.
 - One file per task: `<feature>/tasks/T<NN>-<slug>.md`; `index.md` holds the status table and dependency order.
-- Every task lists: dependencies, files, acceptance criteria, testing.
+- Every task lists: dependencies, files, the project skills to open (when any cover it), acceptance criteria, testing.
 - Every task traces to a technical plan element; every plan element maps to at least one task.
 - No task may depend on a later task.
 
