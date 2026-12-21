@@ -16,7 +16,7 @@ principal-engineer   plan, ADRs, task list     ✅ self-certified (✋ you, for 
   ↓
 senior-developer     code and tests, per task
   ↓
-reviewer             review                    ✋ you approve the release
+reviewer             uses it, then a review    ✋ you try it if you like, and approve the release
   ↓
 Done
 ```
@@ -62,6 +62,8 @@ At the default level you approve PRDs, briefs that change scope, and releases. Y
 - whatever a role proposes as an ADR
 
 Everything else is delegated. Each approval is recorded in the artifact and in `status.md`.
+
+Before a release you can [try the feature yourself](/dev-team/trying-it/).
 
 ## Gates and rework
 

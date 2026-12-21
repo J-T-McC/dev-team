@@ -83,6 +83,9 @@ if grep -qs -e '^# Development Organization' -e '\*\*Workspace:\*\*' "$section";
       [ "$l" = Workspace ] && hint="committed or not, as dev-team commands/orca.md step 4 writes it"
       grep -qxF "$l" <<<"$have" || say "$(basename "$section"): Team setup has no \"$l\" rule ($hint)"
     done < <(sed -n '/^## Team setup/,$p' "$PLUGIN/seeds/orca-recommended.md" | label)
+    # Its earlier Git rule: "read-only" kept reviewers from running what they review.
+    sed -n '/^## Team setup/,/^## /p' "$section" | grep -q 'Reviews are read-only' &&
+      say "$(basename "$section"): Team setup says \"Reviews are read-only\", so reviewers leave the app closed: replace what it says about reviews with the \"Reviews\" rule (dev-team seeds/orca-recommended.md)"
   fi
 
   # 3. The Orca Runtime line: settings renamed or added since the project wrote it (workflow/orca.md § Opt in).

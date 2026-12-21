@@ -8,13 +8,14 @@
 ## Review scope (active)
 - Verify every task acceptance criterion and every PRD acceptance criterion.
 - Review the manifest's diff, not the codebase: read beyond changed code only to check callers of changed symbols.
+- Use a change people can see or use, like a person would, in the running app (dev-team `workflow/owner-testing.md` § Use it like a person).
 - Run the test suite via the manifest's command with a summary/quiet reporter; read failures only; do not trust claimed results.
 - Findings cite a location and the violated criterion or standard.
 - Re-reviews are deltas: prior findings plus the diff since the last reviewed head.
 - The Reviewer never edits code and never reviews their own work.
 
 ## Review tiers (active)
-- **light** — a small change with no plan: every acceptance criterion and the tests, plus standards on the changed lines only.
+- **light** — a small change with no plan: every acceptance criterion, the tests and the change in use, plus standards on the changed lines only.
 - **standard** — diff review with targeted caller checks.
 - **deep** — the work contains a major decision: trace every changed public interface's callers; line-by-line on security-sensitive paths. Set by the Principal Engineer in the task index.
 

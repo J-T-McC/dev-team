@@ -57,6 +57,7 @@ A Workspace line in `CLAUDE.local.md` without `just me` is guest mode.
     tasks/       index.md  T01-users-table.md
     questions/   q001-session-lifetime.md
     review.md
+    owner-test.md        when the Owner tried it (workflow/owner-testing.md)
 ```
 
 - **One folder per feature** holds everything that feature produces. ADRs stay in `<ws>/architecture/` because they outlive the feature that made them; the plan links them.

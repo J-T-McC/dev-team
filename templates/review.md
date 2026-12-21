@@ -8,6 +8,9 @@
 ## Summary
 <Overall assessment in 2–3 sentences, including test results.>
 
+- **Used:** <what you did in the running app, and on what; "nothing to use" for a change nobody sees>
+- **Not tried:** <what you could not check yourself, and why; or none>
+
 ## Findings
 | # | Severity | Location | Finding |
 |---|---|---|---|

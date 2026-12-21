@@ -96,6 +96,9 @@ fresh CLAUDE.md
 sed -n '/^## Team setup/,$p' "$REPO/seeds/orca-recommended.md" >> "$T/p/CLAUDE.md"
 run
 ok "Team setup: a full copy is quiet"        '[ $RC = 0 ]'
+drop "$T/p/CLAUDE.md" "Peers never merge a PR." "Reviews are read-only: fetch and diff. Peers never merge a PR."; run
+ok "Team setup: the old read-only review rule reported" '[ $RC = 1 ] && [[ $OUT == *"CLAUDE.md: Team setup says \"Reviews are read-only\""* ]]'
+drop "$T/p/CLAUDE.md" "Reviews are read-only: fetch and diff. " ""
 drop "$T/p/CLAUDE.md" "- **Tests.** Mid-work" "- Tests: mid-work"
 run
 ok "Team setup: a missing rule reported"     '[[ $OUT == *"CLAUDE.md: Team setup has no \"Tests\" rule"* ]] && [[ $OUT != *"missing rule"* ]]'
