@@ -65,7 +65,7 @@ Validate with `claude plugin validate .` and run `tests/*.sh`.
 
 | Path | What | Updated by the plugin |
 |---|---|---|
-| `agents/`, `skills/` | The six roles (the orchestrator is skill-only) and the setup skill | yes |
+| `agents/`, `skills/` | The six roles (the orchestrator is skill-only), the setup skill and the investigate skill | yes |
 | `commands/` | `/dev-team:sync`, `tickets`, `checkins`, `board`, `orca` and `audit` | yes |
 | `templates/`, `workflow/` | Document templates; the pipeline, handoff and communication rules | yes |
 | `bin/` | Check-in triggers and the coordinator lock; `peer` and `slot` for the Orca runtime; `board-drift` for the Owner board; `seed-drift` and `migrate-layout` for sync; `token-audit` for the audit | yes |

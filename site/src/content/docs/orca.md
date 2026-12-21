@@ -11,10 +11,10 @@ Run the coordinator as an Orca chat: start a Claude agent with Orca's Chat choic
 
 ## Turn it on
 
-You need Orca 1.4.280 or newer. Add one line to the dev-team section of `CLAUDE.md`:
+You need Orca 1.4.280 or newer. Add one line to the dev-team section of `CLAUDE.md`, in place of its "Run roles in this conversation" rule:
 
 ```
-- **Runtime: Orca.** Roles run as top-level Orca peers per the dev-team `workflow/orca.md`; never spawn subagents. Team model: opus. Fallback model: sonnet. Advisor: none. Peer size limit: 400k. Worktree cards: off.
+- **Runtime: Orca.** Roles run as top-level Orca peers per the dev-team `workflow/orca.md`; never spawn subagents. Team model: opus. Fallback model: sonnet. Peer size limit: 400k. Worktree cards: off.
 ```
 
 and deny the subagent tool in `.claude/settings.json`, since peers are full sessions and would otherwise have it:
@@ -47,7 +47,8 @@ Every launch names its model and effort, read from the Runtime line, so a `/mode
 
 - `Team model` is an alias such as `opus` or an exact id, with an optional effort (`opus/high`). Peers don't launch without it. Otherwise each role keeps its default effort, and the [Role models](/dev-team/roles/#models-and-effort) line overrides either, per role.
 - `Fallback model` is used while the team model is busy or out of usage, until it resets.
-- `Advisor` is a model the product-manager and principal-engineer (or the roles you name) consult for hard questions and the hard calls in their own plans. Other roles bring their hard questions to those two, and launch without an advisor even when your own Claude Code settings name one.
+
+Peers launch without Claude Code's advisor, even when your own settings name one: it's [being retired](https://code.claude.com/docs/en/advisor), and stops on January 5, 2027 for subscriptions. An `Advisor:` setting from an older line does nothing, so take it off.
 
 To change the line, edit it and run `peer switch` in the same turn, which moves the live peers over. `DEV_TEAM_CLAUDE` adds flags of your own, such as a permission mode, to every peer's `claude` command.
 
@@ -61,7 +62,7 @@ Several peers on one machine run out of memory long before they run out of work,
 
 ## Remote peers
 
-A home can run on a connected Orca server with `peer dispatch <home> <role> <spec> --on <environment> --worktree <selector>`. The coordinator stays on your machine, and messages, the watcher and the guard hooks work the same. A remote launch takes only the model and effort, though, so the fallback model, the advisor and `DEV_TEAM_CLAUDE` don't apply there.
+A home can run on a connected Orca server with `peer dispatch <home> <role> <spec> --on <environment> --worktree <selector>`. The coordinator stays on your machine, and messages, the watcher and the guard hooks work the same. A remote launch takes only the model and effort, though, so the fallback model and `DEV_TEAM_CLAUDE` don't apply there.
 
 ## Worktree cards and the browser
 

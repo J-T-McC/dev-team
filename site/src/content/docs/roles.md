@@ -28,10 +28,20 @@ The plugin pins no model. Roles use the conversation's model inline, your defaul
 | senior-developer | `high` |
 | orchestrator (your session) | start it with `claude --effort xhigh` |
 
+These suit any model. On Claude Opus 5.6, coding gains little above `medium`, so the [recommended Orca setup](/dev-team/orca-recommended/#models) runs developers there to save usage.
+
 Override any role with one line in `CLAUDE.md`:
 
 ```
 - **Role models:** designer: opus/high; senior-developer: sonnet; reviewer: high
 ```
 
-Each entry is `<role>: <model>[/<effort>]` or `<role>: <effort>`, and roles left out keep their defaults. A model is an alias (`opus`, `sonnet`, `haiku`), or under Orca an exact id such as `claude-opus-5-5`. The line applies when a role runs as an agent or Orca peer, not inline.
+Each entry is `<role>: <model>[/<effort>]` or `<role>: <effort>`, and roles left out keep their defaults. A model is an alias (`opus`, `sonnet`, `haiku`), or under Orca an exact id such as `claude-opus-5-6`. The line applies when a role runs as an agent or Orca peer, not inline.
+
+### Effort follows the task
+
+Those levels are where a role starts. A developer building from a finished plan doesn't need much more thinking, but one chasing a bug does. So the level changes with the task:
+
+- The lead engineer marks a task `Effort: xhigh` when its hard part is still open.
+- Work handed over as a goal with no steps, bugs nobody has explained, investigations and risky work start at `xhigh`. A thinking role's small errands run at `medium`.
+- A developer who hits a failure they can't explain uses the `dev-team:investigate` skill, which raises effort for the rest of that turn and works through the possible causes in order.

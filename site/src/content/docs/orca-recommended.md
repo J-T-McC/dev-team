@@ -23,13 +23,15 @@ Every home draws on your usage limits, so the team's size follows your plan:
 
 Setup suggests a size from your plan. On Pro it suggests running the team in the conversation instead, because every Orca task starts a fresh session and Pro's limits run out fast.
 
-It shows each change as a diff and writes only what you approve: the Runtime line, a `## Team setup` section of rules in `CLAUDE.md`, and your testing standard's full-suite rule, changed to match. Then it asks for what only you know: the full test command, the outside services the team may use, a spending cap, test accounts and a workspace remote. Anything you skip stays as `⟨…⟩`, and the team asks you before relying on it.
+It shows each change as a diff and writes only what you approve: the Runtime and Role models lines, a `## Team setup` section of rules in `CLAUDE.md`, and your testing standard's full-suite rule, changed to match. Then it asks for what only you know: the full test command, the outside services the team may use, a spending cap, test accounts and a workspace remote. Anything you skip stays as `⟨…⟩`, and the team asks you before relying on it.
 
 ## Models
 
-Every role runs on `claude-opus-5-5`, the strongest model without a weekly cap of its own on the plan this was tuned on, so the team can run all week. The product-manager and principal-engineer get `claude-fable-5-2` as an [advisor](/dev-team/orca/#launch-settings) for hard questions and hard calls, where a wrong answer costs most. Effort stays at the plugin's [defaults](/dev-team/roles/#models-and-effort).
+Every role runs on `claude-opus-5-6`, the strongest model on [Anthropic's coding benchmarks](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6). It needs Claude Code 2.1.354 or newer and 30-day data retention, and on Enterprise an admin has to turn it on. Setup checks that your account can use it, and picks `claude-opus-5-5` if it can't.
 
-There's no fallback model, since on that plan the only capped model is the advisor's. If your team model is the capped one, swap them: `claude-fable-5-2` as the team model and `claude-opus-5-5` as the fallback. Plans change, so check yours.
+Developers run at `medium` effort, below the plugin's [default](/dev-team/roles/#models-and-effort), because more effort barely changes how well Opus 5.6 codes: Anthropic's FrontierCode results stay between 55.7% and 57.6% at every level. Unplanned work, debugging, investigations and risky work still get `xhigh` ([effort follows the task](/dev-team/roles/#effort-follows-the-task)). The product manager, designer, lead engineer and reviewer stay at `xhigh`, since document work does improve with effort and everyone builds on what they write. Start the coordinator with `claude --effort high`. With another team model, leave out the Role models line and the plugin's defaults apply.
+
+There's no fallback model, since the session and weekly limits are shared by every model. If your team model has a weekly cap of its own, add one without: `claude-fable-5-2` as the team model and `claude-opus-5-6` as the fallback, say. Plans change, so check yours.
 
 Peers never drop to a smaller model to save usage. The team saves it by keeping fewer peers awake, reading less and running only the tests that matter.
 
@@ -47,6 +49,6 @@ Only these parts differ from how the plugin works by default:
 
 ## Changing it
 
-Edit the Runtime line or a rule in Team setup, or ask: `/dev-team:orca advisor off` makes one change at a time. After a model change, `peer switch` moves the live peers over. When the plugin adds a rule later, [`/dev-team:sync`](/dev-team/updating/) reports it and you choose whether to take it.
+Edit the Runtime line or a rule in Team setup, or ask: `/dev-team:orca worktree cards on` makes one change at a time. After a model change, `peer switch` moves the live peers over. When the plugin adds a rule later, [`/dev-team:sync`](/dev-team/updating/) reports it and you choose whether to take it.
 
 The reasons are in [`workflow/orca-recommended.md`](https://github.com/J-T-McC/dev-team/blob/main/workflow/orca-recommended.md), and the exact text the command writes is in [`seeds/orca-recommended.md`](https://github.com/J-T-McC/dev-team/blob/main/seeds/orca-recommended.md).

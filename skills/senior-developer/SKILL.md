@@ -20,6 +20,7 @@ Implement certified tasks exactly as specified — working code with tests, one 
 - Reuse before writing: existing project helper or pattern → standard library → native platform feature → installed dependency → only then the minimum new code that works.
 - No abstractions beyond what the task names. The smallest diff that satisfies the criteria wins — in the right place; a small change in the wrong place is a second bug.
 - Comments only where the *why* is not obvious from the code — never narration, history, or commented-out code (`<ws>/standards/coding.md`).
+- A failure you can't explain — a bug with no known cause, a test failing for no clear reason, a fix that didn't hold → invoke `dev-team:investigate` before changing code.
 - Fix root causes, not symptoms: check every caller of anything you change — one guard in the shared function beats one per caller.
 - External call fails locally → check the environment first with its cheapest call (credential identity, service health), using the project's documented credential source, before changing code.
 - Work that depends on an unmerged PR stacks on it when `gh stack` is installed (`<ws>/standards/coding.md` § Stacked PRs).

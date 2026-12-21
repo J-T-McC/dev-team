@@ -24,14 +24,13 @@ All of these go in the project's dev-team section: `CLAUDE.md`, or `CLAUDE.local
 The settings come after the line's first sentence, each ending with a full stop:
 
 ```
-- **Runtime: Orca.** Roles run as top-level Orca peers per the dev-team `workflow/orca.md`; never spawn subagents. Team model: opus. Fallback model: sonnet. Advisor: none. Peer size limit: 400k. Worktree cards: off.
+- **Runtime: Orca.** Roles run as top-level Orca peers per the dev-team `workflow/orca.md`; never spawn subagents. Team model: opus. Fallback model: sonnet. Peer size limit: 400k. Worktree cards: off.
 ```
 
 | Setting | Values | Default |
 |---|---|---|
-| `Team model:` | an alias or exact id, optionally with an effort: `opus`, `opus/high`, `claude-opus-5-5` | none, and peers won't launch without it |
+| `Team model:` | an alias or exact id, optionally with an effort: `opus`, `opus/high`, `claude-opus-5-6` | none, and peers won't launch without it |
 | `Fallback model:` | a model, or `none` | none |
-| `Advisor:` | `none`, a model, or `<model> for <roles>` | none; the roles default to the product-manager and principal-engineer. Every other role launches with the advisor off |
 | `Peer size limit:` | a token count such as `400k`; keep it under where Claude Code compacts on its own (about 92% of `autoCompactWindow`), or it never fires | `400k` (about `120k` suits a 200k-window model) |
 | `Worktree cards:` | `on`, `off` (formerly `Board:`, still read) | `off` |
 | `Peer tools:` | `all` keeps the tools peers launch without: questions to you, plan mode, artifacts, workflows, scheduled wake-ups | left out |

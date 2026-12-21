@@ -44,14 +44,11 @@ CLOSE_RESEND_SEC = float(os.environ.get("DEV_TEAM_CLOSE_RESEND_SEC", "3"))  # a 
 RECHECK_SEC = float(os.environ.get("DEV_TEAM_RECHECK_SEC", "5"))
 PR_POLL_MIN = float(os.environ.get("DEV_TEAM_PR_POLL", "5"))
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-ADVISOR_ROLES = ("product-manager", "principal-engineer")
 ROLE_LINE = ("You are the dev-team {role} peer [dev-team home {home}]. If the dev-team:{role} skill is not loaded "
              "in this conversation, invoke it first. Follow the peer rules in the dev-team workflow/orca.md § Peers: "
              "ask for any decision or go with your preamble's `ask` command, never in a status message.")
 KEEP_LINE = (" This task continues your session, which holds earlier tasks' ids: `ask` and `worker_done` use the Task "
              "and Dispatch IDs at the top of this message, never an earlier one's.")
-ADVISOR_LINE = (" You have an advisor model: use it for hard questions other roles bring you and hard calls in your "
-                "own plans, not for routine work.")
 # A peer's screen while it still runs something: a turn, or a background shell, monitor, or agent.
 # Busy: the working line (a spinner, a verb, an elapsed time: "✻ Pondering… (1m 12s · …)"), or a background shell,
 # monitor or other job that closing the session would kill. The status bar's "← 1 agent" is shown at an idle
@@ -63,6 +60,7 @@ BUSY = re.compile(r"\d+ (?:background )?(?:shells?|monitors?|agents?)\b(?! comma
 AGENTS_BAR = re.compile(r"←\s*\d+\s+agents?\b")
 LIMIT = re.compile(r"hit your ([\w .-]{0,30}?) ?limit[^\n]*|usage limit reached[^\n]*|limit reached\s*[·∙•][^\n]*", re.I)
 STUCK = re.compile(r"API Error[^\n]*|\S*overloaded_error[^\n]*", re.I)
+NO_MODEL = re.compile(r"There.s an issue with the selected model[^\n]*", re.I)  # the account can't use it
 RESUME = "Resume this session with"  # Claude prints it on exit: what is above it on the screen is a dead session
 MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 ROLE_RANK = {"product-manager": 1, "designer": 2, "principal-engineer": 3, "senior-developer": 4, "reviewer": 5}
@@ -324,14 +322,12 @@ def launch_plan(role, model_once="", effort_once=""):
     flags = ["--model", model, "--effort", effort]
     if fallback and fallback != model:
         flags += ["--fallback-model", fallback]
-    adv_model, _, roles = setting("Advisor").partition(" for ")
-    roles = [r.strip() for r in roles.split(",") if r.strip()] or ADVISOR_ROLES
-    advisor = adv_model.strip() if role in roles else ""
-    if advisor and limited(advisor, lim):
-        notes.append(f"advisor {advisor} is out of usage: launching without it")
-        advisor = ""
-    # Always named: an empty one turns off an advisorModel in the user's own settings, which every session inherits.
-    flags += ["--settings", json.dumps({"advisorModel": advisor})]
+    # Claude Code's advisor is deprecated. Until it is gone, an advisorModel in the user's own settings would reach
+    # every peer: the empty one turns it off.
+    flags += ["--settings", json.dumps({"advisorModel": ""})]
+    if setting("Advisor"):
+        notes.append("the Runtime line names an Advisor, which peers no longer use (Claude Code is retiring it): "
+                     "take the setting off the line")
     if setting("Peer tools").lower() != "all":
         flags += ["--disallowedTools", ",".join(PEER_DENIED)]
     mcp, mcp_notes = mcp_plan()
@@ -341,12 +337,6 @@ def launch_plan(role, model_once="", effort_once=""):
     if warn:
         notes.append(warn)
     return model, effort, flags, notes
-
-
-def advised(flags):
-    """Whether launch_plan's flags give the session an advisor."""
-    i = flags.index("--settings") + 1 if "--settings" in flags else 0
-    return bool(i and json.loads(flags[i]).get("advisorModel"))
 
 
 # --- Orca helpers ---------------------------------------------------------------------------------------------------
@@ -934,8 +924,8 @@ def cmd_dispatch(argv):
                     "(id:<repo-id>::<path>), or new-top-level with --repo and --name")
             if target == "new-top-level" and not (val.get("--repo") and val.get("--name")):
                 die("new-top-level on a remote server needs --repo and --name")
-            if len(flags) > (4 if advised(flags) else 6):  # an advisor turned off loses nothing
-                notes.append(f"on {env} a launch takes only the model and effort: no fallback model, advisor, or "
+            if len(flags) > 6:  # more than the model, the effort, and the advisor turned off
+                notes.append(f"on {env} a launch takes only the model and effort: no fallback model or "
                              "DEV_TEAM_CLAUDE flags")
             old = too_old(orca_version(env))
             if old:
@@ -989,8 +979,6 @@ def cmd_dispatch(argv):
     body = ROLE_LINE.format(role=role, home=home) + f" Your name on the team is {name}." + where
     if mode == "keep":
         body += KEEP_LINE
-    if advised(flags) and not env:
-        body += ADVISOR_LINE
     d, raw = orca("orchestration", "worker-start", "--run", run, "--task-title", title, "--spec", body + "\n\n" + spec,
                   *place, timeout=900)
     dispatch, task = find(d, "dispatchId"), find(d, "taskId")
@@ -1544,7 +1532,7 @@ def context_k(f):
                 continue
             if e.get("type") == "assistant":
                 u = (e.get("message") or {}).get("usage") or {}
-                # A turn that called the advisor sums the model calls before and after it: the last one is the context.
+                # A turn made of several model calls reports their sum: the last call is the context.
                 calls = [i for i in u.get("iterations") or [] if isinstance(i, dict) and i.get("type") == "message"]
                 last = (calls[-1] if calls else u) or last
     keys = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
@@ -1594,6 +1582,11 @@ def watch_screens(active, last, since, now):
                 fix = f"`peer switch {home}` moves it to the fallback model" if family and setting("Fallback model") \
                     else "it waits for the reset, or a model you switch it to"
                 return f"LIMIT | {home} | {m.group(0).strip()}: {fix}. Look at its screen first."
+            m = NO_MODEL.search(tail)
+            if m:
+                return f"STUCK | {home} | {m.group(0).strip()[:200]} Every launch on it will stop here: change the " \
+                       f"Runtime line's model (workflow/orca.md § Launch settings), run `peer switch {home}`, then: " \
+                       f"peer tell {home} \"Continue\" \"You are on another model now; carry on with your task.\""
             m = STUCK.search(tail)
             if m:
                 return f"STUCK | {home} | {m.group(0).strip()[:200]}: it stopped on an error. Tell it to continue: " \

@@ -27,9 +27,9 @@ export PATH="$T/bin:$PATH" FAKE_ORCA_DIR="$T/orca" CLAUDE_CONFIG_DIR="$T/claude"
 export ORCA_TERMINAL_HANDLE=term_coord
 cd "$T/proj" && git init -q
 runtime() { printf -- '- **Runtime: Orca.** Roles run as Orca peers. %s Peer size limit: 2k. Worktree cards: off.\n- **Role models:** senior-developer: sonnet/medium; reviewer: high\n' "$1" > CLAUDE.md; }
-runtime "Team model: opus. Fallback model: sonnet. Advisor: fable."
+runtime "Team model: opus. Fallback model: sonnet."
 fail=0
-OFF=" --settings '{\"advisorModel\": \"\"}'"  # the advisor, turned off for roles not on the Advisor list
+OFF=" --settings '{\"advisorModel\": \"\"}'"  # an advisor in the user's own settings, turned off for every peer
 DENY=" --disallowedTools AskUserQuestion,EnterPlanMode,ExitPlanMode,Artifact,ArtifactData,ArtifactComments,Workflow,ScheduleWakeup,CronCreate"  # bin/peer PEER_DENIED
 
 ok()    { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
@@ -77,14 +77,13 @@ ok "a fresh session has no kept-session line" '! start_args | grep -q "continues
 ok "later calls reuse the run"             '! called run-create && called "\"run-use\", \"--id\", \"run_0a1b2c\""'
 ok "home recorded with its model"          '[ "$(reg "[r[\"homes\"][\"dt-dev-1\"][k] for k in (\"terminal\",\"worktree\",\"model\",\"effort\")]")" = "['"'"'term_1'"'"', '"'"'/wt/feat-a'"'"', '"'"'sonnet'"'"', '"'"'medium'"'"']" ]'
 run dispatch dt-architect principal-engineer "Plan F1" --worktree path:/wt/feat-a
-ok "team model, role effort, fallback, advisor" '[ "$(command)" = "claude --model opus --effort xhigh --fallback-model sonnet --settings '"'"'{\"advisorModel\": \"fable\"}'"'"'$DENY" ]'
-ok "advisor roles hear about it"           'start_args | grep -q "You have an advisor model"'
+ok "team model, role effort, fallback"     '[ "$(command)" = "claude --model opus --effort xhigh --fallback-model sonnet$OFF$DENY" ]'
 DEV_TEAM_CLAUDE="claude --permission-mode acceptEdits" run dispatch dt-reviewer reviewer "Review F1" --worktree path:/wt/feat-a
-ok "effort-only override, no advisor"      '[ "$(command)" = "claude --permission-mode acceptEdits --model opus --effort high --fallback-model sonnet$OFF$DENY" ] && ! start_args | grep -q "advisor model"'
+ok "effort-only override"                  '[ "$(command)" = "claude --permission-mode acceptEdits --model opus --effort high --fallback-model sonnet$OFF$DENY" ]'
 runtime "Worktree cards: off."
 run dispatch dt-product product-manager "Brief APP-1" --worktree path:/wt/feat-a
 ok "no Team model: refuses to launch"      '[ $RC = 2 ] && [[ $OUT == *"no Team model"* ]] && ! launched'
-runtime "Team model: opus. Fallback model: sonnet. Advisor: fable."
+runtime "Team model: opus. Fallback model: sonnet."
 
 # dispatch: refusals
 run dispatch dt-dev-1 senior-developer "Implement T02"
@@ -127,13 +126,13 @@ run dispatch dt-dev-1 senior-developer "Implement T04"
 ok "next dispatch closes it"               '[ $RC = 0 ] && called "\"terminal\", \"close\", \"--terminal\", \"term_6\""'
 
 # switch: live peers get the new model and effort, confirmed on screen
-runtime "Team model: claude-opus-5-5. Fallback model: sonnet. Advisor: fable."
-shows term_2 "/model claude-opus-5-5
-  ⎿  Set model to Opus 5.5
+runtime "Team model: claude-opus-5-6. Fallback model: sonnet."
+shows term_2 "/model claude-opus-5-6
+  ⎿  Set model to Opus 5.6
   ⎿  Set effort level to xhigh"
 run switch dt-architect dt-dev-1
-ok "switch types /model and /effort"       'called "\"--text\", \"/model claude-opus-5-5\"" && called "\"--text\", \"/effort xhigh\""'
-ok "switch confirms on the screen"         '[[ $OUT == *"dt-architect: switched to claude-opus-5-5/xhigh"* ]] && [ "$(home dt-architect model)" = claude-opus-5-5 ]'
+ok "switch types /model and /effort"       'called "\"--text\", \"/model claude-opus-5-6\"" && called "\"--text\", \"/effort xhigh\""'
+ok "switch confirms on the screen"         '[[ $OUT == *"dt-architect: switched to claude-opus-5-6/xhigh"* ]] && [ "$(home dt-architect model)" = claude-opus-5-6 ]'
 ok "role override is unchanged"            '[[ $OUT == *"dt-dev-1: already on sonnet/medium"* ]]'
 run switch dt-reviewer
 ok "unconfirmed switch is reported"        '[[ $OUT == *"not confirmed"* ]] && [ "$(home dt-reviewer model)" = opus ]'
@@ -350,6 +349,10 @@ ok "watch reports STUCK on an API error"   '[[ $OUT == "STUCK | dt-dev-1 | API E
 shows "$T1" "✻ Retrying… API Error: 529 (esc to interrupt)"
 DEV_TEAM_STUCK_MIN=0 DEV_TEAM_STALL_MIN=999 run watch 0.02
 ok "a retry in progress is not STUCK"      '[[ $OUT == "nothing after 0.02 min" ]]'
+shows "$T1" "  ⎿  There's an issue with the selected model (claude-opus-5-6). It may not exist or you may not have access to it.
+❯ "
+DEV_TEAM_STUCK_MIN=0 run watch 0.02
+ok "watch reports a model the account lacks" '[[ $OUT == "STUCK | dt-dev-1 | There"*"selected model (claude-opus-5-6)"* ]] && [[ $OUT == *"peer switch dt-dev-1"* ]]'
 # a reset day that is always ahead: a fixed date expires once the calendar passes it
 RESET=$(python3 -c 'import datetime as d; t = d.date.today() + d.timedelta(days=1); print(f"{t:%b} {t.day}")')
 shows "$T1" "  ⎿  You've hit your Fable limit · resets $RESET
@@ -360,8 +363,8 @@ run limits
 ok "the limit is recorded"                 '[[ $OUT == "fable"*"resets $RESET"* ]]'
 state stage '"settled"'
 run dispatch dt-architect principal-engineer "Plan F2"
-ok "advisor skipped while its model is out" '[ $RC = 0 ] && [[ $OUT == *"advisor fable is out of usage"* ]] && [[ "$(command)" == *"$OFF$DENY" ]]'
-shows "$T1" "❯ "; shows "$(home dt-architect terminal)" "hit your Opus 5.5 limit · resets $RESET"
+ok "another model's limit changes nothing" '[ $RC = 0 ] && [[ $OUT != *"out of usage"* ]] && [[ "$(command)" == "claude --model claude-opus-5-6 "* ]]'
+shows "$T1" "❯ "; shows "$(home dt-architect terminal)" "hit your Opus 5.6 limit · resets $RESET"
 DEV_TEAM_STUCK_MIN=0 run watch 0.02
 state stage '"settled"'
 run dispatch dt-architect principal-engineer "Plan F3"
@@ -437,42 +440,53 @@ ok "wrap-up with nobody working"           '[ $RC = 0 ] && [[ $OUT == "no peer i
 grep -v '^- \*\*Hours:' CLAUDE.open > CLAUDE.md; rm CLAUDE.open CLAUDE.closed
 
 # peer tools: rule-breaking tools are left out of a peer's session unless the Runtime line keeps them
-cp CLAUDE.md CLAUDE.keep; runtime "Team model: opus. Fallback model: none. Advisor: none. Peer tools: all."
+cp CLAUDE.md CLAUDE.keep; runtime "Team model: opus. Fallback model: none. Peer tools: all."
 state stage '"settled"'
 run dispatch dt-dev-1 senior-developer "T10" --owner
 ok "Peer tools: all keeps every tool"      '[ $RC = 0 ] && [[ "$(command)" != *disallowedTools* ]]'
 state stage '"settled"'
+runtime "Team model: opus. Fallback model: none. Advisor: fable."
 run dispatch dt-architect principal-engineer "Plan F3" --owner
-ok "Advisor: none turns it off for its roles too" '[ $RC = 0 ] && [[ "$(command)" == *"$OFF" ]] && ! start_args | grep -q "advisor model"'
+ok "an Advisor left on the line is off, and said" '[ $RC = 0 ] && [[ "$(command)" == *"$OFF$DENY" ]] && [[ $OUT == *"names an Advisor, which peers no longer use"* ]]'
 state stage '"settled"'
-runtime "Team model: opus. Fallback model: none. Advisor: none. Peer MCP: none."
+grep -E '^- \*\*(Runtime: Orca|Role models)' "$REPO/seeds/orca-recommended.md" > CLAUDE.md
+run dispatch dt-architect principal-engineer "Plan F3" --owner
+ok "the preset plans at xhigh"             '[ $RC = 0 ] && [[ "$(command)" == "claude --model claude-opus-5-6 --effort xhigh "* ]]'
+state stage '"settled"'
+run dispatch dt-dev-1 senior-developer "T10" --owner
+ok "the preset builds at medium"           '[ $RC = 0 ] && [[ "$(command)" == "claude --model claude-opus-5-6 --effort medium "* ]]'
+state stage '"settled"'
+run dispatch dt-dev-1 senior-developer "T10" --owner --effort xhigh
+ok "a risky task builds at xhigh"          '[ $RC = 0 ] && [[ "$(command)" == "claude --model claude-opus-5-6 --effort xhigh "* ]] && [ "$(home dt-dev-1 once)" = True ]'
+state stage '"settled"'
+runtime "Team model: opus. Fallback model: none. Peer MCP: none."
 run dispatch dt-dev-1 senior-developer "T11" --owner
 ok "Peer MCP: none launches with no MCP server" '[ $RC = 0 ] && [ "$(command)" = "claude --model sonnet --effort medium$OFF$DENY --strict-mcp-config" ]'
 state stage '"settled"'
 printf '%s' '{"mcpServers": {"serena": {"command": "serena"}, "rea": {"command": "rea"}}}' > "$T/claude/.claude.json"
-runtime "Team model: opus. Fallback model: none. Advisor: none. Peer MCP: serena."
+runtime "Team model: opus. Fallback model: none. Peer MCP: serena."
 run dispatch dt-dev-1 senior-developer "T12" --owner
 CFG="$(git rev-parse --path-format=absolute --git-common-dir)/dev-team/peer-mcp.json"
 ok "Peer MCP: serena keeps only serena"   '[ $RC = 0 ] && [ "$(command)" = "claude --model sonnet --effort medium$OFF$DENY --strict-mcp-config --mcp-config $CFG" ] && [ "$(python3 -c "import json; print(list(json.load(open(\"$CFG\"))[\"mcpServers\"]))")" = "['"'"'serena'"'"']" ]'
 ok "its config is private"                '[ "$(python3 -c "import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))" "$CFG")" = 0o600 ]'
 state stage '"settled"'
-runtime "Team model: opus. Fallback model: none. Advisor: none. Peer MCP: serena, Claude Docs."
+runtime "Team model: opus. Fallback model: none. Peer MCP: serena, Claude Docs."
 run dispatch dt-dev-1 senior-developer "T13" --owner
 ok "a server it can't find keeps every server" '[ $RC = 0 ] && [[ $OUT == *"Peer MCP: Claude Docs is not in"* ]] && [[ "$(command)" != *mcp-config* ]]'
 rm "$T/claude/.claude.json"
 state stage '"settled"'
 echo '{"autoCompactWindow": 400000}' > "$T/claude/settings.json"
-runtime "Team model: opus. Fallback model: none. Advisor: none. Peer size limit: 400k."
+runtime "Team model: opus. Fallback model: none. Peer size limit: 400k."
 run sizes
 ok "a size limit past auto-compact is flagged" '[[ $OUT == "note: the Peer size limit (400k) is above where Claude Code compacts (~368k"* ]]'
-runtime "Team model: opus. Fallback model: none. Advisor: none. Peer size limit: 200k."
+runtime "Team model: opus. Fallback model: none. Peer size limit: 200k."
 run sizes
 ok "one below it is not"                   '[[ $OUT != *"note:"* ]]'
 rm "$T/claude/settings.json"; mv CLAUDE.keep CLAUDE.md
 
 # --- a second project: one-task models, re-check after start, stale shells, orphaned and dead sessions -----------
 mkdir -p "$T/p2" && cd "$T/p2" && git init -q && rm -f "$T/orca/state.json"
-runtime "Team model: opus. Fallback model: sonnet. Advisor: none."
+runtime "Team model: opus. Fallback model: sonnet."
 run dispatch dt-dev-1 senior-developer "Spike" --worktree path:/wt/a --model haiku --effort low
 ok "one-task model and effort"             '[ $RC = 0 ] && [ "$(command)" = "claude --model haiku --effort low --fallback-model sonnet$OFF$DENY" ] && [ "$(home dt-dev-1 once)" = True ]'
 ok "list marks it as this task's"          '[[ $("$PEER" list) == *"haiku/low (this task)"* ]]'
@@ -586,7 +600,7 @@ run sleep dt-dev-1
 ok "an idle prompt's '← 1 agent' is not busy" '[[ $OUT == "dt-dev-1: asleep" ]]'
 run dispatch dt-dev-1 senior-developer "T08"
 state stage '"settled"'; shows "$(home dt-dev-1 terminal)" "❯ "
-runtime "Team model: opus. Fallback model: sonnet. Advisor: none. Session caches: \`.cache/mcp-*\`, \`../outside\`."
+runtime "Team model: opus. Fallback model: sonnet. Session caches: \`.cache/mcp-*\`, \`../outside\`."
 mkdir -p "$T/wt2/.cache/mcp-browser" "$T/outside"
 run dispatch dt-dev-2 senior-developer "T09" --worktree "path:$T/wt2"
 state stage '"settled"'
@@ -709,7 +723,7 @@ ok "board json: every home has its own name" '[ "$(reg "len({h[\"name\"] for h i
 
 # team: the homes Team setup names, made now or by their first dispatch, each with a name
 mkdir -p "$T/p4" && cd "$T/p4" && git init -q
-printf -- '- **Runtime: Orca.** Roles run as Orca peers. Team model: opus. Fallback model: none. Advisor: none.\n## Team setup\n- **Homes.** `dt-product`, `dt-reviewer`, `dt-dev-1` to `dt-dev-3` (size medium), each in its own worktree named after the home.\n' > CLAUDE.md
+printf -- '- **Runtime: Orca.** Roles run as Orca peers. Team model: opus. Fallback model: none.\n## Team setup\n- **Homes.** `dt-product`, `dt-reviewer`, `dt-dev-1` to `dt-dev-3` (size medium), each in its own worktree named after the home.\n' > CLAUDE.md
 run team --create
 ok "team --create makes every named home"  '[ $RC = 0 ] && [ "$(reg "sorted(r[\"homes\"])")" = "['"'"'dt-dev-1'"'"', '"'"'dt-dev-2'"'"', '"'"'dt-dev-3'"'"', '"'"'dt-product'"'"', '"'"'dt-reviewer'"'"']" ]'
 ok "worktrees only, top level, no session" 'called "\"worktree\", \"create\", \"--name\", \"dt-dev-3\", \"--no-parent\"" && ! launched && [ "$(home dt-dev-3 asleep)" = True ]'
@@ -759,7 +773,7 @@ mkdir -p "$T/p5" && cd "$T/p5" && git init -q -b main && $G commit -q --allow-em
 git init -q --bare "$T/p5-origin.git" && git remote add origin "$T/p5-origin.git" && git push -q -u origin main 2>/dev/null
 git remote set-head origin main
 git worktree add -q --detach "$T/p5-wt/dt-product" && git worktree add -q --detach "$T/p5-wt/dt-dev-1"
-printf -- '- **Runtime: Orca.** Roles run as Orca peers. Team model: opus. Fallback model: none. Advisor: none.\n' > CLAUDE.md
+printf -- '- **Runtime: Orca.** Roles run as Orca peers. Team model: opus. Fallback model: none.\n' > CLAUDE.md
 mkdir -p .git/dev-team && printf '{"run": "run_0a1b2c", "homes": {"dt-product": {"role": "product-manager", "worktree": "%s", "terminal": null, "asleep": true, "env": null, "name": "Ada"}, "dt-dev-1": {"role": "senior-developer", "worktree": "%s", "terminal": null, "asleep": true, "env": null, "name": "Bob"}}}\n' "$T/p5-wt/dt-product" "$T/p5-wt/dt-dev-1" > .git/dev-team/peers.json
 $G commit -q --allow-empty -m two && git push -q origin main 2>/dev/null
 tip() { git rev-parse --short origin/main; }
