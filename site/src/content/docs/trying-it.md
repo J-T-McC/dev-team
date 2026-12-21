@@ -38,4 +38,6 @@ It never replaces the copy you use, and asks before anything that costs money or
 
 At the `autonomous` [level](/dev-team/autonomy/), the release doesn't wait for you: the offer comes with the finished report.
 
+Don't want to be asked at all? Say so once, or set **Offer: off** in `standards/owner-testing.md`. Reviewers still use every change themselves, and you can ask to try something at any time.
+
 Full rules: [workflow/owner-testing.md](https://github.com/J-T-McC/dev-team/blob/main/workflow/owner-testing.md).

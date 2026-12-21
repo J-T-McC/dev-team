@@ -11,19 +11,11 @@ How a change that people can see or use gets tried before release. First the Rev
 | Nothing anyone sees or uses (a refactor, internal work) | nothing |
 | Anything else, any time the Owner asks to try it | a session (§ The session) |
 
-It is an offer, not a gate: "skip" is a full answer, and is never asked about again for that change. Under *autonomous* the release doesn't wait: the offer goes in the Done report.
+It is an offer, not a gate: "skip" is a full answer, and is never asked about again for that change. Under *autonomous* the release doesn't wait: the offer goes in the Done report. An Owner who says to stop offering is taken at their word: the Orchestrator sets **Offer: off** in `<ws>/standards/owner-testing.md`, and a session then starts only when they ask. The Reviewer's own use of the change (§ Use it like a person) is never switched off.
 
 ## Use it like a person
 
-The Reviewer does this on every change people can see or use, whatever the tier, on the reviewed commit in its own checkout. Do the job the change is for, start to finish, as someone who hasn't read the spec. Then do what people do and specs forget. Take the lines that could apply to this change:
-
-- **Twice, early, out of order.** Press it again while it is still working. Go back. Leave halfway and return.
-- **Later.** Reload, or close and reopen: is it still there? Change something it depends on: does it follow?
-- **While it waits.** Slow the connection or cut it. The screen should say what is happening, and then what happened.
-- **With real content.** Nothing yet, one, many, very long text; the defaults as they come.
-- **From elsewhere.** Every way into the screen, another role's sign-in, two people at once, each platform the change reaches, and the screens beside it.
-- **As it was reported.** A fix is tried with the reporter's own steps, device and data, not only where the code changed.
-- **Read it aloud.** Every word on the screen: does it make sense to someone who doesn't know how it is built? No internal names, ids, or errors meant for developers.
+The Reviewer does this on every change people can see or use, whatever the tier, on the reviewed commit in its own checkout. Do the job the change is for, start to finish, as someone who hasn't read the spec. Then do what people do and specs forget, whichever could apply: press it twice or too early, leave and come back later, lose the connection, use real content (none, one, many, very long), and arrive as another role, on another platform, or as two people at once. Try a fix with the reporter's own steps, device and data. Read every word as someone who doesn't know how it is built.
 
 A break is a finding with the steps that show it. A screenshot or recording in the review is the Reviewer's own: the developer's shows what the developer checked. What could not be tried goes in the review as **Not tried**, with why, and becomes part of what the Owner is asked to look at.
 

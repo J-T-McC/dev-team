@@ -2,6 +2,9 @@
 
 > How a person tries a change in this project. Owned by the Reviewer, who fills it the first time a change needs it, by running every step, and keeps it current. How a session goes: dev-team `workflow/owner-testing.md`. A section marked _open_ is not homework.
 
+## Offer (active)
+- **Offer:** on *(`off`: the Owner is never offered a try and asks when they want one; the Reviewer still uses every change)*
+
 ## What a person touches
 _Open — the page, app, device or command._
 
