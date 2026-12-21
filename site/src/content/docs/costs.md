@@ -24,6 +24,10 @@ The plugin itself adds little, and waiting on peers or CI costs nothing. Install
 
 Every call re-sends the whole session so far, so a session at 300k tokens pays about ten times what it paid at 30k for each step. When a session gets too long, Claude Code compacts it into a summary and carries on; under Orca the Peer size limit is meant to hand the task to a fresh session before that. Keep the limit below where Claude Code compacts, or it never fires. The audit shows both.
 
+## Effort
+
+More effort means more thinking, and you pay for it on every step. So planned work runs lower, and debugging and open questions run higher: [Effort follows the task](/dev-team/roles/#effort-follows-the-task).
+
 ## The audit
 
 What agents read during the work can cost more. In one measured week a 95 KB plan was read whole 23 times. After the team has worked for a week or so, run:

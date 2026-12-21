@@ -66,13 +66,31 @@ ok "Orca: clear threshold rename reported"   '[[ $OUT == *"\"Peer clear threshol
 drop "$T/p/CLAUDE.md" "Peer clear threshold: 25% of the peer's context window. Board: off." "Peer size limit: 300k."
 run
 ok "Orca: missing worktree-cards setting"    '[[ $OUT == *"no \"Worktree cards:\" setting"* ]] && [[ $OUT != *"Peer size limit"* ]]'
-ok "Orca: missing launch settings reported"  '[[ $OUT == *"no \"Team model:\" setting"* ]] && [[ $OUT == *"no \"Fallback model:\""* ]] && [[ $OUT == *"no \"Advisor:\""* ]]'
-drop "$T/p/CLAUDE.md" "Peer size limit: 300k." "Team model: opus. Fallback model: none. Advisor: none. Peer size limit: 300k. Board: on."
+ok "Orca: missing launch settings reported"  '[[ $OUT == *"no \"Team model:\" setting"* ]] && [[ $OUT == *"no \"Fallback model:\""* ]] && [[ $OUT != *Advisor* ]]'
+drop "$T/p/CLAUDE.md" "Peer size limit: 300k." "Team model: opus. Fallback model: none. Advisor: fable. Peer size limit: 300k. Board: on."
+run
+ok "Orca: a retired Advisor setting reported" '[[ $OUT == *"\"Advisor:\" is no longer used"* ]]'
+drop "$T/p/CLAUDE.md" " Advisor: fable." ""
 run
 ok "Orca: Board renamed to Worktree cards"   '[[ $OUT == *"\"Board:\" is now \"Worktree cards:\""* ]]'
 drop "$T/p/CLAUDE.md" "Board: on." "Worktree cards: on."
 run
 ok "Orca: current Runtime line is quiet"     '[ $RC = 0 ]'
+drop "$T/p/CLAUDE.md" "- Old:" "- **Run roles in this conversation.**
+- Old:"
+run
+ok "Orca: a leftover in-conversation rule reported" '[[ $OUT == *"contradicts the Runtime line"* ]]'
+drop "$T/p/CLAUDE.md" "- **Run roles in this conversation.**
+- Old:" "- Old:"
+drop "$T/p/CLAUDE.md" "Team model: opus." "Team model: claude-opus-5-5."
+run
+ok "Orca: a model of the project's own is quiet" '[ $RC = 0 ]'
+sed -n '/^## Team setup/,$p' "$REPO/seeds/orca-recommended.md" >> "$T/p/CLAUDE.md"
+run
+ok "Team setup: the earlier recommended model reported" '[[ $OUT == *"moved from claude-opus-5-5 to claude-opus-5-6"* ]] && [[ $OUT == *"senior-developer: medium"* ]]'
+drop "$T/p/CLAUDE.md" "Team model: claude-opus-5-5." "Team model: $(sed -n 's/.*Team model: \([^ ]*\)\..*/\1/p' "$REPO/seeds/orca-recommended.md" | head -1)."
+run
+ok "Team setup: the current recommended model is quiet" '[ $RC = 0 ]'
 
 fresh CLAUDE.md
 sed -n '/^## Team setup/,$p' "$REPO/seeds/orca-recommended.md" >> "$T/p/CLAUDE.md"

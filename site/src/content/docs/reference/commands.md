@@ -8,6 +8,7 @@ description: The slash commands, the skills, and the scripts the roles and the c
 | Command | What it does |
 |---|---|
 | `dev-team:bootstrap` | sets up a project, or changes its setup; ask Claude to set up dev-team ([Get started](/dev-team/getting-started/)) |
+| `dev-team:investigate` | finds the cause of a bug nobody has explained, at higher effort; developers use it on their own, and you can ask for it too ([Effort follows the task](/dev-team/roles/#effort-follows-the-task)) |
 | `dev-team:<role>` | runs a role in your conversation: `orchestrator`, `product-manager`, `designer`, `principal-engineer`, `senior-developer`, `reviewer` |
 | `/dev-team:sync` | moves an old layout, copies missing seed files, reports drift ([Update and sync](/dev-team/updating/)) |
 | `/dev-team:tickets ["change"]` | sets up, tunes or turns off the ticket system ([Ticket systems](/dev-team/tickets/)) |

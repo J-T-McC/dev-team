@@ -3,6 +3,7 @@
 - **Plan section:** <the plan section this task implements>
 - **Dependencies:** <task IDs, or "none">
 - **Files:** <files created or modified>
+- **Effort:** <xhigh, and why: only when the task leaves its hard part open; otherwise delete>
 
 ## Acceptance Criteria
 <Verifiable statements.>

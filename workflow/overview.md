@@ -88,13 +88,29 @@ The plugin pins **no model**: roles run on the Owner's choice — the session's 
 | senior-developer | high |
 | orchestrator — the Owner's own session, and the coordinator under Orca | xhigh: start the session with `claude --effort xhigh` (`/effort` would change the default for every new session too) |
 
+These suit any model. On Claude Opus 5.6, coding gains little above medium, so the recommended Orca setup runs developers there (`workflow/orca-recommended.md` § Models and effort).
+
 A project overrides any role with one line in its `CLAUDE.md`:
 
 ```
 - **Role models:** designer: opus/high; senior-developer: sonnet; reviewer: high
 ```
 
-`<role>: <model>[/<effort>]` or `<role>: <effort>`; roles not listed keep the default model and effort. A model is an alias (`opus`, `sonnet`, `haiku`), which tracks the latest release, or an exact id (`claude-opus-5-5`) under the Orca runtime; the subagent tool takes aliases only. Whoever starts a role's agent applies it: the orchestrator passes the model when spawning, and under the Orca runtime `peer dispatch` passes `--model` and `--effort` at every launch. A role run **inline** uses the conversation's model; when the project pins a different model for a role, a full phase of that role is a reason to run it as its agent — quick questions stay inline.
+`<role>: <model>[/<effort>]` or `<role>: <effort>`; roles not listed keep the default model and effort. A model is an alias (`opus`, `sonnet`, `haiku`), which tracks the latest release, or an exact id (`claude-opus-5-6`) under the Orca runtime; the subagent tool takes aliases only. Whoever starts a role's agent applies it: the orchestrator passes the model when spawning, and under the Orca runtime `peer dispatch` passes `--model` and `--effort` at every launch. A role run **inline** uses the conversation's model; when the project pins a different model for a role, a full phase of that role is a reason to run it as its agent — quick questions stay inline.
+
+### Effort follows the task
+
+A role's effort is where it starts. What decides is how much thinking is left when the task is handed over:
+
+| The task | Effort |
+|---|---|
+| **The thinking is done:** a certified task, a brief or spec that names the change or the steps, opening a PR, a test run | the developer's own |
+| **The thinking is the task:** a brief that gives only the goal or a question, a bug whose cause nobody knows, an investigation or spike, risk-gated work, a fix that didn't hold, a task whose `Effort:` line says so | xhigh |
+| **An errand for a thinking role,** with no judgment in it: a one-line document edit, a status update | medium |
+
+- **Planning:** the Principal Engineer adds an `Effort: xhigh` line to a task that leaves its hard part open (`${CLAUDE_PLUGIN_ROOT}/templates/task.md`).
+- **Dispatching:** whoever starts the task applies the table: `peer dispatch --effort` under Orca, the agent's effort when spawning one.
+- **Mid-task:** a failure nobody can explain → invoke `dev-team:investigate`, which raises effort for the rest of the turn, inline, as an agent, or as a peer. Nobody has to see it coming.
 
 ## Rules
 

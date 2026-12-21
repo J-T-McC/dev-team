@@ -26,7 +26,8 @@ It moves an old type-first workspace into feature folders and rewrites the links
 
 - standards sections your copies lack
 - rules missing from the dev-team section, or from Team setup if you took the [recommended setup](/dev-team/orca-recommended/)
-- Orca Runtime line settings that were renamed or added
+- Orca Runtime line settings that were renamed, added or retired
+- a recommended setup still on the team model it used to recommend
 - links that point back at a folder containing them, which send tools round in a loop
 
-It compares names only, so your own edits never count as drift. It never overwrites a seed file you have, and adds only what you approve. Commit the result.
+Apart from that model it compares names only, so your own edits never count as drift. It never overwrites a seed file you have, and adds only what you approve. Commit the result.
