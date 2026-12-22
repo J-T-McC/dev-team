@@ -21,13 +21,17 @@ compgen -G "$P/$WS/product/*-prd.md" >/dev/null || compgen -G "$P/$WS/plans/*-pl
   echo "dev-team: this workspace uses the old type-first layout — run /dev-team:sync to move it to feature folders."
 
 # The Orca runtime, Owner board and check-ins run Python scripts; without Python 3.9+ the guard hooks stay off.
-if grep -qsE 'Runtime: Orca|\*\*Owner board:\*\*' "$P/CLAUDE.md" "$P/CLAUDE.local.md" || [ -f "$P/$WS/standards/checkins.md" ]; then
+if grep -qsE 'Runtime: Orca|\*\*Owner board:' "$P/CLAUDE.md" "$P/CLAUDE.local.md" || [ -f "$P/$WS/standards/checkins.md" ]; then
   python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null ||
     echo "dev-team: this project uses the Orca runtime, Owner board or check-ins, which need Python 3.9 or newer, but python3 is missing or older. The coordinator's guard hooks are off until it is installed. Tell the user once how to get it: on macOS \`xcode-select --install\`, on Linux their package manager, on Windows WSL."
 fi
 
-# Orca starts its chats without Claude's Artifact tool unless its setting turns it on, and the board is written with it.
-if [ "${CLAUDE_CODE_ARTIFACT:-}" = 0 ] && grep -qs '\*\*Owner board:\*\*' "$P/CLAUDE.md" "$P/CLAUDE.local.md"; then
+# The Owner board on this machine: start its page if it isn't running, and say how to use it (silent in a peer's session).
+if grep -qsiE '\*\*Owner board: *(\*\*)? *on([^[:alnum:]]|$)' "$P/CLAUDE.md" "$P/CLAUDE.local.md"; then
+  python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null &&
+    (cd "$P" && "${CLAUDE_PLUGIN_ROOT}/bin/board" up --hook 2>/dev/null)
+# A claude.ai board: Orca starts its chats without Claude's Artifact tool unless its setting turns it on.
+elif [ "${CLAUDE_CODE_ARTIFACT:-}" = 0 ] && grep -qs '\*\*Owner board:\*\*' "$P/CLAUDE.md" "$P/CLAUDE.local.md"; then
   echo "dev-team: the Owner board is on, but this session has no Artifact tool, so it can't write the board and the board guard is off. Tell the user once: in an Orca chat, turn on Orca's setting \"Claude's Artifact tool\", then start a new chat or restart this one's agent."
 fi
 

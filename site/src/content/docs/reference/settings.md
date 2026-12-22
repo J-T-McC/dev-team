@@ -15,7 +15,7 @@ All of these go in the project's dev-team section: `CLAUDE.md`, or `CLAUDE.local
 | [`**Hours:**`](/dev-team/autonomy/#working-hours) | `Mon–Fri 09:00–17:00`, or `any` (the default) | when the team starts work on its own |
 | [`**Role models:**`](/dev-team/roles/#models-and-effort) | `designer: opus/high; senior-developer: sonnet` | the model and effort per role |
 | [`**Runtime: Orca.**`](/dev-team/orca/) | see below | the Orca runtime and its launch settings |
-| [`**Owner board:**`](/dev-team/board/) | `<artifact url>` | turns the Owner board on |
+| [`**Owner board:**`](/dev-team/board/) | `on`, or a claude.ai page's link | turns the Owner board on: the page on this machine, or the claude.ai one |
 | [`**Ticket system**`](/dev-team/tickets/) | added by `/dev-team:tickets` | who may write to the tracker |
 | [`## Team setup`](/dev-team/orca-recommended/) | a section added by `/dev-team:orca` | the recommended Orca setup's rules |
 

@@ -1,0 +1,950 @@
+#!/usr/bin/env python3
+"""The Owner board: a page on this machine where the Owner answers questions and sees the team (workflow/board.md).
+
+  board open             start the page if it isn't running, and open it in the browser
+  board up | down        start it without opening it, and print its link | stop it
+  board ask              put a question on it, read from stdin as JSON (below); prints the question's id
+  board asks             the questions still open, and what the Owner sent that is not handled yet
+  board done <id>... [--answer <words> | --drop]   handled: a question (q3; --answer when the Owner answered in the
+                         conversation, --drop when nobody needs it any more), a message (m4), or an expected time (d2)
+  board due <HH:MM> <what>   say when something the Owner waits for should be done, and wait until then: run it in the
+                         background, and it ends at that time. <what> can be a d-id: the same thing, at a new time
+  board wait [minutes]   wait in the background for the Owner's next click (default 110), where Orca can't wake you
+  board json             what the page shows, as JSON
+
+A question, as JSON:
+  {"from": "dt-designer",            a home, a name, or a role; left out: you, the coordinator
+   "work": "APP-219",                its ticket or feature folder, as <ws>/status.md names it
+   "question": "Which setup checklist should new customers see?",
+   "why": ["What people see today, and what the choice changes.", "What the team recommends, and why."],
+   "options": ["The bar | on every page", "The side panel | no room on a phone"],    label | cost or effect, best first
+   "short": "Which setup checklist?", "gist": "Three designs. Cleo would pick the bar.",    for the one-line view
+   "holds": ["dt-dev-2"],            who can't go on until it is answered
+   "pictures": ["The bar = docs/features/setup/mockups/bar.png"],    caption = file
+   "steps": ["Open the preview on your phone."],    when the Owner tries something; then "recommend": false
+   "details": {"Build time": "About the same for all three."},
+   "open": "docs/features/setup/mockups/index.html"}    a file in the project, or a link
+Only question, why and options are needed. Keep each to a glance, in characters: question 160, short 90, gist 120, an
+answer 60 and its note 60, each "why" paragraph 400.
+
+The page listens on 127.0.0.1 only and opens with a key that is in its link. Its state is machine-local:
+<git common dir>/dev-team/board-page.json. Nothing here goes on the network.
+"""
+import fcntl, hmac, html, http.server, json, mimetypes, os, re, secrets, shutil, signal, socket, subprocess, sys
+import threading, time, traceback, zlib
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+sys.dont_write_bytecode = True
+PLUGIN = Path(__file__).resolve().parent.parent
+PAGE = PLUGIN / "templates" / "board-page"
+OPENS = {".html", ".htm", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".md", ".txt"}
+PICTURES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
+WORDS = {"product-manager": "product manager", "designer": "designer", "principal-engineer": "lead engineer",
+         "senior-developer": "developer", "reviewer": "reviewer", "orchestrator": "coordinator"}
+ROLE_RE = (("product-manager", r"product[- ]manager|\bPM\b"), ("designer", r"designer"),
+           ("principal-engineer", r"principal[- ]engineer|lead engineer|architect\b|\bPE\b"),
+           ("senior-developer", r"developer"), ("reviewer", r"reviewer"), ("orchestrator", r"orchestrator|coordinator"))
+TICKET = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b")
+DAY = 24 * 3600
+
+
+def die(msg, code=2):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def peer():
+    """bin/peer as a module: the registry, the project's text, and Orca. Loaded on first use."""
+    if "dt_peer" not in sys.modules:
+        import importlib.util
+        from importlib.machinery import SourceFileLoader
+        loader = SourceFileLoader("dt_peer", str(PLUGIN / "bin" / "peer"))
+        mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("dt_peer", loader))
+        loader.exec_module(mod)
+        sys.modules["dt_peer"] = mod
+    return sys.modules["dt_peer"]
+
+
+def git(*a):
+    p = subprocess.run(["git", *a], capture_output=True, text=True)
+    return p.stdout.strip() if p.returncode == 0 else ""
+
+
+STATE = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir") or ".git") / "dev-team"
+FILE, SERVER = STATE / "board-page.json", STATE / "board-page-server.json"
+
+
+# --- state ----------------------------------------------------------------------------------------------------------
+
+def private(path, data):
+    tmp = path.with_name(path.name + ".tmp")
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        json.dump(data, f, indent=1, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def read(path=None):
+    try:
+        d = json.loads((path or FILE).read_text())
+    except (OSError, ValueError):
+        d = {}
+    if not path:
+        for k, v in {"n": 0, "asks": [], "inbox": [], "due": [], "log": [], "listener": {}}.items():
+            d.setdefault(k, v)
+    return d
+
+
+@contextmanager
+def change():
+    """The state, read, changed and written back under a lock: the page and the coordinator write side by side."""
+    STATE.mkdir(parents=True, exist_ok=True)
+    with open(STATE / "board-page.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        d = read()
+        yield d
+        d["log"] = d["log"][-200:]
+        d["asks"] = [a for a in d["asks"] if a["status"] != "closed" or time.time() - a["at"] < 7 * DAY]
+        private(FILE, d)
+
+
+def new_id(d, letter):
+    d["n"] += 1
+    return f"{letter}{d['n']}"
+
+
+def a_peer():
+    """Whether this session is one of the team's Orca peers: they report to the coordinator, and never use the board."""
+    term = os.environ.get("ORCA_TERMINAL_HANDLE")
+    return bool(term) and any(h.get("terminal") == term for h in (read(STATE / "peers.json").get("homes") or {}).values())
+
+
+def me_now(session=None):
+    chat = os.environ.get("ORCA_STRUCTURED_SESSION") == "1"
+    return {"session": session or os.environ.get("CLAUDE_CODE_SESSION_ID"),
+            "terminal": None if chat else os.environ.get("ORCA_TERMINAL_HANDLE"),
+            "chat": os.environ.get("ORCA_AGENT_SESSION_ID") if chat else None}
+
+
+def listen(d, session=None):
+    """This session is who the Owner's clicks go to: it just used the board."""
+    me = me_now(session)
+    if any(me.values()):
+        d["listener"] = me
+
+
+def is_me(d, session=None):
+    """Whether this session is that one. A chat keeps its Orca ID, and a terminal its handle, across /clear."""
+    return any(v and v == d["listener"].get(k) for k, v in me_now(session).items())
+
+
+# --- what the coordinator puts on it --------------------------------------------------------------------------------
+
+LONGEST = 110 * 60  # Claude Code stops a background command after two hours at most
+GO_ON = "in the background, with the Bash tool's longest timeout (7200000)"
+
+
+def one_line(v, name, most, need=False):
+    v = " ".join(str(v or "").split())
+    if need and not v:
+        die(f'"{name}" is missing')
+    if len(v) > most:
+        die(f'"{name}" is {len(v)} characters; keep it under {most}, so it reads at a glance')
+    return v
+
+
+def a_file(name, value, kinds):
+    f = (Path.cwd() / value).resolve() if not os.path.isabs(value) else Path(value).resolve()
+    if not f.is_file():
+        die(f'"{name}": no file {value}')
+    if f.suffix.lower() not in kinds:
+        die(f'"{name}": {f.suffix or "that kind of file"} can\'t be shown; use {", ".join(sorted(kinds))}')
+    return str(f)
+
+
+def cmd_ask(argv):
+    if argv or sys.stdin.isatty():
+        die("board ask reads a question as JSON from stdin; `board` alone shows the fields")
+    try:
+        q = json.load(sys.stdin)
+    except ValueError as e:
+        die(f"that is not valid JSON: {e}")
+    if not isinstance(q, dict):
+        die("one question at a time, as a JSON object")
+    known = {"from", "work", "question", "why", "options", "short", "gist", "holds", "pictures", "steps", "details",
+             "recommend", "open"}
+    if set(q) - known:
+        die(f"unknown field: {', '.join(sorted(set(q) - known))}")
+    listed = lambda k: [q[k]] if isinstance(q.get(k), str) else list(q.get(k) or [])
+    a = {"question": one_line(q.get("question"), "question", 160, True), "work": one_line(q.get("work"), "work", 120),
+         "from": one_line(q.get("from") or "orchestrator", "from", 40), "recommend": q.get("recommend", True) is not False}
+    a["short"] = one_line(q.get("short"), "short", 90) or a["question"]
+    a["why"] = [one_line(w, "why", 400, True) for w in listed("why")]
+    if not a["why"]:
+        die('"why" is missing: what a person sees today, what the choice changes, and what you recommend')
+    if len(a["why"]) > 3:
+        die('"why" takes at most three short paragraphs; the rest goes in "details"')
+    a["gist"] = one_line(q.get("gist"), "gist", 120)
+    a["options"] = []
+    for o in listed("options"):
+        label, _, note = o.partition("|") if isinstance(o, str) else (o.get("label"), "", o.get("note"))
+        a["options"].append({"label": one_line(label, "options", 60, True), "note": one_line(note, "options", 60)})
+    if len(a["options"]) not in (2, 3, 4):
+        die('"options" takes two to four answers, the one you recommend first')
+    a["holds"] = [one_line(h, "holds", 40) for h in listed("holds")]
+    a["steps"] = [one_line(s, "steps", 200) for s in listed("steps")]
+    a["details"] = [[one_line(k, "details", 40), one_line(v, "details", 300)] for k, v in (q.get("details") or {}).items()]
+    a["pictures"] = []
+    for p in listed("pictures"):
+        caption, eq, f = p.partition("=")
+        if not eq:
+            die('"pictures" are written "caption = file"')
+        a["pictures"].append({"caption": one_line(caption, "pictures", 40, True), "file": a_file("pictures", f.strip(), PICTURES)})
+    where = one_line(q.get("open"), "open", 500)
+    a["open"] = where if not where or re.match(r"https?://", where) else a_file("open", where, OPENS)
+    with change() as d:
+        listen(d)
+        same = next((x for x in d["asks"] if x["status"] == "open" and x["question"] == a["question"]), None)
+        a.update(id=same["id"] if same else new_id(d, "q"), at=same["at"] if same else time.time(), status="open")
+        d["asks"] = [x for x in d["asks"] if x is not same] + [a]
+    print(f"{a['id']} is on the board{' (updated)' if same else ''}. When it is answered: board done {a['id']}" + keep_waiting(d))
+
+
+def keep_waiting(d):
+    """Outside Orca nothing can wake a conversation but a background command that ends."""
+    me = d["listener"]
+    if me.get("chat") or me.get("terminal") or running(d.get("waiter"), "board", "wait") or not any(a["status"] == "open" for a in d["asks"]):
+        return ""
+    return f"\nNothing here can wake you when the Owner clicks: run `{PLUGIN}/bin/board wait` {GO_ON}."
+
+
+def cmd_asks(argv):
+    lines = report(read())
+    print("\n".join(lines) if lines else "nothing open on the board")
+
+
+def cmd_done(argv):
+    words = argv.pop(argv.index("--answer") + 1) if "--answer" in argv[:-1] else None
+    drop, ids = "--drop" in argv, [a for a in argv if a not in ("--answer", "--drop")]
+    if not ids:
+        die("board done <id>... [--answer <words> | --drop]")
+    with change() as d:
+        listen(d)
+        for i in ids:
+            a = next((x for x in d["asks"] if x["id"] == i and x["status"] != "closed"), None)
+            known = a or any(x["id"] == i for x in d["inbox"] + d["due"])
+            if a:
+                if a["status"] == "open" and not drop:
+                    d["log"].append({"at": time.time(), "text": f"You answered “{a['short']}”" + (f": {words}" if words else "")})
+                a["status"] = "closed"
+            due = next((x for x in d["due"] if x["id"] == i), None)
+            if due:
+                d["log"].append({"at": time.time(), "text": due["what"]})
+            d["inbox"] = [x for x in d["inbox"] if i not in (x["id"], x.get("ask"))]
+            d["due"] = [x for x in d["due"] if x["id"] != i]
+            print(f"{i} done" if known else f"{i} is not on the board: handled already, or the id is wrong")
+
+
+def clock(at):
+    return datetime.fromtimestamp(at).strftime("%-I:%M %p").lower()
+
+
+def cmd_due(argv):
+    """Records the time, then waits for it: the wait the Owner was promised, and the line on the page, are one command."""
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})\s*([ap]m)?", argv[0].strip().lower()) if len(argv) == 2 else None
+    if not m or int(m.group(2)) > 59 or int(m.group(1)) > (12 if m.group(3) else 23):
+        die("board due <HH:MM> <what>, e.g. board due 15:49 \"2.8, live and checked\"")
+    hour = int(m.group(1)) % 12 + (12 if m.group(3) == "pm" else 0) if m.group(3) else int(m.group(1))
+    now = datetime.now()
+    at = now.replace(hour=hour, minute=int(m.group(2)), second=0, microsecond=0)
+    if at < now - timedelta(minutes=1):
+        at += timedelta(days=1)
+        if at - now > timedelta(hours=12):
+            die(f"{argv[0]} has passed: give a time still to come")
+    what = one_line(argv[1], "what", 120, True)
+    with change() as d:
+        listen(d)
+        old = next((x for x in d["due"] if what in (x["id"], x["what"])), None)
+        item = {"id": old["id"] if old else new_id(d, "d"), "at": at.timestamp(), "what": old["what"] if old else what}
+        if old and (old.get("was") or old["at"] != item["at"]):
+            item["was"] = old.get("was") or old["at"]
+        d["due"] = [x for x in d["due"] if x is not old] + [item]
+    print(f"{item['id']} is on the board for {clock(item['at'])}", flush=True)
+    stop_at = time.time() + LONGEST
+    while time.time() < item["at"]:
+        if time.time() > stop_at:
+            return print(f"NOT YET | {item['what']} is due at {clock(item['at'])}: go on waiting with `{PLUGIN}/bin/board due "
+                         f"{datetime.fromtimestamp(item['at']):%H:%M} {item['id']}`, {GO_ON}")
+        time.sleep(min(2, max(0, item["at"] - time.time())))
+        mine = next((x for x in read()["due"] if x["id"] == item["id"]), None)
+        if not mine or mine["at"] != item["at"]:
+            return print("finished early" if not mine else f"moved to {clock(mine['at'])}")
+    print(f"DUE | {item['what']} | it is {clock(item['at'])}: look now, and tell the Owner it is done, or late and why. "
+          f"Done: {PLUGIN}/bin/board done {item['id']}. Late: {PLUGIN}/bin/board due <new time> {item['id']}")
+
+
+def said(x, d):
+    """What the Owner sent, as one line for the coordinator."""
+    a = next((q for q in d["asks"] if q["id"] == x.get("ask")), None)
+    i = x.get("ask") or x["id"]
+    return f"{i} | " + (f"“{a['question']}”{' (' + a['work'] + ')' if a['work'] else ''} → " if a else "") + x["text"]
+
+
+def report(d):
+    lines = []
+    if d["inbox"]:
+        lines += ["FROM THE OWNER, on the board (their own words: act on each, then "
+                  f"`{PLUGIN}/bin/board done <id>`):"] + ["  " + said(x, d) for x in d["inbox"]]
+    waiting = [a for a in d["asks"] if a["status"] == "open"]
+    if waiting:
+        lines += ["Questions on the Owner board: " + "; ".join(f"{a['id']} {a['short']}" for a in waiting)
+                  + f". If the Owner has just answered one here, `{PLUGIN}/bin/board done <id> --answer \"<their words>\"`."]
+    late = [x for x in d["due"] if x["at"] < time.time() - 60]
+    if late:
+        lines += ["Past its time on the Owner board: " + "; ".join(f"{x['id']} {x['what']} ({clock(x['at'])})" for x in late)
+                  + ". Say it is done (`board done <id>`), or late with a new time (`board due <HH:MM> <id>`)."]
+    return lines
+
+
+def cmd_lines(argv):
+    """For the guard hooks (bin/peer hook), whose input comes on stdin: what this session has to act on."""
+    try:
+        hook = json.load(sys.stdin)
+    except ValueError:
+        hook = {}
+    session, root = hook.get("session_id"), read(SERVER).get("root")
+    if root and root != git("rev-parse", "--show-toplevel"):
+        return  # the board is kept from another checkout
+    d = read()
+    mine = is_me(d, session) or not d["listener"]
+    if "--coordinator" in argv or mine:
+        with change() as d:
+            listen(d, session)
+        mine = True
+    if argv[:1] != ["stop"]:
+        # Beside the session the board talks to, only what that one was never told, or has left for minutes.
+        left = [x for x in d["inbox"] if mine or x["how"] == "saved" or time.time() - x["at"] > 300]
+        return print("\n".join(report({**d, "inbox": left})))
+    if not mine:
+        return
+    # A chat gets each click as a message of its own, queued behind this turn.
+    left = [x for x in d["inbox"] if x["how"] != "chat" or time.time() - x["at"] > 300]
+    if left:
+        return print("\n".join(report({**d, "inbox": left})[:1 + len(left)]))
+    # A Waiting on you list the board doesn't show: the Owner would have to find it in the conversation.
+    text = str(hook.get("last_assistant_message") or "")
+    head = re.search(r"^[#*\s]*Waiting (?:on|for) you\b[^\n]*\n(.*)", text, re.M | re.S | re.I)
+    listed = len(re.findall(r"^\s*(?:\*\*)?\d+[.)]\s", head.group(1), re.M)) if head else 0
+    shown = sum(a["status"] == "open" for a in d["asks"])
+    if listed > shown:
+        print(f"Your reply lists {listed} thing{'s' if listed > 1 else ''} waiting on the Owner, and the board shows {shown}. "
+              f"Put each on it with `{PLUGIN}/bin/board ask`, then end with one line saying how many wait there "
+              "(dev-team workflow/board.md § Questions).")
+
+
+def cmd_wait(argv):
+    end = time.time() + (float(argv[0]) * 60 if argv else LONGEST)
+    with change() as d:
+        listen(d)
+        d["waiter"] = os.getpid()
+    while True:
+        if any(x["how"] == "saved" for x in read()["inbox"]):
+            with change() as d:
+                for x in d["inbox"]:
+                    x["how"] = "wait" if x["how"] == "saved" else x["how"]
+                d["waiter"] = None
+            return print("\n".join(report(d)[:1 + len(d["inbox"])]) + keep_waiting(d))
+        if time.time() >= end:
+            break
+        time.sleep(1)
+    with change() as d:
+        d["waiter"] = None
+    print("nothing from the board" + keep_waiting(d))
+
+
+# --- what the page shows --------------------------------------------------------------------------------------------
+
+def owner_words():
+    first = (git("config", "user.name").split() or [""])[0]
+    return "|".join(["owner"] + ([re.escape(first)] if len(first) > 2 else []))
+
+
+def role_in(text):
+    return next((r for r, pat in ROLE_RE if re.search(pat, text or "", re.I)), None)
+
+
+def people_of(reg, agents):
+    """The team: each Orca home by its name, with what Orca says it is doing; without homes, filled in from the work."""
+    P, seen, out = peer(), {}, []
+    ranked = sorted(reg.get("homes", {}).items(), key=lambda x: (P.ROLE_RANK.get(x[1].get("role"), 9), x[0]))
+    for home, h in ranked:
+        role, name = h.get("role") or "senior-developer", h.get("name") or home
+        mine = [a for a in agents if (a.get("title") or "").split(" · ")[0] == name
+                and (not h.get("worktree") or str(a.get("worktreeId") or "").endswith("::" + h["worktree"]))]
+        live = next((a for a in mine if a.get("state") != "done"), None)
+        state = "rest" if h.get("asleep") or not live else "work" if live["state"] == "working" else "stuck"
+        task = re.sub(r"^\W*(?:spec|task)\s*:\s*", "", h.get("title") or "", flags=re.I)
+        out.append({"id": home, "name": name, "role": role, "word": WORDS.get(role, role), "variant": seen.get(role, 0),
+                    "state": state, "doing": "" if task == "(adopted)" else task,
+                    "terminal": bool(h.get("terminal") and not h.get("asleep") and not h.get("env"))})
+        seen[role] = seen.get(role, 0) + 1
+    out.append({"id": "orchestrator", "name": "Coordinator", "role": "orchestrator", "word": WORDS["orchestrator"],
+                "variant": 0, "state": "rest", "doing": "", "terminal": False})
+    return out
+
+
+def find_person(people, who):
+    """A person by home, name or role; one the team has no home for is added, as its role."""
+    low = (who or "").strip().lower()
+    role = low if low in WORDS else role_in(low)
+    hit = next((p for p in people if low in (p["id"], p["name"].lower())), None) \
+        or next((p for p in people if p["role"] == role and p["id"] == role), None) \
+        or next((p for p in people if role and p["role"] == role and p["state"] == "work"), None) \
+        or next((p for p in people if role and p["role"] == role), None)
+    if not hit and role:
+        hit = {"id": role, "name": WORDS[role].capitalize(), "role": role, "word": WORDS[role], "variant": 0, "state": "rest",
+               "doing": "", "terminal": False}
+        people.append(hit)
+    return hit or next(p for p in people if p["id"] == "orchestrator")
+
+
+def task_count(folder):
+    """[done, all] of a feature's tasks, dropped ones left out; None without a task index."""
+    try:
+        text = (folder / "tasks" / "index.md").read_text()
+    except (OSError, UnicodeDecodeError):
+        return None
+    done = every = 0
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if line.lstrip().startswith("|") and re.fullmatch(r"T\d+\w*", cells[0]):
+            state = cells[-1].replace("*", "").strip().lower()
+            if not state.startswith(("dropped", "cancelled", "canceled")):
+                every += 1
+                done += state.startswith("done")
+    return [done, every] if every else None
+
+
+def plain(cell):
+    return re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", (cell or "").replace("**", "").replace("`", "")).strip(" –—-") if cell else ""
+
+
+def title_of(cell):
+    """A row's name for a person: "user-auth (ENG-123)" → "User auth"."""
+    text, inside = plain(cell), re.findall(r"\(([^()]*)\)", cell)
+    while re.search(r"\s*\([^()]*\)\s*$", text):
+        text = re.sub(r"\s*\([^()]*\)\s*$", "", text)
+    text = re.sub(r"^(?:[A-Z][A-Z0-9]+-\d+(?:[\s/,&]+|-(?=\w)|$))+", "", text).strip(" :-")
+    if text and not re.search(r"\s", text):
+        text = re.sub(r"[-_]+", " ", text)
+    text = text or next((i for i in inside if " " in i), "") or plain(cell)
+    return text[:1].upper() + text[1:]
+
+
+def folder_of(P, cell):
+    ws, first = P.ws_root(), re.split(r"[\s(]", plain(cell), maxsplit=1)[0]
+    paths = re.findall(r"[\w.@-]+(?:/[\w.@-]+)+", cell) + [first]
+    for p in paths:
+        for base in (ws, P.features_root()):
+            if p and (base / p).is_dir():
+                return base / p
+    return P.features_root() / first
+
+
+def work_of(P, people, asks, repo):
+    """<ws>/status.md's rows, each with who has it, how far it is, and which group it belongs in."""
+    try:
+        text = (P.ws_root() / "status.md").read_text()
+    except (OSError, UnicodeDecodeError):
+        return []
+    homes = any(p["id"] not in WORDS for p in people)
+    owner, rows, header, used = owner_words(), [], [], set()
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if not line.lstrip().startswith("|"):
+            continue
+        if cells[0] == "Feature":
+            header = cells
+            continue
+        if not header or len(cells) < 2 or set(cells[0]) <= set("-: "):
+            continue
+        r = dict(zip(header, cells))
+        cell, phase, role, nxt, block = (r.get(k, "") for k in ("Feature", "Phase", "Current Role", "Next", "Blockers"))
+        tickets, folder = TICKET.findall(cell), folder_of(P, cell)
+        wid = base = tickets[0] if tickets else folder.name
+        while wid in used:
+            wid = f"{base}~{len(used)}"
+        used.add(wid)
+        keys = {k for k in tickets + [folder.name] if len(k) > 3}
+        named = lambda p, t: p["id"] not in WORDS and re.search(rf"\b{re.escape(p['name'])}\b", t)
+        on = [p for p in people if any(re.search(rf"\b{re.escape(k)}\b", p["doing"]) for k in keys)]
+        on += [p for p in people if p not in on and (named(p, role) or named(p, nxt))]
+        live = [p for p in on if p["state"] in ("work", "stuck")]
+        ask = next((a for a in asks if a["work"] and (a["work"] in keys or a["work"] in (cell, folder.name))), None)
+        n = task_count(folder)
+        m = re.search(r"\b(\d+) of (\d+) tasks\b", phase)
+        n = n or ([int(m.group(1)), int(m.group(2))] if m and int(m.group(2)) else None)
+        trouble = plain(block)
+        first = plain(phase).lower()
+        if ask:
+            group = "asked"
+        elif re.search(r"\bheld by\b|\bon hold\b|\bparked\b|\bpaused\b", f"{phase} {block} {nxt}", re.I):
+            group = "hold"
+        elif re.search(rf"\b(?:{owner})\b", f"{phase} {block}", re.I) or re.fullmatch(rf"(?:{owner})", plain(role), re.I):
+            group = "you"
+        elif re.match(r"ready|merged|released|done|approved|review done|live\b", first) or \
+                (first.startswith("review") and re.match(r"(?:merge|release|deploy|ship|publish)", plain(nxt), re.I)):
+            group = "ready"
+        elif not live and (n and not n[0] or re.match(r"requirements|queued|not started|planned", first)):
+            group = "new"
+        else:
+            group = "moving" if live or not homes else "idle"
+        who = live or on[:1]
+        if ask:  # the one who asked, then who waits for the answer
+            who = list({p["id"]: p for p in (find_person(people, x) for x in [ask["from"], *ask["holds"]])}.values())
+        fallback = role_in(role) or ("owner" if re.search(rf"\b(?:{owner})\b", role, re.I) else "orchestrator")
+        prs = list(dict.fromkeys(re.findall(r"(?<![\w/#])#(\d+)\b", " ".join(cells))))[:4]
+        note = plain(nxt) if group not in ("hold", "you") or not trouble else trouble
+        rows.append({"id": wid, "ticket": tickets[0] if tickets else "", "title": title_of(cell), "group": group,
+                     "note": ask["short"] if ask else note or plain(phase), "phase": plain(phase), "blockers": trouble, "next": plain(nxt),
+                     "people": [p["id"] for p in who], "role": fallback, "of": n,
+                     "prs": [{"n": int(p), "url": f"https://github.com/{repo}/pull/{p}" if repo else ""} for p in prs]})
+    return rows
+
+
+def settings_of(P):
+    text = P.project_text()
+    level = re.search(r"\bAutonomy:\**\s*(supervised|standard|autonomous)\b([^*.\n]*)", text)
+    more = level.group(2) if level else ""
+    named = lambda k: (re.search(rf"Owner {k}:\s*([^;`]+)", more) or [None, ""])[1].strip()
+    nxt = re.search(r"\bNext work:\**\s*(owner|product|tickets|steered)\b", text)
+    is_open, value, flip = P.hours_now()
+    return {"autonomy": level.group(1) if level else "standard", "keeps": named("keeps"), "waives": named("waives"),
+            "next": nxt.group(1) if nxt else "owner", "hours": value or "any", "open": is_open, "flip": flip}
+
+
+class Slow:
+    """What takes a process to find out, kept for a while and refreshed on the side: the page asks every few seconds,
+    and never waits for Orca or git once it has shown something."""
+    def __init__(self):
+        self.kept, self.lock = {}, threading.Lock()
+
+    def get(self, key, seconds, make):
+        def refresh():
+            try:
+                v = make()
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
+                v = self.kept[key]["v"]
+            self.kept[key] = {"at": time.time(), "v": v, "busy": None}
+
+        with self.lock:
+            k = self.kept.setdefault(key, {"at": 0, "v": [], "busy": None})
+            if time.time() - k["at"] > seconds and not k["busy"]:
+                k["busy"] = threading.Thread(target=refresh, daemon=True)
+                k["busy"].start()
+        if not k["at"] and k["busy"]:
+            k["busy"].join(4)
+        return self.kept[key]["v"]
+
+
+SLOW = Slow()
+
+
+def orca(*args, timeout=15):
+    """(answer, raw) from Orca, run with a clean environment: this may have started inside a session, and isn't it."""
+    exe = shutil.which("orca") or "/Applications/Orca.app/Contents/Resources/bin/orca"
+    keep = {k: v for k, v in os.environ.items() if not k.startswith(("ORCA_", "CLAUDE")) or k == "ORCA_USER_DATA_PATH"}
+    try:
+        p = subprocess.run([exe, *args, "--json"], capture_output=True, text=True, timeout=timeout, env=keep)
+        return json.loads(p.stdout[p.stdout.find("{"):]), p.stdout + p.stderr
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        return {}, str(e)
+
+
+def agents_now():
+    return (orca("agent", "list")[0].get("result") or {}).get("agents") or []
+
+
+def finished_today(reg, people, since):
+    """The team's own reports: what each one finished, and when. Reading them this way marks nothing in Orca."""
+    run = reg.get("run")
+    rows = (orca("orchestration", "inbox", "--run", run, "--terminal", f"run:{run}", "--limit", "80", "--full")[0]
+            .get("result") or {}).get("messages") or [] if run else []
+    who, out = peer().names(reg), []
+    for m in rows:
+        if m.get("type") != "worker_done":
+            continue
+        at = datetime.fromisoformat(m["created_at"][:19].replace(" ", "T") + "+00:00").timestamp()
+        if at >= since:
+            p = next((p for p in people if p["id"] == who.get(m.get("from_handle"))), None)
+            text = re.sub(r"^\W*(?:done|worker_done|spec)\s*[:—-]\s*", "", plain(m.get("subject")), flags=re.I)
+            out.append({"at": at, "text": (f"{p['name']}: " if p else "") + text})
+    return out
+
+
+def merged_today(since):
+    base = git("rev-parse", "--abbrev-ref", "origin/HEAD") or "HEAD"
+    out = []
+    for line in git("log", base, "--first-parent", f"--since=@{int(since)}", "-40", "--format=%ct%x09%s").splitlines():
+        at, _, s = line.partition("\t")
+        if not re.search(r"\(#\d+\)$", s):
+            continue
+        s = re.sub(r"\s*\(#\d+\)$", "", re.sub(r"^\w+(?:\([^)]*\))?!?:\s*", "", s))
+        out.append({"at": float(at), "text": "Merged: " + s})
+    return out
+
+
+def repo_name():
+    m = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?$", git("remote", "get-url", "origin"))
+    return m.group(1) if m else ""
+
+
+def running(pid, *words):
+    """Whether that process is still the one recorded: after a restart its number can belong to anything."""
+    try:
+        line = subprocess.run(["ps", "-o", "command=", "-p", str(int(pid))], capture_output=True, text=True).stdout
+    except (OSError, TypeError, ValueError):
+        return False
+    return int(pid) > 0 and all(re.search(rf"(?:^|[\s/]){w}(?:\s|$)", line) for w in words)
+
+
+def listening(d, agents):
+    """How a click would reach the coordinator right now: chat, terminal, watch, or nothing."""
+    me = d["listener"]
+    if me.get("chat") and any(me["chat"] in str(a.get("orcaSessionId")) for a in agents):
+        return "chat"
+    if running(d.get("waiter"), "board", "wait") or running(read_text(STATE / "watch.pid").strip(), "peer", "watch"):
+        return "watch"
+    return "terminal" if me.get("terminal") and agents else ""
+
+
+def read_text(p):
+    try:
+        return p.read_text()
+    except OSError:
+        return ""
+
+
+def view(project=None):
+    P, d = peer(), read()
+    reg = read(P.REG)
+    agents = SLOW.get("agents", 8, agents_now)
+    people = people_of(reg, agents)
+    asks = [a for a in d["asks"] if a["status"] == "open"]
+    shown = []
+    for a in asks:
+        p = find_person(people, a["from"])
+        holds = [h for h in (find_person(people, h) for h in a["holds"]) if h is not p]
+        shown.append({**{k: a[k] for k in ("id", "at", "work", "question", "short", "gist", "why", "options", "steps",
+                                           "details", "recommend")},
+                      "who": p["id"], "holds": [h["id"] for h in holds],
+                      "pictures": [{"caption": x["caption"], "url": f"/pic/{a['id']}/{i}"} for i, x in enumerate(a["pictures"])],
+                      "open": a["open"] if a["open"].startswith("http") else Path(a["open"]).name if a["open"] else "",
+                      "link": a["open"].startswith("http")})
+    shown.sort(key=lambda a: (not a["holds"], a["at"]))  # those who hold others up first
+    work = work_of(P, people, asks, SLOW.get("repo", 600, repo_name))
+    for w in work:  # what the Owner just said about it, until status.md says so
+        names = (w["id"], w["ticket"] or w["id"])
+        told = next((x["note"] for x in reversed(d["inbox"]) if x.get("note") and x.get("work") == w["id"]), None)
+        a = next((a for a in d["asks"] if a["work"] in names and a["status"] in ("answered", "held")), None)
+        if told:
+            w["note"] = told
+        elif a and w["group"] in ("you", "idle", "moving"):
+            w.update(group="moving" if a["status"] == "answered" else "hold",
+                     note="Has your answer" if a["status"] == "answered" else "On hold until you bring it up")
+    me = d["listener"]
+    boss = next(p for p in people if p["id"] == "orchestrator")
+    if any(me.get("chat") and me["chat"] in str(a.get("orcaSessionId")) and a.get("state") == "working" for a in agents):
+        boss["state"] = "work"
+    if not reg.get("homes"):  # the roles run in the conversation: who has moving work is who is working
+        for w in work:
+            if w["role"] in WORDS:
+                p = find_person(people, w["role"])
+                w["people"] = [p["id"]]
+                if w["group"] == "moving":
+                    p.update(state="work", doing=w["title"])
+    since = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    past = [x for x in d["log"] if x["at"] >= since] + SLOW.get("mail", 60, lambda: finished_today(reg, people, since)) \
+        + SLOW.get("git", 60, lambda: merged_today(since))
+    return {"project": project or P.ROOT.name, "offset": time.localtime().tm_gmtoff, "people": people, "asks": shown,
+            "work": work, "today": {"past": sorted(past, key=lambda x: x["at"])[-40:], "due": sorted(d["due"], key=lambda x: x["at"])},
+            "settings": settings_of(P), "listening": listening(d, agents)}
+
+
+def cmd_json(argv):
+    print(json.dumps(view(), indent=1, ensure_ascii=False))
+
+
+# --- the Owner's clicks ---------------------------------------------------------------------------------------------
+
+def act(b, state=None):
+    """One click: saved first, so it can't be lost, and only then is the coordinator woken. (answer, HTTP status)"""
+    text = " ".join(str(b.get("text") or "").replace("\0", "").split(" ")).strip()[:4000]
+    kind = b.get("kind")
+    with change() as d:
+        if kind in ("answer", "later"):
+            a = next((x for x in d["asks"] if x["id"] == b.get("ask")), None)
+            if not a or a["status"] != "open":
+                return {"ok": False, "why": "That question was closed in the meantime."}, 409
+            i = b.get("choice")
+            if kind == "later":
+                text = "Not now. Hold it, and don't ask again until I bring it up."
+            elif isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(a["options"]):
+                text = a["options"][i]["label"]
+            if not text:
+                return {"ok": False, "why": "There is no answer in that."}, 400
+            a["status"] = "held" if kind == "later" else "answered"
+            item = {"id": new_id(d, "m"), "ask": a["id"], "text": text, "at": time.time(), "how": "saved"}
+            d["log"].append({"at": time.time(), "text": f"You put off “{a['short']}”" if kind == "later"
+                             else f"You answered “{a['short']}”: {text if len(text) < 80 else text[:77] + '…'}"})
+        elif kind == "message" and text:
+            item = {"id": new_id(d, "m"), "text": text, "at": time.time(), "how": "saved",
+                    "work": str(b.get("work") or "")[:120], "note": str(b.get("note") or "")[:80]}
+        else:
+            return {"ok": False, "why": "The board didn't understand that."}, 400
+        d["inbox"].append(item)
+        line, me = said(item, d), dict(d["listener"])
+    how = wake(line, me)
+    if how:
+        with change() as d:
+            for x in d["inbox"]:
+                if x["id"] == item["id"]:
+                    x["how"] = how
+    return {"ok": True, "how": how or listening(read(), [])}, 200
+
+
+def wake(line, me):
+    """Tell the coordinator now, if Orca can: a chat gets the Owner's message as one, a terminal gets Orca's mail."""
+    i = line.split(" | ")[0]
+    if me.get("chat"):
+        text = f"From the Owner board: {line.split(' | ', 1)[1]}\n(Then: board done {i})"
+        if orca("agent", "send", "--id", f"orca_session_id:{me['chat']}", "--text", text)[0].get("ok"):
+            return "chat"
+    if me.get("terminal"):
+        # Orca wants a sender: its own handle, since the Owner's browser has none.
+        if orca("orchestration", "send", "--from", me["terminal"], "--to", me["terminal"], "--type", "handoff", "--subject",
+                "From the Owner board", "--body", f"{line}. Act on it, then: {PLUGIN}/bin/board done {i}")[0].get("ok"):
+            return "terminal"
+    return ""
+
+
+# --- the page's server ----------------------------------------------------------------------------------------------
+
+class Page(http.server.BaseHTTPRequestHandler):
+    server_version, sys_version = "dev-team-board", ""
+
+    def out(self, code, body=b"", kind="text/plain; charset=utf-8", **headers):
+        self.send_response(code)
+        for k, v in {"Content-Type": kind, "Content-Length": str(len(body)), "Cache-Control": "no-store",
+                     "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY",
+                     **{k.replace("_", "-"): v for k, v in headers.items()}}.items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def json(self, data, code=200):
+        self.out(code, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+
+    @property
+    def me(self):
+        return self.server.info
+
+    def let_in(self):
+        """Only this machine's browser, by the page's own address, with its key: another site can't reach it by name."""
+        if self.headers.get("Host") != f"127.0.0.1:{self.me['port']}":
+            self.out(403, b"no")
+            return False
+        jar = dict(c.strip().split("=", 1) for c in (self.headers.get("Cookie") or "").split(";") if "=" in c)
+        if hmac.compare_digest(jar.get(f"board{self.me['port']}", ""), self.me["key"]):
+            return True
+        self.out(403, "This is a dev-team Owner board. Open it with its own link: ask the team for the board, or run "
+                      "`board open` in the project.".encode())
+        return False
+
+    def do_GET(self):
+        u = urlsplit(self.path)
+        given = parse_qs(u.query).get("k", [""])[0]
+        if u.path == "/" and given and self.headers.get("Host") == f"127.0.0.1:{self.me['port']}" \
+                and hmac.compare_digest(given.encode(), self.me["key"].encode()):
+            return self.out(303, Location="/", Set_Cookie=f"board{self.me['port']}={self.me['key']}; Path=/; HttpOnly; "
+                                                          "SameSite=Lax; Max-Age=34560000")
+        if not self.let_in():
+            return
+        if u.path == "/":
+            nonce = secrets.token_urlsafe(12)
+            page = (PAGE / "index.html").read_text().replace("{{PROJECT}}", html.escape(self.me["project"])).replace("{{NONCE}}", nonce)
+            return self.out(200, page.encode(), "text/html; charset=utf-8", Content_Security_Policy=(
+                f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; "
+                "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"))
+        if u.path == "/state":
+            try:
+                return self.json(view(self.me["project"]))
+            except Exception as e:  # a file the board can't read must not look like a board that stopped
+                traceback.print_exc()
+                return self.out(500, f"The board can't read this project's files ({type(e).__name__}: {e}). "
+                                     f"Details: {STATE / 'board-page.log'}".encode())
+        m = re.fullmatch(r"/([a-z]+\.(woff2|svg))", u.path)
+        if m and (PAGE / m.group(1)).is_file():
+            return self.out(200, (PAGE / m.group(1)).read_bytes(), "font/woff2" if m.group(2) == "woff2" else "image/svg+xml")
+        m = re.fullmatch(r"/pic/(q\d+)/(\d+)", u.path)
+        a = m and next((x for x in read()["asks"] if x["id"] == m.group(1)), None)
+        if a and int(m.group(2)) < len(a["pictures"]):
+            f = Path(a["pictures"][int(m.group(2))]["file"])
+            if f.is_file() and f.suffix.lower() in PICTURES:
+                return self.out(200, f.read_bytes(), mimetypes.guess_type(f.name)[0] or "image/png",
+                                Content_Security_Policy="default-src 'none'; style-src 'unsafe-inline'; sandbox")
+        self.out(404, b"not here")
+
+    def do_POST(self):
+        if self.headers.get("Origin") != f"http://127.0.0.1:{self.me['port']}" or self.headers.get("X-Board") != "1":
+            return self.out(403, b"no")
+        if not self.let_in():
+            return
+        try:
+            b = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 40000)))
+            assert isinstance(b, dict)
+        except (ValueError, AssertionError):
+            return self.json({"ok": False, "why": "The board didn't understand that."}, 400)
+        if self.path == "/act":
+            return self.json(*act(b))
+        if self.path == "/open":
+            return self.json({"ok": show(b)})
+        self.out(404, b"not here")
+
+    def log_message(self, *a):
+        pass
+
+
+def show(b):
+    """Open a question's file, or a teammate's terminal in Orca. Only what the coordinator put there."""
+    if b.get("ask"):
+        a = next((x for x in read()["asks"] if x["id"] == b["ask"]), None)
+        f = Path(a["open"]) if a and a["open"] and not a["open"].startswith("http") else None
+        if not f or not f.is_file() or f.suffix.lower() not in OPENS:
+            return False
+        return subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", str(f)], capture_output=True).returncode == 0
+    h = (read(peer().REG).get("homes") or {}).get(b.get("person")) or {}
+    return bool(h.get("terminal")) and bool(orca("terminal", "switch", "--terminal", h["terminal"])[0].get("ok"))
+
+
+def cmd_serve(argv):
+    info = read(SERVER)
+    try:
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", info["port"]), Page)
+    except OSError as e:
+        die(f"the board's port {info['port']} is taken: {e}")
+    server.daemon_threads, server.info = True, info
+    peer()
+    signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    private(SERVER, {**info, "pid": os.getpid()})
+    while True:  # ends with the project, or when another took its place
+        time.sleep(5)
+        if read(SERVER).get("pid") != os.getpid() or not Path(info["root"]).is_dir():
+            return
+
+
+def code():
+    """Changes when the plugin does, so an update restarts the page."""
+    files = [PLUGIN / "bin" / "board", PLUGIN / "bin" / "peer", *sorted(PAGE.glob("*.html"))]
+    return f"{PLUGIN} " + " ".join(str(int(f.stat().st_mtime)) for f in files)
+
+
+def answers(info):
+    try:
+        with socket.create_connection(("127.0.0.1", info.get("port") or 0), timeout=1):
+            return running(info.get("pid"), "board", "serve")
+    except OSError:
+        return False
+
+
+def up(from_hook=False):
+    """The page's link, with it running. A session's start calls this too, so it comes back after a restart by itself."""
+    STATE.mkdir(parents=True, exist_ok=True)
+    with open(STATE / "board-page-server.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        info, here = read(SERVER), git("rev-parse", "--show-toplevel")
+        main = git("rev-parse", "--path-format=absolute", "--git-dir") == str(STATE.parent)
+        if from_hook and (here != info.get("root", here if main else "") or a_peer()):
+            return ""  # the coordinator's checkout and sessions hold the board
+        root = here if not from_hook else info.get("root") or here
+        if answers(info) and info.get("root") == root and info.get("code") == code():
+            return link(info)
+        stop(info)
+        port = info.get("port") or 8800 + zlib.crc32(root.encode()) % 180
+        for _ in range(40):
+            with socket.socket() as s:
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                try:
+                    s.bind(("127.0.0.1", port))
+                    break
+                except OSError:
+                    port += 1
+        info = {"port": port, "key": info.get("key") or secrets.token_urlsafe(18), "root": root, "project": Path(root).name,
+                "code": code(), "pid": 0}
+        private(SERVER, info)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
+        with open(STATE / "board-page.log", "w") as log:
+            subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "serve"], cwd=root, env=env, stdin=subprocess.DEVNULL,
+                             stdout=log, stderr=log, start_new_session=True)
+        for _ in range(60):
+            if answers(read(SERVER)):
+                return link(info)
+            time.sleep(0.1)
+        die(f"the page did not start; {STATE / 'board-page.log'} says: {read_text(STATE / 'board-page.log')[-400:] or 'nothing'}", 1)
+
+
+def link(info):
+    return f"http://127.0.0.1:{info['port']}/?k={info['key']}"
+
+
+def stop(info):
+    if running(info.get("pid"), "board", "serve"):
+        os.kill(info["pid"], signal.SIGTERM)
+        for _ in range(30):
+            if not answers(info):
+                break
+            time.sleep(0.1)
+
+
+def cmd_up(argv):
+    if "--hook" in argv:
+        if up(True):
+            print(f"The Owner board is on: put what waits on the Owner there with `{PLUGIN}/bin/board ask`, not in a list "
+                  "in the conversation (dev-team workflow/board.md).")
+        return
+    where = up()
+    with change() as d:
+        listen(d)
+    print(where)
+
+
+def cmd_open(argv):
+    where = up()
+    with change() as d:
+        listen(d)
+    subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", where], capture_output=True)
+    print(where)
+
+
+def cmd_down(argv):
+    info = read(SERVER)
+    was = answers(info)
+    stop(info)
+    print("the page is stopped; your next session starts it again while the board is on" if was else "the page was not running")
+
+
+CMDS = {"open": cmd_open, "up": cmd_up, "down": cmd_down, "ask": cmd_ask, "asks": cmd_asks, "done": cmd_done, "due": cmd_due,
+        "wait": cmd_wait, "json": cmd_json, "lines": cmd_lines, "serve": cmd_serve}
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] not in CMDS:
+        die(__doc__)
+    if sys.argv[1] in ("open", "up", "ask", "done", "due", "wait") and "--hook" not in sys.argv and a_peer():
+        die("the board is the coordinator's: send it what the Owner should see or decide, in your report or with `ask`")
+    try:
+        CMDS[sys.argv[1]](sys.argv[2:])
+    except KeyboardInterrupt:
+        sys.exit(130)

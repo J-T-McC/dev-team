@@ -28,6 +28,8 @@ PY
 
 ok "every peer command is in the commands page" "$(missing reference/commands.md '
   ["peer " + k for k in re.findall(r"\"([\w-]+)\":", re.search(r"CMDS = \{(.*?)\}", read("bin/peer"), re.S).group(1))]')"
+ok "every board command is in the commands page" "$(missing reference/commands.md '
+  [("" if k in ("up", "down") else "board ") + k for k in re.findall(r"\"(\w+)\": cmd_", read("bin/board")) if k not in ("lines", "serve")]')"
 ok "every slash command is in the commands page" "$(missing reference/commands.md '
   ["/dev-team:" + os.path.basename(f)[:-3] for f in glob.glob("commands/*.md")]')"
 ok "every script is in the commands page" "$(missing reference/commands.md '
@@ -38,7 +40,7 @@ ok "every Runtime-line setting is in the settings page" "$(missing reference/set
   [k + ":" for k in re.findall(r"([A-Z][a-z]+(?: [a-z]+)*): ", read("workflow/orca.md").split("never spawn subagents.")[1].split("\n")[0])]
   + [k + ":" for k in re.findall(r"`([A-Z][a-z]+(?: [a-z]+)*):[^`]*` to the (?:project.s )?Runtime line", read("workflow/orca.md"))]')"
 ok "every board state is in the board page" "$(missing board.mdx '
-  ["`" + (a or b) + "`" for a, b in re.findall(r"`(\w+)` \(|, `(\w+)`", read("workflow/board.md").split("`state` is one of:")[1].split("\n")[0])]')"
+  ["`" + (a or b) + "`" for a, b in re.findall(r"`(\w+)` \(|, `(\w+)`", read("workflow/board-claude-ai.md").split("`state` is one of:")[1].split("\n")[0])]')"
 ok "every plugin file the site links to exists" "$(missing - '
   [p for f in glob.glob("site/src/content/docs/**/*.md*", recursive=True)
      for p in re.findall(r"github\.com/J-T-McC/dev-team/blob/main/([^)#\s]+)", read(f)) if not os.path.exists(p)]')"

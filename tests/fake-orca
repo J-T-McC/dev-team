@@ -11,6 +11,7 @@ state.json: stage (running|settled) of the current dispatch, terminals (open, wo
             (unset: Orca has not told the recipient). `inbox` lists them newest first and marks nothing; a plain `check`
             returns the unread ones and marks them read; arrive_on_take is a message that arrives with the first plain
             check. held: the warning a send comes back with. mail_fail: inbox fails.
+            agents: what `agent list` returns. agent_send_fail and send_fail: a message to a chat, or a terminal, fails.
             An Orca before 1.4.280 refuses --full.
 calls.log:  one JSON argv array per call.
 """
@@ -110,6 +111,12 @@ if cmd == ["orchestration", "check"]:
     if took and s.get("arrive_on_take"):
         s["mail"].append(s.pop("arrive_on_take"))
     out({"messages": took, "count": len(took)})
+if cmd == ["agent", "list"]:
+    out({"agents": s.get("agents", [])})
+if cmd == ["agent", "send"] and s.get("agent_send_fail"):
+    error("agent_not_found", "No chat has that ID.")
+if cmd == ["orchestration", "send"] and s.get("send_fail"):
+    error("runtime_unavailable", "Orca is busy or restarting.")
 if cmd in (["orchestration", "send"], ["orchestration", "reply"]):
     out({"messageId": "msg_sent", **({"warnings": [s["held"]]} if s.get("held") else {})})
 if cmd == ["worktree", "create"]:

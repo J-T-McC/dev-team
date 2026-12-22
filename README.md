@@ -13,7 +13,7 @@ A [Claude Code](https://code.claude.com) plugin that runs feature work the way a
 
 Run both inside your project and pick **Install for you, in this repo only (local scope)**. User scope would load the plugin into every session in every project. Then ask Claude to `set up dev-team in this project` ([Get started](https://j-t-mcc.github.io/dev-team/getting-started/)).
 
-You need macOS or Linux (WSL on Windows) and git. Orca, the Owner board, check-ins, the audit and the retro also need Python 3.9+, and Orca (1.4.280 or newer) and the board need the GitHub CLI (`gh`).
+You need macOS or Linux (WSL on Windows) and git. Orca, the Owner board, check-ins, the audit and the retro also need Python 3.9+, and Orca (1.4.280 or newer) needs the GitHub CLI (`gh`).
 
 ## How it works
 
@@ -34,13 +34,13 @@ By default every role runs in your own Claude Code conversation, one at a time, 
 Off until you set them up.
 
 - [Orca runtime](https://j-t-mcc.github.io/dev-team/orca/) (`/dev-team:orca`), with a [recommended setup](https://j-t-mcc.github.io/dev-team/orca-recommended/) sized for your Claude plan.
-- [Owner board](https://j-t-mcc.github.io/dev-team/board/) (`/dev-team:board`): a live, private claude.ai page with what's waiting on you first, then who's on what, then the work in flight. It works with either runtime.
+- [Owner board](https://j-t-mcc.github.io/dev-team/board/) (`/dev-team:board`): a page where you answer the team's questions with a click, and see who's on what and the work in flight. It works with either runtime.
 - [Check-ins](https://j-t-mcc.github.io/dev-team/checkins/) (`/dev-team:checkins`): Orca automations that keep work moving on a schedule. An idle project costs nothing.
 - [Ticket systems](https://j-t-mcc.github.io/dev-team/tickets/) (`/dev-team:tickets`): Linear, Jira, GitHub Issues or Projects as the source of work. Only what you allow goes back to the tracker.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="examples/board/board-dark.png">
-  <img alt="Owner board with sample data: two questions waiting on the Owner, seven roles and their current tasks, and work grouped as Reporting, Mobile and Platform with ticket, PR, state and next step." src="examples/board/board-light.png">
+  <img alt="Owner board with sample data: ten teammates drawn as faces, five questions with quick answers, today's events with the next two due times, and the work in flight with its progress." src="examples/board/board-light.png">
 </picture>
 
 ## Update
@@ -70,8 +70,8 @@ Validate with `claude plugin validate .` and run `tests/*.sh`.
 | `agents/`, `skills/` | The six roles (the orchestrator is skill-only), the setup skill and the investigate skill | yes |
 | `commands/` | `/dev-team:sync`, `tickets`, `checkins`, `board`, `orca`, `audit` and `retro` | yes |
 | `templates/`, `workflow/` | Document templates; the pipeline, handoff and communication rules | yes |
-| `bin/` | Check-in triggers and the coordinator lock; `peer` and `slot` for the Orca runtime; `board-drift` for the Owner board; `seed-drift` and `migrate-layout` for sync; `token-audit` for the audit; `retro` for the retro | yes |
+| `bin/` | Check-in triggers and the coordinator lock; `peer` and `slot` for the Orca runtime; `board` for the Owner board; `board-drift` for the status table and a claude.ai board; `seed-drift` and `migrate-layout` for sync; `token-audit` for the audit; `retro` for the retro | yes |
 | `hooks/` | Session start; the coordinator's guard hooks; the Stop hook that commits an uncommitted workspace; the edit hook that flags a workspace document past the size limit | yes |
 | `seeds/` | Files setup and sync copy into a project | no: the project owns its copy |
-| `examples/` | A worked workspace, the Owner board's sample data and screenshots, and an Orca screenshot | yes |
+| `examples/` | A worked workspace, the Owner board's screenshots, and an Orca screenshot | yes |
 | `site/` | The docs site, built with Astro Starlight and published to GitHub Pages | not used by projects |
