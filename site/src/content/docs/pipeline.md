@@ -41,6 +41,19 @@ Each later role decides whether its phase is needed, and any role can call a tim
 
 Deferred work (scope cuts, tech debt, known bugs) goes to the backlog, and the product-manager later promotes it into a path.
 
+## Stakeholders
+
+A feature touches more people than its users: finance, support, whoever reads the reports, a client's own admins. The product-manager keeps a list of who they are and where they look, such as an internal tool or a Power BI dashboard, in `standards/planning.md`. It fills in what the code shows and asks you once for the rest. A project with nobody else says `none` and isn't asked again.
+
+Each brief or PRD then covers what applies:
+
+- **People:** what each of them needs to see, do or be told.
+- **Data:** which reports, exports and integrations read what's changing, and what would break.
+- **Money:** what it costs to run, and who pays.
+- **Success:** how the team will know it's used and working.
+
+Cost and usage are recorded from the first release, because they can't be rebuilt later. Anything the team can't change itself, such as a dashboard in another tool, becomes a task for you that says whose it is.
+
 ## Can agents do it at all?
 
 The product-manager first checks each request against the Agent limits in `standards/planning.md`. Steps that need a person become Owner tasks the work waits on. Work only a person can do is logged in `triage.md`, and you're told.
