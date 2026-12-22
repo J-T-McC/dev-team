@@ -34,7 +34,7 @@ Some decisions stay with you at every level:
 - anything that leaves the repository, such as a deploy, a publish, or a message to someone
 - recording you or your surroundings by microphone, camera or screen (roles use fake devices, and each real recording needs your go)
 
-A release means Done in `status.md`, not a deploy. Ticket and Owner board writes you've turned on aren't floor actions. Handing over the floor itself takes `Owner waives: floor`, written out in full. Nothing else implies it.
+A release means Done in `status.md`, not a deploy. Ticket writes you've turned on aren't floor actions, and nor is a claude.ai Owner board. Handing over the floor itself takes `Owner waives: floor`, written out in full. Nothing else implies it.
 
 ## Auditing what was decided
 

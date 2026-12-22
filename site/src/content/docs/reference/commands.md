@@ -13,7 +13,7 @@ description: The slash commands, the skills, and the scripts the roles and the c
 | `/dev-team:sync` | moves an old layout, copies missing seed files, reports drift ([Update and sync](/dev-team/updating/)) |
 | `/dev-team:tickets ["change"]` | sets up, tunes or turns off the ticket system ([Ticket systems](/dev-team/tickets/)) |
 | `/dev-team:checkins ["change"]` | sets up or changes the scheduled check-ins ([Check-ins](/dev-team/checkins/)) |
-| `/dev-team:board` | sets up or refreshes the Owner board ([Owner board](/dev-team/board/)) |
+| `/dev-team:board` | sets up the Owner board, on this machine or on claude.ai ([Owner board](/dev-team/board/)) |
 | `/dev-team:orca [recommended \| "change"]` | sets up or changes the Orca runtime; `recommended` applies the [recommended setup](/dev-team/orca-recommended/) |
 | `/dev-team:audit [days]` | looks back over the team's sessions from the last N days (default 7) to measure what each role's calls, reading files, and loading them at start cost, then trims the bloat you approve ([What it costs](/dev-team/costs/#the-audit)) |
 | `/dev-team:retro [days]` | reads what you typed to the team in the last N days (default 7), finds what you had to chase, repeat or correct, and changes what caused it ([The retro](/dev-team/team-rules/#the-retro)) |
@@ -33,7 +33,7 @@ The coordinator's helper under the [Orca runtime](/dev-team/orca/). It keeps the
 | `peer switch [<home>...]` | gives live peers the Runtime line's current model and effort now |
 | `peer sleep <home>... \| --idle` | closes idle peers' sessions and keeps their worktrees (`peer release` is the old name) |
 | `peer adopt <home> <role> <terminal> [--on <environment>]` | makes a home of a terminal started outside `peer` |
-| `peer watch [minutes]` | waits, at no token cost, for what Orca doesn't report: a peer in trouble, a PR change, a message Orca couldn't show the coordinator, or working hours ending or starting (default 15 minutes; outside working hours it waits for opening) |
+| `peer watch [minutes]` | waits, at no token cost, for what Orca doesn't report: a peer in trouble, a PR change, a message or a click on the board that Orca couldn't pass on, or working hours ending or starting (default 15 minutes; outside working hours it waits for opening) |
 | `peer wrap-up` | at closing time, tells every working peer to finish at its next clean point with a hand-over note |
 | `peer pending [--full]` | the peer reports not handled yet (exit 1 if any); `--full` shows long ones uncut |
 | `peer ack <id>` | marks every report up to that one as handled, and shows any that came in since |
@@ -43,7 +43,7 @@ The coordinator's helper under the [Orca runtime](/dev-team/orca/). It keeps the
 | `peer limits [--clear [<model>]]` | models out of usage, as the watcher saw them |
 | `peer list [--board-json <dir>]` | homes, names, roles, models, worktrees and tasks; or the board's peers rows as files |
 | `peer team [--create \| --rename <home> <name>]` | who is who in the team; `--create` makes every home's worktree now, with no session until its first task; `--rename` gives a home a new name |
-| `peer board-stamp [--rows <dir>]` | records that the Owner board matches `status.md` now |
+| `peer board-stamp [--rows <dir>]` | records that a claude.ai Owner board matches `status.md` now |
 | `peer hook prompt\|stop` | the guard hooks, run by the plugin |
 
 ### slot
@@ -59,7 +59,14 @@ Makes heavy jobs take turns on the machine.
 
 | Command | What it does |
 |---|---|
-| `board-drift <dir> [owner/repo] [--config <file>]` | lists Owner-board rows whose PR has moved on (exit 1 if any) |
+| `board open \| up \| down` | starts the [Owner board](/dev-team/board/)'s page and opens it in the browser; starts it and prints its link; stops it |
+| `board ask` | puts a question on the board, read as JSON; `board` alone lists the fields |
+| `board asks` | the questions still open, and what you sent that isn't handled yet |
+| `board done <id>... [--answer <words> \| --drop]` | a question, message or time is handled; `--answer` when you answered in the conversation, `--drop` when nobody needs it any more |
+| `board due <HH:MM> <what>` | shows when something you're waiting for should be done, and waits until then |
+| `board wait [minutes]` | waits for your next click, where Orca can't wake the team (default 240 minutes) |
+| `board json` | what the page shows, as JSON |
+| `board-drift <dir> [owner/repo] [--config <file>]` | lists a claude.ai Owner board's rows whose PR has moved on (exit 1 if any) |
 | `board-drift --status <ws>/status.md [--config <file>] [--features <dir>] [--no-prs]` | lists `status.md` rows whose PRs (`#123`, `repo#123`, `repo #123`) have all merged or closed, whose task count disagrees with the feature's task index, or whose cells have grown into a log; `--no-prs` skips the PR lookups. Repo names go through the board config's `repos` map; a row naming a repo it can't place is listed as not checked, to reword |
 | `hours [--spec]` | whether the team is inside its working hours now, and until when (exit 1 when closed); `--spec` prints the Hours line's value |
 | `setup-detect [--other-projects <dir>] [project-dir]` | what setup can tell before asking anything, as JSON: the project's state, remote and your access to it, its commit style and ticket prefix, what its code runs and what is configured but never run, the tools on the machine, the Claude plan and whether it's running inside Orca, your open PRs, and a suggestion with a reason for each setup question. `--other-projects` also summarizes what the git repos in that folder are built with, for stack suggestions; setup asks before using it |
@@ -86,7 +93,7 @@ The plugin installs these; there's nothing to set up.
 
 | Hook | What it does |
 |---|---|
-| SessionStart | tells Claude the plugin is active and where the workspace is, warns when a role's memory grows large, flags an old layout, and keeps the check-in scripts where Orca can find them |
-| UserPromptSubmit, Stop | the coordinator's guard: unanswered peer questions, unhandled reports, unwatched work, and an Owner board behind `status.md` |
+| SessionStart | tells Claude the plugin is active and where the workspace is, warns when a role's memory grows large, flags an old layout, starts the Owner board's page, and keeps the check-in scripts where Orca can find them |
+| UserPromptSubmit, Stop | the coordinator's guard: unanswered peer questions, unhandled reports, unwatched work, and the Owner board: what you sent from it, or a claude.ai one behind `status.md` |
 | PostToolUse (Write, Edit) | tells the agent, once per session, when its edit takes a workspace document past the size limit, in the main checkout or a peer's worktree; logs and archives are left out |
 | Stop | commits an uncommitted workspace's own repository whenever it changed |

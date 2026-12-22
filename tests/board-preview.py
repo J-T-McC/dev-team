@@ -2,7 +2,7 @@
 """Render templates/board.html with sample data, outside claude.ai: a stand-in for claude.use("db") serves it.
 
 Usage: tests/board-preview.py <out.html> [light|dark] [sample.json]
-Used by tests/board.sh and for the README screenshots (examples/board/).
+Used by tests/board.sh. The page on the Owner's machine has tests/board-page.sh and tests/board-project.py instead.
 """
 import json, sys
 from pathlib import Path

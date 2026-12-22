@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<!-- The Owner board (workflow/board.md), served by bin/board. It reads /state and sends clicks to /act; nothing else. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{PROJECT}} board</title>
+<link rel="icon" href="/icon.svg">
+<style>
+@font-face{font-family:Gabarito;src:url(/gabarito.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:Figtree;src:url(/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1e1b22);--ink:light-dark(#1f1a24,#f3eff6);--soft:light-dark(#665f6e,#b0a8b8);--line:light-dark(#dedae2,#3f3946);--hover:light-dark(#f5f3f7,#2a262f);--flag:light-dark(#a8480a,#f2a56b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0;overflow-wrap:anywhere}
+h1,h2,header b,.q>.ask-it,.team b{font-family:Gabarito,Figtree,system-ui,sans-serif;font-weight:600;letter-spacing:-.005em}
+h1{font-size:clamp(30px,3.9vw,52px);line-height:1.06;text-wrap:balance}h1.long{font-size:clamp(27px,3vw,40px);line-height:1.12}h2{font-size:26px}
+button,textarea{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:start}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
+.soft{color:var(--soft)}.s{font-size:15px}
+.link{color:var(--soft);min-height:44px;font-size:15px;display:inline-flex;align-items:center;text-decoration:none}.link:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+header{display:flex;align-items:center;gap:4px 28px;padding:10px max(20px,3vw);flex-wrap:wrap}header b{margin-right:auto}
+nav{display:flex;gap:26px}nav button{min-height:44px;color:var(--soft)}nav button[aria-current=page]{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px var(--ink)}
+#down{display:none;background:var(--ink);color:var(--bg);padding:10px max(20px,3vw);font-size:15px}#down.on{display:block}
+main{max-width:660px;margin:0 auto;padding:clamp(16px,4.5vh,44px) 20px 110px}main.wider{max-width:1160px;padding-inline:max(20px,3vw)}main.focus{max-width:none;padding:0}
+.face{display:block;flex:none;width:34px;height:34px;overflow:visible}
+
+/* Focus: the asker's side, and yours */
+.ask{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:calc(100dvh - 64px)}
+.left{background:var(--field);color:light-dark(#1f1a24,#fff);--soft:light-dark(#3d3340,#e9e2ee);--line:light-dark(#1f1a2440,#ffffff40);--hover:light-dark(#ffffff55,#ffffff1c);padding:22px clamp(20px,3vw,48px) 0;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.left h1{margin-top:clamp(8px,3vh,30px)}
+.count{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.by{display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--soft);font-size:15px}.by .face{display:none}
+.big{margin-top:auto;padding-top:28px;margin-bottom:-6%;margin-left:-5%}.big .face{width:min(62%,46vh);height:auto}
+.right{padding:clamp(26px,6vh,64px) clamp(20px,4vw,64px) 90px;max-width:680px}
+.say{margin-top:16px;max-width:60ch}.say+.say{margin-top:12px}.right .say:first-child{margin-top:0}
+.pics{display:flex;gap:14px;margin-top:22px}.pics figure{margin:0;flex:1}.pics a{display:block}.pics img{display:block;width:100%;height:auto;max-height:46vh;object-fit:contain;background:light-dark(#fff,#eee);border:1px solid var(--line);border-radius:6px}.pics figcaption{font-size:15px;color:var(--soft);margin-top:6px}
+.ans{display:grid;gap:8px;margin-top:24px}
+.ans button{display:flex;gap:4px 14px;align-items:baseline;flex-wrap:wrap;min-height:52px;padding:13px 18px;border:1px solid var(--line);border-radius:8px}.ans button:hover{background:var(--hover)}
+.ans b{font-weight:600}.ans span{color:var(--soft);font-size:15px}.ans i{margin-left:auto;font-style:normal;color:var(--soft);font-size:14px}
+.ans .main{background:var(--ink);border-color:var(--ink);color:var(--bg)}.ans .main:hover{background:var(--ink);opacity:.88}.ans .main :is(span,i){color:inherit;opacity:.76}
+.own{display:grid;gap:10px;margin-top:8px}
+textarea{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);resize:vertical}
+.do{background:var(--ink);color:var(--bg);font-weight:600;border-radius:8px;padding:11px 20px;min-height:46px;justify-self:start}.do:disabled{opacity:.35}
+.foot{display:flex;flex-wrap:wrap;gap:0 24px;margin-top:14px}
+dl{margin:10px 0 0;border-top:1px solid var(--line)}dl div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:4px 16px;padding:11px 0;border-bottom:1px solid var(--line);font-size:16px}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+ol{margin:16px 0 0;padding-inline-start:24px}ol li{padding:2px 0 2px 4px}
+.jump{border:1px solid var(--line);border-radius:8px;margin-bottom:22px;background:light-dark(#ffffff66,#00000033)}.jump button{display:flex;align-items:center;gap:16px;width:100%;padding:11px 16px;min-height:46px}.jump button+button{border-top:1px solid var(--line)}.jump button:hover{background:var(--hover)}.jump [aria-current=true]{font-weight:600}.jump .face{width:26px;height:26px}.jump .soft{margin-left:auto;flex:none}
+
+/* Dashboard */
+.team{display:flex;flex-wrap:wrap;gap:26px 32px;margin-bottom:46px}
+.shelf{flex:var(--n) 1 0;min-width:calc(var(--n)*76px)}.shelf>p{color:var(--soft);font-size:15px;white-space:nowrap}.shelf>div{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.team button{display:grid;align-content:end}.team i{display:block;overflow:hidden;border-bottom:3px solid var(--ink);padding:8px 0 0 2px}.team .face{width:min(86px,94%);height:78px;margin-bottom:-11px;transition:transform .18s}.team button:hover .face{transform:translateY(-6px)}
+.team b{font-size:19px;margin-top:8px}.team span{font-size:15px;color:var(--soft);padding-right:12px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.wide{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0 72px;align-items:start}.wide h2,.under h2{margin-bottom:4px}
+.q{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 16px;padding:16px 0;border-bottom:1px solid var(--line)}.q>.face{width:44px;height:44px;grid-row:1/4}.q>:not(.face){grid-column:2}
+.q>.ask-it{font-size:21px;line-height:1.35}.q>.ask-it:hover{text-decoration:underline;text-underline-offset:3px}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}.quick button{border:1px solid var(--line);border-radius:7px;padding:7px 14px;min-height:40px;font-size:16px}.quick button:hover{background:var(--hover)}.quick .main{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}.quick .main:hover{background:var(--ink);opacity:.88}.quick .link{border-color:transparent}
+.time{display:grid;grid-template-columns:114px minmax(0,1fr);gap:2px 16px;padding:9px 0}.time time{color:var(--soft);font-variant-numeric:tabular-nums}.time span{overflow-wrap:anywhere}
+.now{display:flex;align-items:center;gap:14px;margin:10px 0;font-size:15px;font-weight:600}.now::after{content:"";flex:1;height:1px;background:var(--ink)}
+.flag{color:var(--flag)}
+.under{margin-top:52px}
+.grp{font-weight:600;font-size:15px;margin:30px 0 6px;padding-bottom:9px;border-bottom:2px solid var(--line)}h2+.grp{margin-top:16px}
+.row+.row{border-top:1px solid var(--line)}
+.row>button{display:grid;grid-template-columns:66px minmax(0,1.15fr) 150px minmax(0,1fr);gap:0 20px;align-items:center;width:100%;min-height:56px;padding:10px 0;border-radius:8px}.row>button:hover{background:var(--hover)}.row>button:hover b{text-decoration:underline;text-underline-offset:3px}
+.row b{font-weight:500}.row>button>.soft{grid-column:4}.clip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.faces{display:flex;gap:3px;align-items:flex-end}.faces .face{width:26px;height:26px}
+.ghost{overflow:hidden;padding:1px}.ghost g{fill:none;stroke:var(--c);stroke-width:7;stroke-linejoin:round}
+.steps{display:flex;gap:3px;align-items:center;grid-column:3}.steps i{height:12px;flex:0 1 18px;border-radius:3px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent)}.steps .on{background:var(--c);box-shadow:none}.steps.many{gap:0;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent);overflow:hidden}.steps.many .on{flex:none;border-radius:0}
+.more{padding:0 0 16px}.more .foot{margin-top:4px}.more .foot :is(button,a){color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;min-height:44px;font-size:16px;display:inline-flex;align-items:center}.more .foot :is(button,a):hover{text-decoration-color:var(--ink)}
+.row .more{padding-inline-start:86px}
+.fold{min-height:48px;width:100%;color:var(--soft)}.fold:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+/* More than six people: one line for each question */
+.dense .shelf{max-width:calc(var(--n)*150px)}.dense .team b{font-size:17px}.dense .team span{display:none}
+.dense .wide{grid-template-columns:minmax(0,1fr) 330px;gap:0 60px}.dense .wide .time{grid-template-columns:84px minmax(0,1fr)}
+.dense .q{grid-template-columns:40px minmax(0,1fr) auto;align-items:center;padding:13px 0}.dense .q>.face{width:40px;height:40px;grid-row:1/3}.dense .q>.ask-it{font-size:19px;align-self:end}.dense .q>p{align-self:start}.dense .q>.quick{grid-column:3;grid-row:1/3;margin:0;flex-wrap:nowrap}.dense .q>.quick button{max-width:230px}.dense .q>.more{grid-column:2/4;padding:4px 0 6px}
+
+/* Allowed */
+.sw{padding:20px 0;border-bottom:1px solid var(--line)}.sw h2{font-size:21px}
+.pick{display:grid;gap:8px;margin-top:12px}.pick button{display:grid;padding:11px 16px;border:1px solid var(--line);border-radius:8px}.pick button:hover{background:var(--hover)}.pick [aria-pressed=true]{border:2px solid var(--ink);padding:10px 15px}.pick b{font-weight:600}.pick span{color:var(--soft);font-size:15px}
+
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:8px;padding:12px 18px;display:none;gap:18px;max-width:calc(100vw - 32px);font-size:16px;z-index:3}#toast.on{display:flex}#toast button{font-weight:600;text-decoration:underline;text-underline-offset:3px;flex:none}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:22px;width:min(520px,calc(100vw - 32px))}dialog::backdrop{background:rgb(0 0 0/.35)}dialog form{display:grid;gap:12px}
+@keyframes turn{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0)}}@keyframes rise{from{transform:translateY(70%)}}
+@media(prefers-reduced-motion:no-preference){.turn .left{animation:turn .34s cubic-bezier(.2,.7,.2,1)}.turn .big .face{animation:rise .5s .12s cubic-bezier(.2,.9,.3,1.2) backwards}.pup{transition:transform .12s}}
+@media(min-width:901px){header{position:relative;z-index:1}body:not(.off) main.focus{margin-top:-64px}body:not(.off) .ask{min-height:100dvh}body:not(.off) :is(.left,.right){padding-top:86px}body:not(.off):has(.focus) header b{color:light-dark(#1f1a24,#fff)}}
+@media(max-width:1000px){.wide,.dense .wide{grid-template-columns:minmax(0,1fr);gap:44px}}
+@media(max-width:900px){.ask{grid-template-columns:minmax(0,1fr);min-height:0}.left{padding-bottom:24px}.big{display:none}.by .face{display:block}}
+@media(max-width:560px){header{gap:0 20px}nav{order:3;width:100%;gap:22px;font-size:16px}.link{min-height:40px}.ans i{display:none}dl div,.time{grid-template-columns:minmax(0,1fr)}.pics.three{overflow-x:auto}.pics.three figure{flex:0 0 74%}
+.team{gap:20px 18px;margin-bottom:34px}.shelf{min-width:0;flex:1 1 calc(var(--n)*58px)}.shelf>div{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}.shelf:has(button:only-child)>div{grid-template-columns:minmax(0,1fr)}.team .face{width:52px;height:50px;margin-bottom:-8px}.team b,.dense .team b{font-size:14px;overflow:hidden;text-overflow:ellipsis}.team span{display:none}
+.q,.dense .q{grid-template-columns:36px minmax(0,1fr);gap:0 12px}.q>.face,.dense .q>.face{width:36px;height:36px;grid-row:1/3;align-self:start}.q>.quick,.dense .q>.quick,.dense .q>.more{grid-column:1/3;grid-row:auto;margin-top:11px;flex-wrap:wrap}.dense .q>.quick button{max-width:none}
+.row>button{grid-template-columns:58px minmax(0,1fr);gap:0 10px}.faces{grid-row:1/4;align-self:start}.row>button>:is(b,.soft,.steps){grid-column:2}.row .steps{order:3;margin-top:7px}.row .more{padding-inline-start:68px}}
+</style></head><body>
+<header><b>{{PROJECT}}</b><nav id="nav"></nav><button class="link" id="tell">Message the team</button></header>
+<div id="down" role="alert"></div>
+<main id="view"></main>
+<div id="toast" role="status"></div>
+<dialog id="dlg"><form method="dialog" id="say"><h2>Message the team</h2><textarea id="msg" rows="3" aria-label="Your message" placeholder="New work, a question, anything"></textarea><button class="do">Send</button></form></dialog>
+<script nonce="{{NONCE}}">{
+const $=i=>document.getElementById(i),now=()=>Date.now()/1000,cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const el=(t,a={},...k)=>{const n=document.createElement(t);for(const[x,v]of Object.entries(a))x=='on'?n.addEventListener('click',v):v!=null&&(v!==false||x.startsWith('aria-'))&&n.setAttribute(x,v);n.append(...k.flat().filter(x=>x!=null&&x!==false&&x!==''));return n};
+// The machine's own clock: a browser's time zone data can be out of date.
+const clock=t=>new Date((t+S.offset)*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',timeZone:'UTC'});
+const age=t=>{const m=Math.max(0,Math.round((now()-t)/60));return m<1?'just now':m==1?'a minute ago':m<60?m+' minutes ago':m<90?'an hour ago':m<36*60?Math.round(m/60)+' hours ago':Math.round(m/1440)+' days ago'};
+
+// A role sets the colours (field by day, field at night, own colour by day; at night it takes the light field's) and the
+// family of shape, with a variation for each person who has it. After the shape: where the eyes go.
+const R={'product-manager':{c:['#ffc93d','#a83c12','#e8501f'],p:[['<rect x="8" y="10" width="84" height="100" rx="28"/>',36,62,46]]},
+designer:{c:['#ffa9c6','#8f1348','#c2185b'],p:[['<path d="M50 6c9 0 15 6 17 12 7-3 15-1 20 5s5 14 1 20c6 3 10 9 10 16s-5 13-11 15v36H13V74C7 72 2 66 2 59s4-13 10-16c-4-6-4-14 1-20s13-8 20-5C35 12 41 6 50 6z"/>',37,63,50]]},
+'principal-engineer':{c:['#8fe0e2','#0b5f68','#08808c'],p:[['<path d="M4 20Q4 8 16 8h68q12 0 12 12v24q0 12-12 12h-7v54H23V56h-7Q4 56 4 44z"/>',37,63,33]]},
+'senior-developer':{c:['#8fcbff','#144a86','#1557b0'],p:[['<path d="M6 110V64q0-11 11-11h17V20q0-12 12-12h36q12 0 12 12v90z"/>',53,77,38],['<path d="M94 110V64q0-11-11-11H66V20Q66 8 54 8H18Q6 8 6 20v90z"/>',23,47,38],['<path d="M6 110V19Q6 8 17 8h9q11 0 11 11v13h26V19Q63 8 74 8h9q11 0 11 11v91z"/>',36,64,56],['<path d="M3 110V69q0-10 10-10h10V19Q23 8 34 8h32q11 0 11 11v40h10q10 0 10 10v41z"/>',38,62,36]]},
+reviewer:{c:['#bfe28a','#3f6a14','#4f8a17'],p:[['<path d="M42 12q8-11 16 0l37 78q5 20-10 20H15Q0 110 5 90z"/>',40,60,60],['<path d="M50 9 95 52v58H5V52z"/>',37,63,58]]},
+orchestrator:{c:['#cbb8ff','#4a35a0','#5b3cc4'],p:[['<path d="M7 110V37a21.5 21.5 0 0143-3 21.5 21.5 0 0143 3v73z"/>',29,71,42]]},
+owner:{c:['#d8d2dd','#4b4453','#6d6476'],p:[['<path d="M6 110V52a44 44 0 0188 0v58z"/>',36,64,48]]}};
+const tone=r=>`light-dark(${R[r].c[2]},${R[r].c[0]})`;
+const svg=(cls,inner)=>{const i=document.createElement('i');i.innerHTML=`<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">${inner}</svg>`;return i.firstChild};
+// The eyes say it: looking at you, looking down at work, or shut. An outline is a role with nobody on it yet.
+const face=(r,v,s)=>{const f=R[r]||R.orchestrator,[d,l,m,y]=f.p[(v||0)%f.p.length];return svg('face',`<g style="fill:${tone(R[r]?r:'orchestrator')}">${d}</g>`+(s=='rest'?`<g stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"><path d="M${l-8} ${y}q8 7 16 0M${m-8} ${y}q8 7 16 0"/></g>`:`<g fill="#fff"><ellipse cx="${l}" cy="${y}" rx="10" ry="12"/><ellipse cx="${m}" cy="${y}" rx="10" ry="12"/></g><g class="pup" fill="#1f1a24" ${s=='work'?'transform="translate(3 5)"':''}><circle cx="${l}" cy="${y}" r="5.5"/><circle cx="${m}" cy="${y}" r="5.5"/></g>`))};
+const ghost=r=>svg('face ghost',`<g style="--c:${tone(r)}">${R[r].p[0][0]}<path d="M10 96H90"/></g>`);
+
+let S=null,asks=[],view='ask',cur=null,list=false,own=false,more=false,row=null,open=null,heldOpen=false,day=false,pending=null,timer=null,last=null,misses=0,stamp='',fresh=0;
+const who=i=>S.people.find(p=>p.id==i)||{id:i,name:'The team',role:'orchestrator',word:'coordinator',state:'rest'};
+const stateOf=p=>asks.some(a=>a.who==p.id)?'you':asks.some(a=>a.holds.includes(p.id))?'held':p.state;
+const faceOf=(p,s=stateOf(p))=>face(p.role,p.variant,{held:'rest',stuck:'you'}[s]||s);
+const at=()=>Math.max(0,asks.findIndex(a=>a.id==cur));
+
+// --- in and out ---
+async function load(){const mine=++fresh;try{const r=await fetch('/state');if(!r.ok)throw r.status==500?await r.text():r.status;const t=await r.text();misses=0;$('down').className=document.body.className='';
+  if(mine!=fresh||pending||t==stamp||busy())return;stamp=t;S=JSON.parse(t);asks=S.asks;draw()}
+ catch(e){if(++misses<2&&S)return;$('down').textContent=typeof e=='string'?e:e==403?'This link has expired. Ask the team for the board, or run board open in the project.':'The board has stopped, so this page is out of date. It starts again with your next session in the project.';$('down').className='on';document.body.className='off'}}
+// Never redraw under someone who is typing.
+const busy=()=>$('dlg').open||[...document.querySelectorAll('main textarea')].some(t=>t.value.trim()||t==document.activeElement);
+async function send(b){try{const r=await fetch('/act',{method:'POST',keepalive:true,headers:{'content-type':'application/json','x-board':'1'},body:JSON.stringify(b)});return await r.json()}catch(e){return{ok:false}}}
+function toast(...k){$('toast').replaceChildren(...k);$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),6000)}
+// A press waits five seconds so it can be undone. A second press sends the first at once, so none is ever lost.
+function tell(label,b,undo){if(pending)pending();let done=false;
+ const go=async()=>{if(done)return;done=true;clearTimeout(timer);const r=await send(b);if(pending==go)pending=null;fresh++;
+  if(!r.ok){undo&&undo();toast(r.why||'That did not arrive, so nothing was sent. Try again when the board is back.')}else if(!pending)toast(r.how?'Sent: '+label:'Saved: '+label+'. The team reads it when you next write to them.');stamp='';load()};
+ pending=go;timer=setTimeout(go,5000);toast(label,el('button',{on:()=>{done=true;clearTimeout(timer);pending=null;undo&&undo();toast('Undone')}},'Undo'))}
+addEventListener('pagehide',()=>pending&&pending());
+
+// --- answering ---
+function settle(a,label,b){const i=asks.indexOf(a),was=asks;asks=asks.filter(x=>x!=a);cur=(asks[Math.min(i,asks.length-1)]||{}).id;own=more=list=false;open=null;draw();if(view=='ask')scrollTo(0,0);
+ tell(label,{...b,ask:a.id},()=>{asks=was;cur=a.id;draw()})}
+const answer=(a,i)=>!a.recommend&&i==a.options.length-1?openOwn():settle(a,a.options[i].label,{kind:'answer',choice:i});
+const later=a=>settle(a,'Not now',{kind:'later'});
+const openOwn=()=>{own=true;draw();$('own').focus()};
+const focusOn=a=>{cur=a.id;own=more=list=false;go('ask')};
+const step=n=>{cur=asks[(at()+n+asks.length)%asks.length].id;own=more=false;draw()};
+const go=k=>{view=k;row=null;try{localStorage.boardView=k}catch(e){}draw();scrollTo(0,0)};
+const opens=async b=>{const r=await fetch('/open',{method:'POST',headers:{'content-type':'application/json','x-board':'1'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({}));if(!r.ok)toast(b.ask?'That file could not be opened. It may have moved.':'Orca could not show that session.')};
+const nextUp=()=>{const d=S.today.due.find(d=>d.at>now());return d?`Next: ${d.what}, at about ${clock(d.at)}.`:'You will see it here when something does.'};
+const message=(l,text,extra)=>tell(l,{kind:'message',text,...extra});
+
+function ask(){const a=asks[at()];
+ if(!a){const w=S.work.filter(w=>w.group=='you');return[el('h1',{},'Nothing needs you.'),el('p',{class:'say soft'},nextUp()),w.length>0&&el('p',{class:'say soft'},`The status table has ${w.length==1?'one piece of work':w.length+' pieces of work'} waiting for you without a question here.`),w.length>0&&el('button',{class:'link',on:()=>go('all')},'See the dashboard')]}
+ cur=a.id;const p=who(a.who),text=el('textarea',{id:'own',rows:3,'aria-label':'Your answer',placeholder:a.recommend?'Your answer, in your own words':'What did you see?'}),done=el('button',{class:'do',on:()=>settle(a,'Answered',{kind:'answer',text:text.value.trim()})},'Send');done.disabled=true;text.oninput=()=>done.disabled=!text.value.trim();
+ const turned=last!=a.id,w=S.work.find(w=>w.id==a.work||w.ticket&&w.ticket==a.work),rest=[...a.details,...(a.work?[['Work',w&&w.title!=a.work?`${w.title} (${a.work})`:a.work]]:[]),...(a.holds.length?[['Waiting on it',a.holds.map(h=>who(h).name).join(', ')]]:[])];last=a.id;$('view').classList.toggle('turn',turned);
+ return[el('div',{class:'ask',style:`--field:light-dark(${R[p.role].c[0]},${R[p.role].c[1]})`},
+  el('div',{class:'left'},
+   el('div',{class:'count'},el('button',{class:'link','data-k':'list','aria-expanded':list,on:()=>{list=!list;draw()}},asks.length>1?`${at()+1} of ${asks.length}`:'Last one'),el('button',{class:'link',on:()=>later(a)},'Not now')),
+   list&&el('div',{class:'jump'},asks.map(q=>el('button',{'aria-current':q==a,on:()=>focusOn(q)},faceOf(who(q.who),'you'),el('span',{},q.short),el('span',{class:'soft s'},age(q.at))))),
+   el('h1',{class:a.question.length>90?'long':''},a.question),el('p',{class:'by'},faceOf(p,'you'),(p.name.toLowerCase()==p.word?p.name:`${p.name}, ${p.word}`)+', '+age(a.at)),el('div',{class:'big'},faceOf(p,'you'))),
+  el('div',{class:'right'},a.why.map(t=>el('p',{class:'say'},t)),
+   a.steps.length>0&&el('ol',{},a.steps.map(x=>el('li',{},x))),
+   a.pictures.length>0&&el('div',{class:'pics'+(a.pictures.length>2?' three':'')},a.pictures.map(x=>el('figure',{},el('a',{href:x.url,target:'_blank',rel:'noopener'},el('img',{src:x.url,alt:x.caption})),el('figcaption',{},x.caption)))),
+   el('div',{class:'ans'},a.options.map((o,i)=>el('button',{class:i==0&&a.recommend?'main':'','data-k':'o'+i,on:()=>answer(a,i)},el('b',{},o.label),o.note&&el('span',{},o.note),el('i',{},i+1)))),
+   own&&el('div',{class:'own'},text,done),
+   el('div',{class:'foot'},!own&&el('button',{class:'link',on:openOwn},'Answer in your own words'),
+    a.open&&(a.link?el('a',{class:'link',href:a.open,target:'_blank',rel:'noopener noreferrer'},'Open the link'):el('button',{class:'link',on:()=>opens({ask:a.id})},'Open '+a.open)),
+    rest.length>0&&el('button',{class:'link','data-k':'more','aria-expanded':more,on:()=>{more=!more;draw()}},more?'Less detail':'More detail')),
+   more&&el('dl',{},rest.map(([k,v])=>el('div',{},el('dt',{},k),el('dd',{},v))))))]}
+
+// --- the dashboard ---
+const workOf=p=>S.work.find(w=>w.people.includes(p.id)&&['moving','asked'].includes(w.group));
+function shelf(label,state){const on=S.people.filter(p=>stateOf(p)==state&&(state!='rest'||p.id!='orchestrator'||S.people.length==1));return on.length>0&&el('div',{class:'shelf',style:'--n:'+on.length},el('p',{},label),el('div',{},on.map(p=>{
+  const a=asks.find(a=>a.who==p.id)||asks.find(a=>a.holds.includes(p.id)),w=workOf(p),t=a?a.short:state=='rest'?(p.doing?'Last: '+p.doing:'Nothing right now'):w?w.title:p.doing;
+  return el('button',{'data-k':'p'+p.id,title:`${p.name}, ${p.word}${t?': '+t:''}`,'aria-label':`${p.name}, ${p.word}. ${label}${t?': '+t:''}`,on:()=>{if(a)return focusOn(a);if(w&&state!='stuck'){row=w.id;draw();return document.querySelector('.row [aria-expanded=true]').scrollIntoView({block:'center'})}if(p.terminal)opens({person:p.id})}},el('i',{},faceOf(p,state)),el('b',{},p.name),el('span',{},state=='rest'?'':t))})))}
+// A small team shows every answer. A big one shows the recommended answer, with the rest one press away.
+function askRow(a,dense){const look=!a.recommend||a.pictures.length>1?(a.steps.length?'Show me the steps':a.pictures.length>1?`Look at ${a.pictures.length==2?'both':'all '+['three','four'][a.pictures.length-3]||'them'}`:'Have a look'):'',o=open==a.id,
+  b=(x,i)=>el('button',{class:i==0?'main clip':'clip',title:x.note,on:()=>answer(a,i)},x.label),no=el('button',{class:'link',on:()=>later(a)},'Not now'),others=look?[]:a.options.slice(1).map((x,i)=>b(x,i+1)),first=look?el('button',{class:'main',on:()=>focusOn(a)},look):b(a.options[0],0);
+ return el('div',{class:'q'},faceOf(who(a.who),'you'),el('button',{class:'ask-it','data-k':a.id,on:()=>focusOn(a)},a.short),el('p',{class:'soft s'},a.gist||[who(a.who).name+' asked '+age(a.at),a.holds.length&&a.holds.map(h=>who(h).name).join(' and ')+(a.holds.length>1?' are':' is')+' waiting for it'].filter(Boolean).join('. ')+'.'),
+  dense?el('div',{class:'quick'},first,el('button',{'data-k':'x'+a.id,'aria-expanded':o,'aria-label':'Other answers: '+a.short,on:()=>{open=o?null:a.id;draw()}},'Other')):el('div',{class:'quick'},first,others,no),
+  dense&&o&&el('div',{class:'more'},el('div',{class:'quick'},others,el('button',{on:()=>{focusOn(a);if(!look)openOwn()}},look?'Open it':'In your own words'),no)))}
+const prog=(w,r)=>{if(!w.of)return'';const[d,n]=w.of,t=`${d} of ${n} tasks done`,a={role:'img','aria-label':t,title:t,style:`--c:${tone(r)}`};return n>12?el('span',{...a,class:'steps many'},el('i',{class:'on',style:`width:${d/n*100}%`})):el('span',{...a,class:'steps'},Array.from({length:n},(_,i)=>el('i',{class:i<d?'on':''})))};
+function rowOf(w){const o=row==w.id,on=w.people.map(who),r=on.length?on[0].role:w.role,name=w.title+(w.ticket?` (${w.ticket})`:''),live=on.find(p=>p.terminal),
+  b=(l,label,text,note)=>el('button',{on:()=>message(label,text,{work:w.id,note})},l),yours=['you','asked'].includes(w.group);
+ return el('div',{class:'row'},el('button',{'data-k':'w'+w.id,'aria-expanded':o,on:()=>{row=o?null:w.id;draw()}},
+   el('span',{class:'faces'},on.length?on.slice(0,2).map(p=>['new','hold','idle'].includes(w.group)?ghost(p.role):faceOf(p)):yours?face(r,0,'you'):ghost(r)),el('b',{},w.title),prog(w,r),el('span',{class:o?'soft':'soft clip'},cap(w.note))),
+  o&&el('div',{class:'more'},
+   el('dl',{},[['Phase',w.phase],['Next',w.next],['Held up by',w.blockers],['On it',on.map(p=>p.name).join(', ')],['Work',w.ticket]].filter(([,v])=>v&&v!=w.note).map(([k,v])=>el('div',{},el('dt',{},k),el('dd',{},cap(v))))),
+   el('div',{class:'foot'},w.group=='ready'&&w.prs.length>0&&b('Merge when it passes','Merge '+w.title,`Merge ${name}, ${w.prs.map(p=>'#'+p.n).join(' and ')}, once it is reviewed and every check passes.`,'You asked to merge it when it passes'),
+    b('Do this next','First: '+w.title,`Put ${name} first.`,'You asked for this first'),
+    w.group=='hold'?b('Carry on','Carry on: '+w.title,`Carry on with ${name}.`,'You asked to carry on'):b('Hold','Hold: '+w.title,`Hold ${name} until I say so.`,'You asked to hold it'),
+    w.prs.filter(p=>p.url).map(p=>el('a',{href:p.url,target:'_blank',rel:'noopener noreferrer'},'#'+p.n)),
+    live&&el('button',{on:()=>opens({person:live.id})},`Open ${live.name}’s session`))))}
+function all(){const dense=S.people.length>6,groups=[['Waiting for you','asked','you'],['Moving','moving'],['Ready','ready'],['Nobody on it','idle'],['Not started','new'],['On hold','hold']],{past,due}=S.today,most=dense?4:8,old=day?past:past.slice(-most);
+ return[el('div',{class:'team'},shelf('Waiting for you','you'),shelf('Stopped at a prompt','stuck'),shelf('Held up','held'),shelf('Working','work'),shelf('Resting','rest')),el('div',{class:'wide'},
+  el('section',{},el('h2',{},'Needs you'),asks.length?asks.map(a=>askRow(a,dense)):el('p',{class:'soft',style:'padding:14px 0'},'Nothing. '+nextUp())),
+  el('section',{},el('h2',{},'Today'),past.length>most&&el('button',{class:'fold s','data-k':'day','aria-expanded':day,on:()=>{day=!day;draw()}},day?'Hide the earlier ones':`${past.length-most} earlier`),old.map(x=>el('div',{class:'time s'},el('time',{},clock(x.at)),el('span',{class:'clip',title:x.text},x.text))),el('div',{class:'now'},'Now, '+clock(now())),
+   due.map(d=>{const late=d.at<now()-60;return el('div',{class:'time s'},el('time',{},'~'+clock(d.at)),el('span',{},d.what,late?el('span',{class:'flag'},'. Late'):d.was&&el('span',{class:'flag'},`. Moved from ${clock(d.was)}`)))}),
+   !due.length&&el('p',{class:'soft s'},'No times given for what comes next.'))),
+ el('section',{class:'under'},el('h2',{},'Work in flight'),!S.work.length&&el('p',{class:'soft',style:'padding:14px 0'},'Nothing yet. Message the team with what you want built.'),
+  groups.map(([g,...ks])=>{const mine=S.work.filter(w=>ks.includes(w.group));if(!mine.length)return[];if(g=='On hold'&&mine.length>3)return[el('button',{class:'fold','data-k':'held','aria-expanded':heldOpen,style:'margin-top:20px',on:()=>{heldOpen=!heldOpen;draw()}},heldOpen?'Hide what is on hold':mine.length+' on hold'),...(heldOpen?mine.map(rowOf):[])];return[el('p',{class:'grp'},g),...mine.map(rowOf)]}).flat()),
+ el('div',{class:'foot',style:'margin-top:32px'},el('button',{class:'link',on:()=>message('Asked for a report','Send me a report: what is done, what is late, and what you need from me.')},'Ask for a report'),el('button',{class:'link',on:()=>message('Stopping for now','Stop for now: let everyone finish the step they are on, start nothing new, and leave me a note for when I am back.')},'Stop for now'))]}
+
+// --- what the team may do alone: the project's own settings, changed by asking for it ---
+function allow(){const s=S.settings,set=(title,name,value,opts,note)=>el('div',{class:'sw'},el('h2',{},title),note&&el('p',{class:'soft s'},note),el('div',{class:'pick'},opts.map(([k,l,d])=>el('button',{'aria-pressed':k==value,on:()=>k!=value&&message(`${name}: ${k}`,`Change the project's ${name} setting to: ${k}.`)},el('b',{},l),el('span',{},d)))));
+ return[el('h1',{},'What the team may do without asking'),
+  set('Decisions','Autonomy',s.autonomy,[['supervised','Ask me at every step','You approve each plan, design, task and release.'],['standard','Ask me about the big things','You approve what gets built, major decisions and the release.'],['autonomous','Decide without me','The team approves its own work and lists what it decided.']],[s.keeps&&`You still approve: ${s.keeps}.`,s.waives&&`Handed over in writing: ${s.waives}.`].filter(Boolean).join(' ')),
+  set('New work','Next work',s.next,[['owner','Only what I ask for','The team stops after each piece of work.'],['product','Keep building the product I described','Then report back.'],['tickets','Take tickets as they arrive','In the ticket system’s own order.'],['steered','Let the product manager choose','From tickets and the backlog, new features balanced with fixes.']]),
+  el('div',{class:'sw'},el('h2',{},'Working hours'),el('p',{class:'soft'},s.hours=='any'?'Any time.':s.hours+(s.flip?s.open?', open until '+s.flip:', closed until '+s.flip:'')+'.'),el('button',{class:'link',on:()=>{$('msg').value='Only start work on your own ';$('dlg').showModal();$('msg').focus()}},'Change the hours')),
+  el('div',{class:'sw'},el('h2',{},'Always asks you'),el('p',{class:'soft'},/floor/.test(s.waives)?'Nothing: you handed these over in writing.':'Going live, spending money, deleting anything, security, and messages to people outside.'))]}
+
+addEventListener('pointermove',e=>{const f=document.querySelector('.big .face');if(!f||!f.checkVisibility()||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const b=f.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,d=Math.hypot(x,y)||1;f.querySelector('.pup').style.transform=`translate(${x/d*4}px,${y/d*6}px)`});
+function draw(){if(!S)return;const v={ask:['Focus',ask],all:['Dashboard',all],allow:['Allowed',allow]},k=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.k;document.title=(asks.length?`(${asks.length}) `:'')+S.project+' board';
+ $('nav').replaceChildren(...Object.entries(v).map(([k,[t]])=>el('button',{'data-k':'nav'+k,'aria-current':view==k?'page':null,on:()=>go(k)},t,k!='allow'&&view!=k&&asks.length&&(k=='ask'||view=='allow')?' ('+asks.length+')':'')));
+ $('view').className=view=='all'?'wider'+(S.people.length>6?' dense':''):view=='ask'&&asks.length?'focus':'';$('view').replaceChildren(...v[view][1]().flat().filter(Boolean));
+ if(k){const n=document.querySelector(`[data-k="${CSS.escape(k)}"]`);n&&n.focus({preventScroll:true})}}
+$('tell').onclick=()=>{$('dlg').showModal();$('msg').focus()};
+$('say').onsubmit=()=>{const t=$('msg').value.trim();$('msg').value='';if(t)tell('Message sent',{kind:'message',text:t},()=>{$('msg').value=t;$('dlg').showModal()})};
+$('dlg').onclick=e=>{if(e.target==$('dlg'))$('dlg').close()};
+addEventListener('keydown',e=>{if(e.key=='Enter'&&(e.metaKey||e.ctrlKey)&&e.target.id=='own')return document.querySelector('.own .do').click();if(e.key=='Enter'&&(e.metaKey||e.ctrlKey)&&e.target.id=='msg')return document.querySelector('#say .do').click();
+ if(!S||e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA/.test(e.target.tagName)||$('dlg').open)return;const a=asks[at()],k=e.key.toLowerCase();if(k=='f')return go('ask');if(k=='d')return go('all');if(!a||view!='ask')return;
+ if(k>='1'&&k<=String(a.options.length))answer(a,k-1);else if(k=='j'||k=='arrowright')step(1);else if(k=='k'||k=='arrowleft')step(-1);else if(k=='n')later(a)});
+try{if(['ask','all'].includes(localStorage.boardView))view=localStorage.boardView}catch(e){}
+load();setInterval(()=>{if(!document.hidden)load()},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+setInterval(()=>{if(view=='all'&&!pending&&!busy()&&!document.hidden)draw()},60000);
+}</script></body></html>

@@ -1,20 +1,27 @@
 ---
 title: Owner board
-description: A live, private page of what needs you, who is on what, and every piece of work in flight.
+description: A page where you answer the team's questions with a click, and see who is on what.
 ---
 
 import { Image } from 'astro:assets';
+import focusLight from '../../../../examples/board/focus-light.png';
+import focusDark from '../../../../examples/board/focus-dark.png';
 import boardLight from '../../../../examples/board/board-light.png';
 import boardDark from '../../../../examples/board/board-dark.png';
 
-Once several roles run at once, the orchestrator's conversation moves too fast to follow. The Owner board is your view instead: a private claude.ai page showing what's waiting on you, who's on what, and every piece of work in flight.
+Once several roles run at once, the conversation moves too fast to follow, and questions get lost in it. The Owner board gives them a page of their own. **Focus** shows one question at a time: who asks, why it matters, what they recommend, and buttons to answer.
 
 <div class="screenshot">
-  <Image class="only-light" src={boardLight} alt="Owner board with sample data: two questions waiting on the Owner, seven roles and their current tasks, and work grouped as Reporting, Mobile and Platform with ticket, PR, state and next step." />
-  <Image class="only-dark" src={boardDark} alt="The same Owner board in dark mode." />
+  <Image class="only-light" src={focusLight} alt="Focus view with sample data: a question from Nils, the lead engineer, asks how long to keep a deleted invoice, with a recommended answer of 90 days and two others." />
+  <Image class="only-dark" src={focusDark} alt="The same question in dark mode." />
 </div>
 
-It works under either runtime. The team still works from `status.md`, and the board is built from it. Each work row is one task or ticket with one owner and its PR, so a feature being built shows as its tasks, grouped under the feature's name.
+**Dashboard** shows everything: who waits for you, who's working and who's resting, every open question with its recommended answer, what happened today and what's due, and the work in flight.
+
+<div class="screenshot">
+  <Image class="only-light" src={boardLight} alt="Dashboard with sample data: ten teammates drawn as faces, five questions with quick answers, today's events with the next two due times, and the work in flight with its progress." />
+  <Image class="only-dark" src={boardDark} alt="The same dashboard in dark mode." />
+</div>
 
 ## Set it up
 
@@ -22,11 +29,26 @@ It works under either runtime. The team still works from `status.md`, and the bo
 /dev-team:board
 ```
 
-It needs Claude Code's claude.ai artifacts (the `Artifact` and `ArtifactData` tools). Orca starts its chats without them: for a coordinator in an Orca chat, turn on Orca's **Claude's Artifact tool** setting; it applies the next time the chat's agent starts. The command asks for a project name, what to call you, a ticket link base and the repository. Then it publishes the page, seeds it from `status.md`, and adds the `**Owner board:** <url>` line that turns it on. Running it again republishes to the same link and keeps the data.
+It works with either runtime and needs Python 3.9+. The page runs on your computer and opens only there; it starts with every session in the project. Say "open the board" to get it back.
 
-The page is private unless you share it. People you share it with can read it, but only you can change its data (the orchestrator writes it as you). Nothing secret goes on it.
+## What you can do from it
 
-## What the states mean
+- **Answer.** Press an option, or write your own. You have five seconds to undo it; then it goes to the team as your word. **Not now** puts the question on hold until you bring it up.
+- **Steer.** Open a piece of work to put it first, hold it, carry on, or have it merged once its checks pass.
+- **Send a message.** New work, a question, or "stop for now".
+- **Change what the team may do alone.** **Allowed** shows your [autonomy](/dev-team/autonomy/), next-work and hours settings, and asks the team to change them.
+
+In an [Orca](/dev-team/orca/) session a click reaches the team at once. Anywhere else the team waits for it in the background, and reads it at your next message if it wasn't waiting.
+
+On the keyboard: <kbd>1</kbd>–<kbd>4</kbd> answer, <kbd>N</kbd> is not now, <kbd>J</kbd> and <kbd>K</kbd> move between questions, <kbd>F</kbd> and <kbd>D</kbd> switch views.
+
+The faces show each person's role by color and shape. Their eyes look at you when they wait for you, down when they work, and are shut when they rest. An outline is work nobody has started.
+
+## On your phone
+
+The page doesn't leave your computer. For one that opens on a phone or can be shared, ask `/dev-team:board` for the claude.ai one instead: a private artifact that shows what's waiting and the work in flight. You answer in the conversation, not on the page. It needs Claude Code's `Artifact` and `ArtifactData` tools; for an Orca chat, turn on Orca's **Claude's Artifact tool** setting. A project has one or the other.
+
+Its rows show each task or ticket with one of these states:
 
 | State | Means |
 |---|---|
@@ -41,12 +63,4 @@ The page is private unless you share it. People you share it with can read it, b
 | `held` | you said to wait. Shown muted, and nobody asks again |
 | `done` | finished. It stays until you've seen it, then goes |
 
-A question or approval appears at the top the moment it's routed to you and disappears in the turn your answer arrives. Say "leave it until I've looked" and the row goes to `held`. Only you take it out.
-
-## How it stays current
-
-The orchestrator updates the board in the same turn as `status.md`. If it forgets, the plugin's Stop hook sends its turn back to do it.
-
-PRs also move on their own. When one merges, fails a check or goes ready, `board-drift` finds its row for almost no tokens. Under Orca the watcher runs it every time it wakes.
-
-Full rules: [workflow/board.md](https://github.com/J-T-McC/dev-team/blob/main/workflow/board.md).
+Full rules: [workflow/board.md](https://github.com/J-T-McC/dev-team/blob/main/workflow/board.md), and [workflow/board-claude-ai.md](https://github.com/J-T-McC/dev-team/blob/main/workflow/board-claude-ai.md) for the claude.ai one.

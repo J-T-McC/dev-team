@@ -7,7 +7,7 @@ Projects run from Orca can switch to a second runtime. Each role then runs as it
 
 Your own session becomes the **coordinator**. It routes work, checks gates, keeps `status.md` and takes your approvals. It does no hands-on work, not even a quick fix or a test run, so it's always free to answer you and the peers.
 
-Run the coordinator as an Orca chat: start a Claude agent with Orca's Chat choice, or right-click a coordinator's terminal and choose **Continue in chat**, which keeps the conversation. Peer messages then never touch what you're typing. With the [Owner board](/dev-team/board/) on, also turn on Orca's **Claude's Artifact tool** setting: chats start without it, and the board can't be written.
+Run the coordinator as an Orca chat: start a Claude agent with Orca's Chat choice, or right-click a coordinator's terminal and choose **Continue in chat**, which keeps the conversation. Peer messages then never touch what you're typing. What you click on the [Owner board](/dev-team/board/) reaches the coordinator at once, in a chat or a terminal.
 
 ## Turn it on
 

@@ -1,42 +1,44 @@
 # Owner Board (optional)
 
-A live page for the Project Owner: what needs them, who is on what, and every piece of work in flight. Once several roles run at once, the coordinator's conversation moves too fast to follow and the workspace documents are written for agents, not people — the board is the Owner's view. `<ws>/status.md` stays the source of truth: the board is derived from it (and from the task indexes and PRs, § Work rows), and no role reads the board for state.
+The Project Owner's page: the questions waiting for them, each answered with a click, then who is on what, what happened today, and the work in flight. Once several roles run at once, the coordinator's conversation moves too fast to follow, and the workspace documents are written for agents. `<ws>/status.md` stays the source of truth: the page reads it, and no role reads the page for state.
 
-Works under either runtime. It needs Claude Code's claude.ai artifacts (the `Artifact` and `ArtifactData` tools). An Orca chat has them only with Orca's setting **Claude's Artifact tool** on; without them the SessionStart hook says so, and the board guard (§ Rules) stays off. Set up with `/dev-team:board`; it is on when the project's dev-team section has an `**Owner board:** <url>` line. This file is the canonical home of the rules below.
+Works under either runtime ("the coordinator" below is the orchestrator under both), and needs Python 3.9+. The page runs on the machine the team runs on and opens only there. For one that opens on a phone or can be shared, and only shows, see `workflow/board-claude-ai.md`. Set up with `/dev-team:board`; it is on when the project's dev-team section has an `**Owner board:** on` line. This file is the canonical home of the rules below; `${CLAUDE_PLUGIN_ROOT}/bin/board`, alone, prints its commands and a question's fields.
 
-## Data
+## What keeps itself up to date
 
-A private claude.ai artifact with its own database. The page (`${CLAUDE_PLUGIN_ROOT}/templates/board.html`) only reads; the orchestrator writes, with `ArtifactData`.
+The coordinator writes two things: questions (§ Questions) and times (§ Times). The rest the page works out:
 
-| Path | One document per | Fields |
-|---|---|---|
-| `asks/<id>` | question or approval waiting on the Owner | `ticket`, `question` — one plain sentence: the decision needed and why — `order` |
-| `peers/<id>` | role session: an Orca home, or under the default runtime the role now running | `name` (an Orca home's name, `workflow/orca.md` § Topology), `role`, `doing` (current task, or `Idle`), `order` — under Orca, `peer list --board-json <dir>` writes one file per home, for `ArtifactData` `file_path` |
-| `work/<id>` | piece of work in flight with one owner and at most one PR (§ Work rows); id = ticket ID, feature folder, or `<feature folder>/<task ID>` | `ticket`, `title`, `group`, `group_order`, `peer` (the home or role on it now), `pr`, `repo` (only when not the config's), `state`, `next` |
-| `meta/board` | — | `updated` (ISO time of the last write) |
-| `meta/config` | — | `owner` (how the board names the Owner; default "you"), `ticketUrl` (the ticket ID is appended), `repo` (`owner/name`), `repos` (short names a row's `repo` may use, e.g. `{"mobile": "acme/mobile-app"}`) |
+| On the page | Comes from |
+|---|---|
+| The team, and what each one is doing | the Orca homes and what Orca says of each; without Orca, the roles whose work is moving |
+| Work in flight, and how far each piece is | `<ws>/status.md`'s rows, and the task counts in each `tasks/index.md` |
+| Today | the Owner's answers, the team's reports, and what merged |
+| What the team may do without asking | the Autonomy, Next work and Hours lines |
 
-`state` is one of: `planning` (Requirements through Technical Design), `building`, `review`, `fixing` (review findings or a failed check), `ready` (reviewed, checks green), `owner` (waiting on the Owner — it also has an `asks` row), `blocked`, `queued`, `held` (the Owner's hold — no `asks` row, shown muted), `done`.
+A wrong or stale row is a wrong `<ws>/status.md` row: fix it there. A row sits under **Waiting for you** while it has an open question or its Phase or Blockers name the Owner, and under **On hold** when they say `held by the Owner: <what for>`.
 
-## Work rows
+## Questions
 
-A row is what one owner is doing, so the Owner can see who has which PR and where it stands.
+- **Everything that waits on the Owner goes on the board** the moment it is routed to them: a ✋ gate, a question, a go, something to try. Write it with `board ask`; the reply in the conversation then ends with one line saying how many wait there, in place of the **Waiting on you** list (`workflow/communication.md` § Talking to the Owner).
+- **Write it for someone who has not followed the work.** `question` is one plain sentence. `why` says what people see today, what the choice changes, and what the team recommends and why. The best option comes first, each with its cost or effect in a few words, the time a team of agents needs included. `short` and `gist` are the one-line view.
+- **Show what can be seen.** A choice between designs has a picture of each (`pictures`). Something only the Owner can judge by trying has its `steps`, `"recommend": false`, and "Not right" as the last option, which asks them what they saw.
+- **`holds` names who can't go on** without the answer: those questions come first.
+- **An answer is the Owner's word**, the same as if they had typed it: a go for what the question asked, and nothing beyond it (`workflow/handoffs.md` § Autonomy). Act on it, then `board done <id>`. If they answer in the conversation instead, `board done <id> --answer "<their words>"`; if nobody needs the answer any more, `board done <id> --drop`.
+- **Not now is the Owner's hold.** Write `held by the Owner: <what for>` in the row's Blockers and don't ask again until they bring it up.
+- **A question that changed** is asked again with the same `question`: it replaces the old one.
 
-- **Before tasks exist** (planning, or a ticket with no plan), the feature or ticket is one row.
-- **From the task list on**, each task that has started, or has a PR, is a row of its own: the developer or reviewer on it, its PR, its state. Tasks not started get no row. The feature's own row is dropped while any of its tasks has one, and comes back when none does: a whole-feature review, or tasks waiting for a developer.
-- **A stack** of PRs for one task or ticket is one row per PR, its `next` naming the stack.
-- **`group`** is the feature's name for task rows, so a feature's tasks sit together; ticket work uses the project's own grouping (area, epic or milestone). `group_order` follows the backlog index order.
-- **Sources.** `<ws>/status.md` for features, phases and a feature row's `next`, the feature's `tasks/index.md` for tasks, the PR records (`peer prs`, `gh`) for PR state.
+## How a click reaches the coordinator
+
+Every click is saved first, then passed on: to a chat in Orca as the Owner's message, to a terminal in Orca as a message that wakes it. Where neither works, `board wait` in the background ends at the next click (`board ask` says when it is needed), and so does a running `peer watch`. The guard hooks (`workflow/orca.md` § Guard hooks) list on every prompt what the Owner sent and what is still open, and send the turn back once when it would end with something they sent not handled, or with a **Waiting on you** list the board does not show.
+
+The page also sends whole messages: new work, "do this next", "hold this", a changed setting. Each is the Owner speaking; handle it like any request, then `board done <id>`.
+
+## Times
+
+When the Owner is told a time (`workflow/communication.md` § Talking to the Owner), run `board due <HH:MM> "<what>"` in the background as the wait: the page shows it under Today, and the command ends at that time. Then say it is done, `board done <id>`, or that it is late, `board due <new time> <id>`, again in the background.
 
 ## Rules
 
-- **Same turn as `<ws>/status.md`.** Every status change, dispatch, settlement, and question routed to the Owner updates the board in the same turn — one `ArtifactData` `batch`, including `meta/board.updated`. The Owner trusts the board; a lagging one is worse than none.
-- **Asks come and go at once.** A question or approval for the Owner becomes an `asks` row the moment it is routed to them, and its work row goes to `owner`. The row is deleted in the turn the answer arrives.
-- **Held is the Owner's.** When the Owner says to wait — "leave it until I've looked", or a gate they park — the row goes to `held`, its `asks` row is deleted, `next` says what it waits for, and nobody asks again. Only the Owner takes it out of `held`. The `<ws>/status.md` row says the same in Blockers (`held by the Owner: <what for>`).
-- **Stacked PRs:** a row's `next` names its stack (`merges with #415 and #418`); a lower PR stays `ready` until the whole stack merges together (`<ws>/standards/coding.md` § Stacked PRs).
-- **Done rows** stay `done` until the Owner has seen them, then are deleted — at the latest the next day.
-- **Stamp every write.** After each board write, `${CLAUDE_PLUGIN_ROOT}/bin/peer board-stamp` records that the board matches `<ws>/status.md` and `status-done.md` now. While either has changed since the stamp, the plugin's Stop hook sends the coordinator's turn back once and its prompt hook says so — keeping the board current never depends on remembering. The hook acts in the checkout the stamp came from, and under Orca only in the coordinator's session.
-- **Read cheaply, fix drift.** Read rows with an `ArtifactData` `list` using `out_dir` (files, not context), then `peer board-stamp --rows <dir>`. `${CLAUDE_PLUGIN_ROOT}/bin/board-drift <dir>` prints the work rows whose PR moved on its own — merged, a failed check, marked ready or back to draft — fix only those; a `held` row moves only when its PR merges or closes. Under Orca `peer watch` runs it on that directory each time it wakes. Otherwise run it whenever the coordinator wakes and before answering the Owner on status.
-- **Status drifts too.** Rows with no PR are never checked, and `<ws>/status.md` itself goes stale when a PR merges or an outcome is logged elsewhere. `board-drift --status <ws>/status.md` lists the rows whose PRs (`#123`, `repo#123`, `repo #123`) have all merged or closed, whose task count disagrees with the feature's task index, or whose cells have grown into a log — update or move them before seeding a board, and whenever board-drift runs. Repo names go through `meta/config`'s `repos`, read from the rows the last `peer board-stamp --rows` recorded (or `--config`); a row naming a repo it cannot place is listed as not checked: reword it (`#123`, or `repo#123`).
-- **Only the orchestrator writes.** Roles report through their normal channels; peers never touch the board.
-- **Pre-authorized.** Turning the board on approves these writes; they are not floor actions (`workflow/handoffs.md` § Autonomy). The board stays private unless the Owner shares it, and nothing secret goes on it.
+- **Only the coordinator uses it.** Roles and peers report through their normal channels.
+- **It stays on this machine.** The page answers only to a browser here that opened it with its key, which is in its link: never put the link in a document, a commit or a message to someone else. Nothing secret goes in a question.
+- **Turning it off:** remove the line, then `board down`.

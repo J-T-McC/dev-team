@@ -10,7 +10,8 @@
   peer sleep <home>... | --idle    close idle peers' sessions to free the machine; the next dispatch wakes them
   peer adopt <home> <role> <terminal> [--on <environment>]   make a terminal started outside peer a home
   peer watch [minutes]   wait, at no token cost, for what Orca doesn't tell you: STUCK, LIMIT, SIZE, STALL, a PR change,
-                         a report Orca could not tell you about (MAIL), working hours starting or ending (CLOSED, OPEN;
+                         a report Orca could not tell you about (MAIL), what the Owner clicked on the board when Orca
+                         could not pass it on (BOARD), working hours starting or ending (CLOSED, OPEN;
                          while closed, the time limit never wakes you), or the time limit (default 15); then report
                          status.md drift and Owner-board drift
   peer pending [--full]  peer reports not handled yet, and the id that acknowledges them (exit 1 if any); --full: uncut
@@ -23,7 +24,8 @@
   peer list [--board-json <dir>]   homes, roles, models, worktrees, current task; or Owner-board peers rows as files
   peer team [--create | --rename <home> <name>]   the homes Team setup names, with each one's name; --create makes
                          every home's worktree now (no session until its first task); --rename gives a home a new name
-  peer board-stamp [--rows <dir>]  record that the Owner board matches <ws>/status.md now (workflow/board.md)
+  peer board-stamp [--rows <dir>]  record that a claude.ai Owner board matches <ws>/status.md now
+                         (workflow/board-claude-ai.md)
   peer hook prompt|stop  the coordinator's guard hooks (hooks/coordinator.sh)
 
 Run from a peer's own terminal, only sizes, limits, list, prs and hook work: the rest are the coordinator's.
@@ -1285,10 +1287,11 @@ def pr_events(board):
         h, label = reg["homes"].get(home), pr_label(key, reg)
         seen = "state" in rec
         if board and seen and st["state"] != "OPEN":
-            events.append(f"PR | {label} | {home} | {st['state'].lower()}: update its status row and the board")
+            events.append(f"PR | {label} | {home} | {st['state'].lower()}: update its status row"
+                          + (" and the board" if board_on() else ""))
         elif board and seen and st["draft"] != rec.get("draft"):
-            events.append(f"PR | {label} | {home} | {'back to draft' if st['draft'] else 'marked ready'}: "
-                          "update the board")
+            events.append(f"PR | {label} | {home} | {'back to draft' if st['draft'] else 'marked ready'}: update "
+                          + ("the board" if board_on() else "its status row"))
         rec.update(state=st["state"], draft=st["draft"])
         free = not (h and working(h))
         new = [c for c in st["failed"] if c not in rec.get("failed", [])]
@@ -1368,15 +1371,39 @@ def status_prs(text, repo):
     return keys
 
 
-# --- the Owner board: stamp, guard, drift (workflow/board.md) -------------------------------------------------------
+# --- the Owner board: the page (workflow/board.md), or the claude.ai one's stamp, guard and drift (workflow/board-claude-ai.md) -
 
 def ws_root():
     m = re.search(r"\*\*Workspace:\*\*\s*`([^`]*)`", project_text())
     return ROOT / ((m.group(1) if m else "") or "docs").rstrip("/")
 
 
+def page_on():
+    """The Owner board is the page on this machine (bin/board), which reads the workspace itself."""
+    return bool(re.search(r"\*\*Owner board:\s*(?:\*\*)?\s*on\b", project_text(), re.I))
+
+
 def board_on():
-    return "**Owner board:**" in project_text()
+    """The Owner board is a claude.ai page, whose rows the coordinator writes (workflow/board-claude-ai.md)."""
+    return "**Owner board:**" in project_text() and not page_on()
+
+
+def page(*args, stdin=""):
+    """What bin/board says to this call, or nothing: the board must never stop a hook or a watch."""
+    try:
+        p = subprocess.run([sys.executable, str(PLUGIN / "bin" / "board"), *args], input=stdin, capture_output=True, text=True,
+                           timeout=20, cwd=str(ROOT))
+        return p.stdout.strip() if p.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def page_waits():
+    """Whether the Owner clicked something on the page that Orca could not pass on."""
+    try:
+        return any(x.get("how") == "saved" for x in json.loads((STATE / "board-page.json").read_text())["inbox"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def status_hash():
@@ -1628,7 +1655,7 @@ def hold_lock():
 
 def watch(minutes):
     bind(load())
-    end, limit, board = time.time() + minutes * 60, size_limit(), board_on()
+    end, limit, board = time.time() + minutes * 60, size_limit(), board_on() or page_on()
     flagged_file = STATE / "size-flagged.txt"
     last, since, active = {}, {}, {}
     next_active = next_size = next_pr = 0
@@ -1643,6 +1670,8 @@ def watch(minutes):
         if any(map(untold, msgs)):
             print("MAIL | Orca could not tell you about a report (text typed in your terminal and not sent, or a prompt open):")
             return show(reg, msgs)
+        if page_waits():
+            return print("BOARD | " + page("wait", "0"))
         now = time.time()
         if now >= next_active:
             active = {home: h for home, h in reg["homes"].items() if h.get("dispatch") and not h.get("asleep") and working(h)}
@@ -1719,6 +1748,8 @@ def cmd_hook(argv):
     if peers and not coordinator and (me or term in names(reg)):
         return  # a peer's session, or another session beside the coordinator
     lines = [g for g in [board_guard()] if g]
+    if page_on():
+        lines += [x for x in [page("lines", mode, *(["--coordinator"] if coordinator else []), stdin=json.dumps(hook))] if x]
     if peers and coordinator and reg.get("run"):
         lines += peer_lines(reg, mode)
         is_open, value, flip = hours_now()
@@ -1759,7 +1790,7 @@ def peer_lines(reg, mode):
         lines += ["Peer reports not handled yet:"] + ["  " + describe(who, m) for m in msgs if m not in asks]
     if msgs:
         record_prs(reg, msgs)
-        lines.append(f"Handle each (a question relayed to the Owner counts once it is on your Waiting on you list), then "
+        lines.append(f"Handle each (a question relayed to the Owner counts once it is on the Owner board or your Waiting on you list), then "
                      f"acknowledge: {PLUGIN}/bin/peer ack {msgs[-1]['id']}")
     reason = None if watcher_running() else watch_reason()
     busy_homes = [home for home, h in sorted(reg["homes"].items())
@@ -1793,7 +1824,7 @@ def cmd_list(argv):
     states = {home: home_state(h) for home, h in reg["homes"].items()}
     save(reg)
     if val.get("--board-json"):
-        # One Owner-board peers row per home, for ArtifactData file_path (workflow/board.md § Data).
+        # One Owner-board peers row per home, for ArtifactData file_path (workflow/board-claude-ai.md § Data).
         out = Path(val["--board-json"]) / "peers"
         out.mkdir(parents=True, exist_ok=True)
         ranked = sorted(reg["homes"].items(), key=lambda x: (ROLE_RANK.get(x[1]["role"], 9), x[0]))
