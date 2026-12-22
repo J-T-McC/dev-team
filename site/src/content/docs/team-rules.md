@@ -32,6 +32,8 @@ A task that doesn't need an outside service runs with outbound calls blocked, an
 
 Whoever reports to you answers you first, and a question you ask gets an answer, not an action. Real decisions (product, money, real accounts or people, production) come to you, and work agents can do is done, not asked about. Questions come in the chat, never a pop-up, and stand alone: what a person sees today, what the choice changes, and what the team recommends.
 
+When you're waiting for something, such as a deploy or a build, you're told what time it should be done, and you hear back at that time whether it's done or late. You shouldn't have to ask where it is.
+
 Anything shown to you lists what it adds or removes beyond what you asked, marked as the team's addition. A reply that leaves anything open ends with a numbered **Waiting on you** list, asked again until each item is answered; a peer's news while you're reading gets one short line, not the list again. Your answers reach other roles word for word. When a check needs your hands, you get exact steps.
 
 ## The friction log
