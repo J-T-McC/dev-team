@@ -11,7 +11,7 @@ dev-team/                 workspace root
   status-done.md          finished work, newest first
   triage.md               requests only a person can do
   friction-log.md         what slowed the team down, still open
-  friction-done.md        friction entries that are finished
+  friction-done.md        friction entries that are finished or aged out
   architecture/           ADRs: adr-001-session-storage.md
   backlog/                index.md, archive.md, B001-bulk-import.md
   fixes/                  2026-10-18-login-timeout.md

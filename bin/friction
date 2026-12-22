@@ -1,14 +1,22 @@
 #!/bin/bash
 # The friction log's bookkeeping (workflow/friction.md), so nobody reads the whole log to name or move an entry.
 #
-#   friction id            a new entry's id: the time and four random characters (261209-1432-k4qx), made without
-#                          reading the log, so roles writing at the same moment never share one (`next`: the same)
-#   friction closed        the log's entries whose Changed line is not open, none or nothing: their headings, to review
-#   friction done <id>...  move those entries, whole, to the top of friction-done.md (made from the seed if missing);
-#                          an id, or the number of an entry from before ids (12 or #12). An id written by hand
-#                          (261216-1120-ana:) counts too: the heading's first word, when it starts with the date
+#   friction find <word>...          the entries, open or finished, that match those words, and a blank one to fill in
+#   friction again <id>              it happened again: one more time, last seen today, back in the log if it had left
+#   friction grade <impact> <id>...  set the impact: low, medium or high; low on its third time is medium
+#   friction tidy [--days N]         the maintenance pass: low entries not seen again in 7 days the team worked move to
+#                                    friction-done.md; then what to fix first, and the entries with no impact yet
+#   friction done <id>...            move those entries, whole, to the top of friction-done.md (made from the seed if
+#                                    missing)
+#   friction closed                  the log's entries whose Changed line is not open, none or nothing: their headings
+#   friction id                      a new entry's id: the time and four random characters (261209-1432-k4qx), made
+#                                    without reading the log, so roles writing at once never share one (`next`: the same)
 #
-# The log to list and move is this checkout's, else the main checkout's: a worktree may not hold an uncommitted one.
+# An <id> is an entry's id, or its number from before ids (12 or #12). One written by hand (261216-1120-ana:) counts
+# too: the heading's first word, when it starts with the date. A day the team worked is one with a date in either file,
+# so nothing ages while a project is left alone.
+#
+# The log is this checkout's, else the main checkout's: a worktree may not hold an uncommitted one.
 # Under the Orca runtime it is the main checkout's first: that is the live one, and a peer's worktree holds an old copy
 # when the workspace is committed. (orca.yaml's sharedDirectories can't help there: it takes only gitignored folders.)
 PLUGIN=$(cd "$(dirname "$0")/.." && pwd)
@@ -25,7 +33,7 @@ done
 [ -n "$dir" ] || { echo "no friction-log.md in this project's workspace" >&2; exit 2; }
 
 exec python3 - "$PLUGIN/seeds/friction-done.md" "$dir" "$@" <<'EOF'
-import re, secrets, sys, time
+import fcntl, re, secrets, sys, time
 
 seed, d, args = sys.argv[1], sys.argv[2], sys.argv[3:]
 LOG, DONE = f"{d}/friction-log.md", f"{d}/friction-done.md"
@@ -79,46 +87,237 @@ def join(head, parts):
     return out
 
 
-def is_open(lines):
-    for line in lines:
-        m = re.match(r"\s*(?:-\s*)?\*\*Changed?:?\*\*:?\s*(.*)", line, re.I)
+LEVELS = ("high", "medium", "low")
+CHANGED, TIMES = "Changed?", "Times|How many times"  # as entries have spelled them
+FIELDS = (TIMES, "What happened", "Area", "Cost", "Cause", CHANGED)
+DATE = r"20\d\d-\d\d-\d\d"
+TODAY = time.strftime("%Y-%m-%d")
+
+
+def field(lines, name):
+    """(index, text) of an entry's "- **Name:** text" line, or (None, "")."""
+    for i, line in enumerate(lines):
+        m = re.match(rf"\s*(?:-\s*)?\*\*(?:{name}):?\*\*:?\s*(.*)", line, re.I)
         if m:
-            return re.match(r"(open|none|not yet|nothing)\b", m.group(1).strip().lower()) is not None
-    return True
+            return i, m.group(1).strip()
+    return None, ""
 
 
-cmd = args[0] if args else ""
-if cmd in ("id", "next") and len(args) == 1:
-    print(time.strftime("%y%m%d-%H%M-") + "".join(secrets.choice(CHARS) for _ in range(4)))
-elif cmd == "closed":
-    for n, lines in split(read(LOG))[1]:
-        if n is not None and not is_open(lines):
+def put(lines, name, pattern, text, before=()):
+    """Set that line, or add it: before the first of those fields, else at the end."""
+    i, _ = field(lines, pattern)
+    if i is not None:
+        lines[i] = f"- **{name}:** {text}"
+        return
+    while not lines[-1].strip():
+        lines.pop()
+    at = [j for j in (field(lines, b)[0] for b in before) if j is not None]
+    lines.insert(min(at, default=len(lines)), f"- **{name}:** {text}")
+
+
+def is_open(lines):
+    i, text = field(lines, CHANGED)
+    return i is None or re.match(r"(open|none|not yet|nothing)\b", text.lower()) is not None
+
+
+def impact(lines):
+    m = re.match(r"(high|medium|low)\b", field(lines, "Impact")[1].lower())
+    return m and m.group(1)
+
+
+def times(lines):
+    m = re.match(r"\d+", field(lines, TIMES)[1])
+    return int(m.group()) if m else 1
+
+
+def seen(k, lines):
+    """(first, last) day, "" when unknown: from the Times line, else the id's date and the dates in the entry's text."""
+    m = re.match(rf"\d+, (last )?({DATE})(?: to ({DATE}))?", field(lines, TIMES)[1])
+    if m:
+        return "" if m.group(1) else m.group(2), m.group(3) or m.group(2)
+    days = sorted(d for d in re.findall(rf"\b{DATE}\b", "\n".join(lines)) if d <= TODAY)
+    if k.isdigit():
+        return (days[0], days[-1]) if days else ("", "")
+    first = f"20{k[:2]}-{k[2:4]}-{k[4:6]}"
+    return first, max([first] + days)
+
+
+def row(k, lines, where=""):
+    title = re.sub(r"^## \S+\s*(?:[—–:-]\s+)?", "", lines[0])
+    return (f"  {where}{impact(lines) or 'no impact':<9}  {times(lines)}x  last {seen(k, lines)[1] or 'unknown':<10}"
+            f"  {label(k)}  {title[:110]}")
+
+
+def both():
+    texts = read(LOG), read(DONE)
+    return texts, split(texts[0]), split(texts[1] or read(seed))
+
+
+def change(edit):
+    """Write what edit(log entries, done entries) returns, and print what it says. Roles append as they go, so only when
+    neither file changed while this ran. The file that gains entries goes first: a stop leaves a copy, never a loss."""
+    with open(LOG) as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for _ in range(3):
+            texts, (head, log), (done_head, done) = both()
+            log2, done2, said = edit(log, done)
+            if (read(LOG), read(DONE)) != texts:
+                continue
+            files = [(LOG, join(head, log2), texts[0])]
+            if done2 is not done:
+                files.insert(len(log2) > len(log), (DONE, join(done_head, done2), texts[1]))
+            for path, text, was in files:
+                if text != was:
+                    with open(path, "w") as f:
+                        f.write(text)
+            print(said)
+            return
+    sys.exit("the friction files kept changing; nothing changed: try again")
+
+
+def named(keys, parts, where="friction-log.md"):
+    """The entries those keys name; stops when one is missing, or two entries share one."""
+    missing = keys - {k for k, _ in parts}
+    if missing:
+        sys.exit(f"not in {where}: {', '.join(map(label, sorted(missing, key=age)))}; nothing changed")
+    twice = sorted((n for n in keys if sum(k == n for k, _ in parts) > 1), key=age)
+    if twice:
+        sys.exit(f"more than one entry is {', '.join(map(label, twice))}: give all but one a new id "
+                 "(`friction id`), then try again; nothing changed")
+    return [p for p in parts if p[0] in keys]
+
+
+def new_id():
+    return time.strftime("%y%m%d-%H%M-") + "".join(secrets.choice(CHARS) for _ in range(4))
+
+
+def find(words):
+    words = list(dict.fromkeys(" ".join(words).lower().split()))
+    _, (_, log), (_, done) = both()
+    hits = []
+    for where, parts in (("open  ", log), ("done  ", done)):
+        for k, lines in parts:
+            title, text = lines[0].lower(), "\n".join(lines).lower()
+            t, n = sum(w in title for w in words), sum(w in text for w in words)
+            if k and (n == len(words) or (t and 2 * n >= len(words))):
+                hits.append((n, t, seen(k, lines)[1], row(k, lines, where)))
+    hits.sort(reverse=True)
+    if hits:
+        print("Is it one of these? Then `friction again <id>`, and a line in the entry only for what is new this time.")
+        print("\n".join(h[3] for h in hits[:8]))
+        if len(hits) > 8:
+            print(f"  … and {len(hits) - 8} more: add a word")
+    print(("\nIf not, add" if hits else "No entry matches those words. Add") + f""" this at the end of {LOG}:
+
+## {new_id()} — <what went wrong>
+- **Impact:** <low, medium or high>
+- **Times:** 1, {TODAY}
+- **What happened:**
+- **Area:**
+- **Cost:**
+- **Cause:**
+- **Changed:** open
+
+low: a few minutes or steps; leave out Area, Cost, Cause and Changed. medium: work redone, or half an hour or more.
+high: it reached the Owner, or it did harm or nearly did. A mistake its own check caught (a review finding, a failing
+test) is not friction until the same kind comes back.""")
+
+
+def again(k):
+    def edit(log, done):
+        back = k not in {n for n, _ in log}
+        entry = named({k}, done if back else log, "either friction file")[0]
+        lines, n, first = entry[1], times(entry[1]) + 1, seen(*entry)[0]
+        note = re.sub(rf"^\d+(?:, (?:last )?{DATE}(?: to {DATE})?)?", "", field(lines, TIMES)[1])
+        note = f". {note}" if note and note[0] not in " .,;:" else note
+        put(lines, "Times", TIMES, f"{n}, {f'{first} to' if first else 'last'} {TODAY}{note}", FIELDS)
+        said = f"{label(k)}: {n} times"
+        if impact(lines) == "low" and n > 2:
+            put(lines, "Impact", "Impact", "medium")
+            said += ", so now medium: add its Area, Cost and Cause if it has none"
+        elif impact(lines):
+            said += f", {impact(lines)}. Did this time cost more? `friction grade medium|high {k}`"
+        else:
+            said += f". It has no impact yet: `friction grade low|medium|high {k}`"
+        if back:
+            was = field(lines, CHANGED)[1]
+            m = re.match(rf"aged out {DATE}\. Was: (.*)", was)
+            put(lines, "Changed", CHANGED, m.group(1) if m else f"open again {TODAY}. Was: {was}")
+            log, done = log + [entry], [p for p in done if p is not entry]
+            said += "\nBack in friction-log.md" + ("." if m else ": what was changed did not stop it.")
+        return log, done, said
+    change(edit)
+
+
+def grade(level, keys):
+    def edit(log, done):
+        said = []
+        for k, lines in named(keys, log):
+            to = "medium" if level == "low" and times(lines) > 2 else level
+            put(lines, "Impact", "Impact", to, FIELDS)
+            said.append(f"{label(k)} {to}" + (f" (seen {times(lines)} times)" if to != level else ""))
+        return log, done, "graded " + ", ".join(said)
+    change(edit)
+
+
+def tidy(limit):
+    def edit(log, done):
+        ours = [p for p in log + done if p[0]]
+        days = {d for p in ours for d in seen(*p) if d} | {TODAY}
+        oldest_id = min((seen(*p)[0] for p in ours if not p[0].isdigit()), default=TODAY)
+        out = []
+        for entry in log:
+            k, lines = entry
+            if k and is_open(lines) and impact(lines) == "low" and times(lines) < 3:
+                last = seen(k, lines)[1] or oldest_id  # a numbered entry is older than the first id
+                if sum(d > last for d in days) > limit:
+                    put(lines, "Changed", CHANGED, f"aged out {TODAY}. Was: {field(lines, CHANGED)[1] or 'open'}")
+                    out.append(entry)
+        out.sort(key=lambda p: age(p[0]), reverse=True)
+        gone = {id(p) for p in out}  # not by key: two entries from before ids can share a number
+        log = [p for p in log if id(p) not in gone]
+        live = [p for p in log if p[0] and is_open(p[1])]
+        ranked = sorted((p for p in live if impact(p[1])), key=lambda p: seen(*p)[1], reverse=True)
+        ranked.sort(key=lambda p: (LEVELS.index(impact(p[1])), -times(p[1])))
+        counts = ", ".join(f"{sum(impact(lines) == level for _, lines in live)} {level}" for level in LEVELS)
+        said = [f"Moved to friction-done.md, low and not seen again in {limit} days the team worked: "
+                + (", ".join(label(k) for k, _ in out) or "none"),
+                f"\nOpen: {counts}. The first to fix:", *(row(*p) for p in ranked[:10])]
+        bare = [p for p in live if not impact(p[1])]
+        if bare:
+            said.append(f"\nNo impact yet: {len(bare)}. Grade these (`friction grade low|medium|high <id>...`), then run tidy again:")
+            said += [f"{row(*p)}\n      cost: {field(p[1], 'Cost')[1][:160] or 'not given'}" for p in bare[:40]]
+        return log, out + done if out else done, "\n".join(said)
+    change(edit)
+
+
+def finish(keys):
+    def edit(log, done):
+        moving = sorted(named(keys, log), key=lambda p: age(p[0]), reverse=True)  # newest first
+        return ([p for p in log if p[0] not in keys], moving + done,
+                f"moved {', '.join(label(k) for k, _ in reversed(moving))} to friction-done.md")
+    change(edit)
+
+
+cmd, rest = (args[0], args[1:]) if args else ("", [])
+ids = [ARG.match(a) for a in (rest[1:] if cmd == "grade" else rest)]
+keys = {key(m) for m in ids} if ids and all(ids) else set()
+if cmd in ("id", "next") and not rest:
+    print(new_id())
+elif cmd == "closed" and not rest:
+    for k, lines in split(read(LOG))[1]:
+        if k is not None and not is_open(lines):
             print(lines[0])
-elif cmd == "done" and len(args) > 1 and all(ARG.match(a) for a in args[1:]):
-    want = {key(ARG.match(a)) for a in args[1:]}
-    for _ in range(3):  # roles append as they go: write only if the log did not change while this ran
-        text = read(LOG)
-        head, parts = split(text)
-        moving = [p for p in parts if p[0] in want]
-        missing = want - {n for n, _ in moving}
-        if missing:
-            sys.exit(f"not in friction-log.md: {', '.join(map(label, sorted(missing, key=age)))}; nothing moved")
-        twice = sorted({n for n, _ in moving if sum(k == n for k, _ in parts) > 1}, key=age)
-        if twice:
-            sys.exit(f"more than one entry is {', '.join(map(label, twice))}: give all but one a new id "
-                     "(`friction id`), then move it; nothing moved")
-        done_head, done_parts = split(read(DONE) or read(seed))
-        moving.sort(key=lambda p: age(p[0]), reverse=True)  # newest first
-        if read(LOG) != text:
-            continue
-        with open(DONE, "w") as f:  # the done file first: a stop between the writes leaves a copy, never a loss
-            f.write(join(done_head, moving + done_parts))
-        with open(LOG, "w") as f:
-            f.write(join(head, [p for p in parts if p[0] not in want]))
-        print(f"moved {', '.join(label(k) for k, _ in reversed(moving))} to friction-done.md")
-        break
-    else:
-        sys.exit("friction-log.md kept changing; nothing moved: try again")
+elif cmd == "find" and rest:
+    find(rest)
+elif cmd == "again" and len(keys) == 1:
+    again(*keys)
+elif cmd == "grade" and rest and rest[0] in LEVELS and keys:
+    grade(rest[0], keys)
+elif cmd == "tidy" and (not rest or (len(rest) == 2 and rest[0] == "--days" and rest[1].isdigit())):
+    tidy(int(rest[1]) if rest else 7)
+elif cmd == "done" and keys:
+    finish(keys)
 else:
-    sys.exit("usage: friction id | closed | done <id>...")
+    sys.exit("usage: friction find <word>... | again <id> | grade low|medium|high <id>... | tidy [--days N] | done <id>... | closed | id")
 EOF

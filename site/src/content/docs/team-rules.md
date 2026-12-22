@@ -42,7 +42,13 @@ Approving a feature doesn't ship it. When you ask for a deploy or a store build,
 
 ## The friction log
 
-Any role that's slowed down or sent the wrong way logs it in `friction-log.md`, and every report ends with `Friction: none` or what was logged. Between features the orchestrator changes the workflow to stop the entry that stands out, and brings you any change to files every agent loads, such as `CLAUDE.md`, first. Finished entries move to `friction-done.md`, so the log agents read stays short. Token burns are measured with `/dev-team:audit` ([what it checks](/dev-team/costs/#the-audit)).
+Any role that's slowed down or sent the wrong way logs it in `friction-log.md`, and every report ends with `Friction: none` or what was logged. Each entry has how often it happened, the first and last day, and a best guess at its impact:
+
+- **High:** it reached you, or it did harm or nearly did. Fixed first, and never ages out.
+- **Medium:** work was redone, or half an hour or more was lost. Stays until it's fixed.
+- **Low:** a few minutes. The third time makes it medium. If it doesn't come back in seven days the team worked, it leaves the log.
+
+Between features the orchestrator changes the workflow to stop what costs the most, and brings you any change to files every agent loads, such as `CLAUDE.md`, first. Entries that are finished or aged out move to `friction-done.md`. If one happens again, it comes back with its count. Token burns are measured with `/dev-team:audit` ([what it checks](/dev-team/costs/#the-audit)).
 
 ## The retro
 
