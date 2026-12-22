@@ -94,6 +94,8 @@ ok "done twice says so"                         '[[ $OUT == "q6 is not on the bo
 run up; URL=$OUT; PORT=${URL#http://127.0.0.1:}; PORT=${PORT%%/*}
 ok "up: a link on this machine, with a key"     '[[ $URL =~ ^http://127\.0\.0\.1:[0-9]+/\?k=.{20,}$ ]]'
 run up;  ok "up again: the same page"           '[ "$OUT" = "$URL" ]'
+OUT=$(ORCA_TERMINAL_HANDLE=term_dt-dev-1 ORCA_STRUCTURED_SESSION= "$BOARD" asks; ORCA_TERMINAL_HANDLE=term_dt-dev-1 ORCA_STRUCTURED_SESSION= "$BOARD" done q1 2>&1); RC=$?
+ok "a peer can't use it, or get the clicks"     '[ $RC = 2 ] && [[ $OUT == *"the board is the coordinator'"'"'s"* ]] && grep -q "\"chat\": \"chat-1\"" .git/dev-team/board-page.json'
 OUT=$(http GET "/${URL#*/?}" "" Cookie:); OUT=$(http GET "/?k=${URL#*k=}" "" Cookie:)
 ok "the link trades its key for a cookie"       '[[ $OUT == 303* && $OUT == *"HttpOnly; SameSite=Lax"* && $OUT == *"Location: /"$'"'\n'"'* ]]'
 OUT=$(http GET /)
@@ -193,4 +195,9 @@ if [ -z "$CH" ]; then echo "skip the page in a browser: no Chrome found (set CHR
   ok "the page draws the question and its answers" '[[ $DOM == *"<h1 class=\"\">Release 2.8 to all customers?</h1>"* && $DOM == *"Release now"* && $DOM == *"class=\"pup\""* && $DOM == *"<title>(2) solo board</title>"* ]]'
 fi
 run down; ok "down: stopped" '[[ $OUT == "the page is stopped"* ]] && ! curl -s -m 2 "$URL" > /dev/null'
+# After a restart the recorded process numbers can belong to anything: never stop one that isn't the board.
+sleep 60 & OTHER=$!
+python3 -c 'import json,sys;p=".git/dev-team/board-page-server.json";d=json.load(open(p));d["pid"]=int(sys.argv[1]);json.dump(d,open(p,"w"));p=p.replace("-server","");d=json.load(open(p));d["waiter"]=int(sys.argv[1]);json.dump(d,open(p,"w"))' $OTHER
+run up; ok "a reused process number is left alone" '[[ $OUT == http* ]] && kill -0 $OTHER && [ "$(json "v[\"listening\"]")" = "" ]'
+run down; kill $OTHER 2>/dev/null
 exit $fail

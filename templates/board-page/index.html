@@ -110,11 +110,11 @@ designer:{c:['#ffa9c6','#8f1348','#c2185b'],p:[['<path d="M50 6c9 0 15 6 17 12 7
 reviewer:{c:['#bfe28a','#3f6a14','#4f8a17'],p:[['<path d="M42 12q8-11 16 0l37 78q5 20-10 20H15Q0 110 5 90z"/>',40,60,60],['<path d="M50 9 95 52v58H5V52z"/>',37,63,58]]},
 orchestrator:{c:['#cbb8ff','#4a35a0','#5b3cc4'],p:[['<path d="M7 110V37a21.5 21.5 0 0143-3 21.5 21.5 0 0143 3v73z"/>',29,71,42]]},
 owner:{c:['#d8d2dd','#4b4453','#6d6476'],p:[['<path d="M6 110V52a44 44 0 0188 0v58z"/>',36,64,48]]}};
-const tone=r=>`light-dark(${R[r].c[2]},${R[r].c[0]})`;
+const role=r=>R[r]?r:'orchestrator',tone=r=>`light-dark(${R[role(r)].c[2]},${R[role(r)].c[0]})`;
 const svg=(cls,inner)=>{const i=document.createElement('i');i.innerHTML=`<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">${inner}</svg>`;return i.firstChild};
 // The eyes say it: looking at you, looking down at work, or shut. An outline is a role with nobody on it yet.
-const face=(r,v,s)=>{const f=R[r]||R.orchestrator,[d,l,m,y]=f.p[(v||0)%f.p.length];return svg('face',`<g style="fill:${tone(R[r]?r:'orchestrator')}">${d}</g>`+(s=='rest'?`<g stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"><path d="M${l-8} ${y}q8 7 16 0M${m-8} ${y}q8 7 16 0"/></g>`:`<g fill="#fff"><ellipse cx="${l}" cy="${y}" rx="10" ry="12"/><ellipse cx="${m}" cy="${y}" rx="10" ry="12"/></g><g class="pup" fill="#1f1a24" ${s=='work'?'transform="translate(3 5)"':''}><circle cx="${l}" cy="${y}" r="5.5"/><circle cx="${m}" cy="${y}" r="5.5"/></g>`))};
-const ghost=r=>svg('face ghost',`<g style="--c:${tone(r)}">${R[r].p[0][0]}<path d="M10 96H90"/></g>`);
+const face=(r,v,s)=>{const f=R[role(r)],[d,l,m,y]=f.p[(v||0)%f.p.length];return svg('face',`<g style="fill:${tone(r)}">${d}</g>`+(s=='rest'?`<g stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"><path d="M${l-8} ${y}q8 7 16 0M${m-8} ${y}q8 7 16 0"/></g>`:`<g fill="#fff"><ellipse cx="${l}" cy="${y}" rx="10" ry="12"/><ellipse cx="${m}" cy="${y}" rx="10" ry="12"/></g><g class="pup" fill="#1f1a24" ${s=='work'?'transform="translate(3 5)"':''}><circle cx="${l}" cy="${y}" r="5.5"/><circle cx="${m}" cy="${y}" r="5.5"/></g>`))};
+const ghost=r=>svg('face ghost',`<g style="--c:${tone(r)}">${R[role(r)].p[0][0]}<path d="M10 96H90"/></g>`);
 
 let S=null,asks=[],view='ask',cur=null,list=false,own=false,more=false,row=null,open=null,heldOpen=false,day=false,pending=null,timer=null,last=null,misses=0,stamp='',fresh=0;
 const who=i=>S.people.find(p=>p.id==i)||{id:i,name:'The team',role:'orchestrator',word:'coordinator',state:'rest'};
@@ -154,7 +154,7 @@ function ask(){const a=asks[at()];
  if(!a){const w=S.work.filter(w=>w.group=='you');return[el('h1',{},'Nothing needs you.'),el('p',{class:'say soft'},nextUp()),w.length>0&&el('p',{class:'say soft'},`The status table has ${w.length==1?'one piece of work':w.length+' pieces of work'} waiting for you without a question here.`),w.length>0&&el('button',{class:'link',on:()=>go('all')},'See the dashboard')]}
  cur=a.id;const p=who(a.who),text=el('textarea',{id:'own',rows:3,'aria-label':'Your answer',placeholder:a.recommend?'Your answer, in your own words':'What did you see?'}),done=el('button',{class:'do',on:()=>settle(a,'Answered',{kind:'answer',text:text.value.trim()})},'Send');done.disabled=true;text.oninput=()=>done.disabled=!text.value.trim();
  const turned=last!=a.id,w=S.work.find(w=>w.id==a.work||w.ticket&&w.ticket==a.work),rest=[...a.details,...(a.work?[['Work',w&&w.title!=a.work?`${w.title} (${a.work})`:a.work]]:[]),...(a.holds.length?[['Waiting on it',a.holds.map(h=>who(h).name).join(', ')]]:[])];last=a.id;$('view').classList.toggle('turn',turned);
- return[el('div',{class:'ask',style:`--field:light-dark(${R[p.role].c[0]},${R[p.role].c[1]})`},
+ return[el('div',{class:'ask',style:`--field:light-dark(${R[role(p.role)].c[0]},${R[role(p.role)].c[1]})`},
   el('div',{class:'left'},
    el('div',{class:'count'},el('button',{class:'link','data-k':'list','aria-expanded':list,on:()=>{list=!list;draw()}},asks.length>1?`${at()+1} of ${asks.length}`:'Last one'),el('button',{class:'link',on:()=>later(a)},'Not now')),
    list&&el('div',{class:'jump'},asks.map(q=>el('button',{'aria-current':q==a,on:()=>focusOn(q)},faceOf(who(q.who),'you'),el('span',{},q.short),el('span',{class:'soft s'},age(q.at))))),

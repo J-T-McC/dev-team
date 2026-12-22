@@ -64,7 +64,7 @@ Makes heavy jobs take turns on the machine.
 | `board asks` | the questions still open, and what you sent that isn't handled yet |
 | `board done <id>... [--answer <words> \| --drop]` | a question, message or time is handled; `--answer` when you answered in the conversation, `--drop` when nobody needs it any more |
 | `board due <HH:MM> <what>` | shows when something you're waiting for should be done, and waits until then |
-| `board wait [minutes]` | waits for your next click, where Orca can't wake the team (default 240 minutes) |
+| `board wait [minutes]` | waits for your next click, where Orca can't wake the team (default 110 minutes) |
 | `board json` | what the page shows, as JSON |
 | `board-drift <dir> [owner/repo] [--config <file>]` | lists a claude.ai Owner board's rows whose PR has moved on (exit 1 if any) |
 | `board-drift --status <ws>/status.md [--config <file>] [--features <dir>] [--no-prs]` | lists `status.md` rows whose PRs (`#123`, `repo#123`, `repo #123`) have all merged or closed, whose task count disagrees with the feature's task index, or whose cells have grown into a log; `--no-prs` skips the PR lookups. Repo names go through the board config's `repos` map; a row naming a repo it can't place is listed as not checked, to reword |

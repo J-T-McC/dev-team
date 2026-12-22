@@ -35,10 +35,10 @@ The page also sends whole messages: new work, "do this next", "hold this", a cha
 
 ## Times
 
-When the Owner is told a time (`workflow/communication.md` § Talking to the Owner), run `board due <HH:MM> "<what>"` in the background as the wait: the page shows it under Today, and the command ends at that time. Then say it is done, `board done <id>`, or that it is late, `board due <new time> <id>`, again in the background.
+When the Owner is told a time (`workflow/communication.md` § Talking to the Owner), run `board due <HH:MM> "<what>"` in the background as the wait, with the Bash tool's longest `timeout`: the page shows it under Today, and the command ends at that time (or says to go on waiting, when it is hours away). Then say it is done, `board done <id>`, or that it is late, `board due <new time> <id>`, again in the background.
 
 ## Rules
 
-- **Only the coordinator uses it.** Roles and peers report through their normal channels.
+- **Only the coordinator uses it.** Roles and peers report through their normal channels, and `board` refuses a peer's terminal.
 - **It stays on this machine.** The page answers only to a browser here that opened it with its key, which is in its link: never put the link in a document, a commit or a message to someone else. Nothing secret goes in a question.
 - **Turning it off:** remove the line, then `board down`.

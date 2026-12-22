@@ -9,7 +9,7 @@
                          conversation, --drop when nobody needs it any more), a message (m4), or an expected time (d2)
   board due <HH:MM> <what>   say when something the Owner waits for should be done, and wait until then: run it in the
                          background, and it ends at that time. <what> can be a d-id: the same thing, at a new time
-  board wait [minutes]   wait in the background for the Owner's next click (default 240), where Orca can't wake you
+  board wait [minutes]   wait in the background for the Owner's next click (default 110), where Orca can't wake you
   board json             what the page shows, as JSON
 
 A question, as JSON:
@@ -115,6 +115,12 @@ def new_id(d, letter):
     return f"{letter}{d['n']}"
 
 
+def a_peer():
+    """Whether this session is one of the team's Orca peers: they report to the coordinator, and never use the board."""
+    term = os.environ.get("ORCA_TERMINAL_HANDLE")
+    return bool(term) and any(h.get("terminal") == term for h in (read(STATE / "peers.json").get("homes") or {}).values())
+
+
 def me_now(session=None):
     chat = os.environ.get("ORCA_STRUCTURED_SESSION") == "1"
     return {"session": session or os.environ.get("CLAUDE_CODE_SESSION_ID"),
@@ -136,6 +142,10 @@ def is_me(d, session=None):
 
 # --- what the coordinator puts on it --------------------------------------------------------------------------------
 
+LONGEST = 110 * 60  # Claude Code stops a background command after two hours at most
+GO_ON = "in the background, with the Bash tool's longest timeout (7200000)"
+
+
 def one_line(v, name, most, need=False):
     v = " ".join(str(v or "").split())
     if need and not v:
@@ -145,7 +155,7 @@ def one_line(v, name, most, need=False):
     return v
 
 
-def in_project(name, value, kinds):
+def a_file(name, value, kinds):
     f = (Path.cwd() / value).resolve() if not os.path.isabs(value) else Path(value).resolve()
     if not f.is_file():
         die(f'"{name}": no file {value}')
@@ -191,9 +201,9 @@ def cmd_ask(argv):
         caption, eq, f = p.partition("=")
         if not eq:
             die('"pictures" are written "caption = file"')
-        a["pictures"].append({"caption": one_line(caption, "pictures", 40, True), "file": in_project("pictures", f.strip(), PICTURES)})
+        a["pictures"].append({"caption": one_line(caption, "pictures", 40, True), "file": a_file("pictures", f.strip(), PICTURES)})
     where = one_line(q.get("open"), "open", 500)
-    a["open"] = where if not where or re.match(r"https?://", where) else in_project("open", where, OPENS)
+    a["open"] = where if not where or re.match(r"https?://", where) else a_file("open", where, OPENS)
     with change() as d:
         listen(d)
         same = next((x for x in d["asks"] if x["status"] == "open" and x["question"] == a["question"]), None)
@@ -205,9 +215,9 @@ def cmd_ask(argv):
 def keep_waiting(d):
     """Outside Orca nothing can wake a conversation but a background command that ends."""
     me = d["listener"]
-    if me.get("chat") or me.get("terminal") or alive(d.get("waiter")) or not any(a["status"] == "open" for a in d["asks"]):
+    if me.get("chat") or me.get("terminal") or running(d.get("waiter"), "board", "wait") or not any(a["status"] == "open" for a in d["asks"]):
         return ""
-    return f"\nNothing here can wake you when the Owner clicks: run `{PLUGIN}/bin/board wait` in the background."
+    return f"\nNothing here can wake you when the Owner clicks: run `{PLUGIN}/bin/board wait` {GO_ON}."
 
 
 def cmd_asks(argv):
@@ -258,11 +268,15 @@ def cmd_due(argv):
         listen(d)
         old = next((x for x in d["due"] if what in (x["id"], x["what"])), None)
         item = {"id": old["id"] if old else new_id(d, "d"), "at": at.timestamp(), "what": old["what"] if old else what}
-        if old:
+        if old and (old.get("was") or old["at"] != item["at"]):
             item["was"] = old.get("was") or old["at"]
         d["due"] = [x for x in d["due"] if x is not old] + [item]
     print(f"{item['id']} is on the board for {clock(item['at'])}", flush=True)
+    stop_at = time.time() + LONGEST
     while time.time() < item["at"]:
+        if time.time() > stop_at:
+            return print(f"NOT YET | {item['what']} is due at {clock(item['at'])}: go on waiting with `{PLUGIN}/bin/board due "
+                         f"{datetime.fromtimestamp(item['at']):%H:%M} {item['id']}`, {GO_ON}")
         time.sleep(min(2, max(0, item["at"] - time.time())))
         mine = next((x for x in read()["due"] if x["id"] == item["id"]), None)
         if not mine or mine["at"] != item["at"]:
@@ -331,7 +345,7 @@ def cmd_lines(argv):
 
 
 def cmd_wait(argv):
-    end = time.time() + float(argv[0] if argv else 240) * 60
+    end = time.time() + (float(argv[0]) * 60 if argv else LONGEST)
     with change() as d:
         listen(d)
         d["waiter"] = os.getpid()
@@ -345,7 +359,9 @@ def cmd_wait(argv):
         if time.time() >= end:
             break
         time.sleep(1)
-    print("nothing from the board")
+    with change() as d:
+        d["waiter"] = None
+    print("nothing from the board" + keep_waiting(d))
 
 
 # --- what the page shows --------------------------------------------------------------------------------------------
@@ -585,12 +601,13 @@ def repo_name():
     return m.group(1) if m else ""
 
 
-def alive(pid):
+def running(pid, *words):
+    """Whether that process is still the one recorded: after a restart its number can belong to anything."""
     try:
-        os.kill(int(pid), 0)
-        return True
+        line = subprocess.run(["ps", "-o", "command=", "-p", str(int(pid))], capture_output=True, text=True).stdout
     except (OSError, TypeError, ValueError):
         return False
+    return int(pid) > 0 and all(re.search(rf"(?:^|[\s/]){w}(?:\s|$)", line) for w in words)
 
 
 def listening(d, agents):
@@ -598,7 +615,7 @@ def listening(d, agents):
     me = d["listener"]
     if me.get("chat") and any(me["chat"] in str(a.get("orcaSessionId")) for a in agents):
         return "chat"
-    if alive(d.get("waiter")) or alive((read_text(STATE / "watch.pid") or "").strip()):
+    if running(d.get("waiter"), "board", "wait") or running(read_text(STATE / "watch.pid").strip(), "peer", "watch"):
         return "watch"
     return "terminal" if me.get("terminal") and agents else ""
 
@@ -838,7 +855,7 @@ def code():
 def answers(info):
     try:
         with socket.create_connection(("127.0.0.1", info.get("port") or 0), timeout=1):
-            return alive(info.get("pid"))
+            return running(info.get("pid"), "board", "serve")
     except OSError:
         return False
 
@@ -879,18 +896,12 @@ def up(from_hook=False):
         die(f"the page did not start; {STATE / 'board-page.log'} says: {read_text(STATE / 'board-page.log')[-400:] or 'nothing'}", 1)
 
 
-def a_peer():
-    """Whether this session is one of the team's Orca peers: they report to the coordinator, and never use the board."""
-    term = os.environ.get("ORCA_TERMINAL_HANDLE")
-    return bool(term) and any(h.get("terminal") == term for h in (read(STATE / "peers.json").get("homes") or {}).values())
-
-
 def link(info):
     return f"http://127.0.0.1:{info['port']}/?k={info['key']}"
 
 
 def stop(info):
-    if alive(info.get("pid")):
+    if running(info.get("pid"), "board", "serve"):
         os.kill(info["pid"], signal.SIGTERM)
         for _ in range(30):
             if not answers(info):
@@ -931,6 +942,8 @@ CMDS = {"open": cmd_open, "up": cmd_up, "down": cmd_down, "ask": cmd_ask, "asks"
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in CMDS:
         die(__doc__)
+    if sys.argv[1] in ("open", "up", "ask", "done", "due", "wait") and "--hook" not in sys.argv and a_peer():
+        die("the board is the coordinator's: send it what the Owner should see or decide, in your report or with `ask`")
     try:
         CMDS[sys.argv[1]](sys.argv[2:])
     except KeyboardInterrupt:
