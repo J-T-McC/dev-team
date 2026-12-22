@@ -58,7 +58,7 @@ Whoever reports to the Owner — the orchestrator, the coordinator under Orca, o
 
 ## Plain language
 
-Everything a role writes — artifacts, notes, questions, summaries, commit messages — is read by people and re-read by agents. Neither needs padding.
+Everything a role writes — artifacts, notes, questions, summaries, commit messages — is read by people and re-read by agents. Neither needs padding. The product's own text (labels, messages, help, marketing, story) is not covered: it follows the product's voice (`<ws>/standards/design.md` § Craft bar), which plain rules would flatten.
 
 - Short sentences, common words. Say what was done or what is needed, then stop.
 - No filler ("it is important to note"), no hedging, no restating the question or the upstream doc.

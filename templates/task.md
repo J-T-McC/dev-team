@@ -3,6 +3,7 @@
 - **Plan section:** <the plan section this task implements>
 - **Dependencies:** <task IDs, or "none">
 - **Files:** <files created or modified>
+- **Skills:** <project skills to open before starting, by name, such as its testing skill; otherwise delete>
 - **Effort:** <xhigh, and why: only when the task leaves its hard part open; otherwise delete>
 
 ## Acceptance Criteria

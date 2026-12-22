@@ -9,7 +9,7 @@
 - Accessible by construction: semantic elements, visible text as the accessible name, focus order, contrast — explicit labels only where nothing visible names a control.
 
 ## Craft bar (active)
-- A clear point of view beats a safe default: the design should stand out next to a generic version of itself.
+- A clear point of view beats a safe default: nothing from the Designer's Avoid list (plugin `skills/designer/SKILL.md`) without a reason. What this project avoids besides: _open_.
 - No copy that explains what the design already makes obvious — no labels restating button text, no helper text for self-evident fields.
 - Empty, loading, and error states get the same care as the happy path.
 - Brand voice, and references the team admires: _open_.
