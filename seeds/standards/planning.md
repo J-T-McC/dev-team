@@ -31,6 +31,11 @@ How the Product Manager picks the next item when the project's Next work is `ste
 - **Small before large** at the same priority, so something finishes every day or so.
 - Each pick gets one line of why, in the PM's report.
 
+## Stakeholders
+Who depends on this product besides the people who use it: whoever runs, sells, supports, pays for or reports on it, and a client's own admins. The Product Manager keeps the list and checks each brief and PRD against it. Nobody: write `none`.
+
+_Open — one row each: who, what they need, and where they look (an internal tool, a dashboard and what feeds it, a report, an alert, a page in the product)._
+
 ## Agent limits (active)
 What agents in this project cannot do; the Product Manager checks every request against it before triage, and any role that hits one mid-work stops and marks the feature blocked on the Owner.
 - Anything on the autonomy floor: deploys and releases outside the repo, payments, deleting or migrating existing data, security-sensitive changes the Owner has not signed.

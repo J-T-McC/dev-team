@@ -14,6 +14,13 @@
 ## Precedent and neighbours *(UI or user-flow work — delete otherwise)*
 <Where this already exists — another platform, an older screen — flow by flow, with what each screen offers first. Then the features that share its screens or data, and how a user moves between them. The Designer marks each line.>
 
+## Stakeholders *(delete when the project has none, or this touches none of them)*
+<Besides the users: `<ws>/standards/planning.md` § Stakeholders. One line each, only what applies.>
+- **People:** <who needs to see, do or be told something, and where they look>
+- **Data:** <the reports, exports and integrations that read what this changes, and which would break or go quietly wrong>
+- **Money:** <what it costs to run, and who pays>
+- **Success:** <how the team will know it is used and working>
+
 ## Acceptance Criteria
 <Testable statements a Reviewer can verify. Required.>
 
