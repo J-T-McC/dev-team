@@ -16,6 +16,7 @@ description: The slash commands, the skills, and the scripts the roles and the c
 | `/dev-team:board` | sets up or refreshes the Owner board ([Owner board](/dev-team/board/)) |
 | `/dev-team:orca [recommended \| "change"]` | sets up or changes the Orca runtime; `recommended` applies the [recommended setup](/dev-team/orca-recommended/) |
 | `/dev-team:audit [days]` | looks back over the team's sessions from the last N days (default 7) to measure what each role's calls, reading files, and loading them at start cost, then trims the bloat you approve ([What it costs](/dev-team/costs/#the-audit)) |
+| `/dev-team:retro [days]` | reads what you typed to the team in the last N days (default 7), finds what you had to chase, repeat or correct, and changes what caused it ([The retro](/dev-team/team-rules/#the-retro)) |
 
 ## Scripts
 
@@ -54,7 +55,7 @@ Makes heavy jobs take turns on the machine.
 | `slot run <label> [--prio N] [--pool <name>] -- <command>` | waits for a free slot, runs the command, frees the slot when it ends. Lower `--prio` goes first (default 5; the critical path takes 1) |
 | `slot status` | who holds a slot and who waits, in every pool |
 
-### Board, setup, sync and audit
+### Board, setup, sync, audit and retro
 
 | Command | What it does |
 |---|---|
@@ -66,6 +67,7 @@ Makes heavy jobs take turns on the machine.
 | `seed-drift [project-dir]` | what the plugin's seeds have that the project's copies lack (used by `/dev-team:sync`) |
 | `migrate-layout [--apply]` | moves a type-first workspace into feature folders; a dry run without `--apply` |
 | `token-audit [--days N] [--top N] [project-dir]` | what the project's sessions spent in the last N days (default 7): calls, context, and compactions by reader; the tool schemas and MCP servers every call carries; reading files, by file and by reader; plus what every session loads and the documents over the size limit (used by `/dev-team:audit`) |
+| `retro [--days N] [--around "MM-DD HH:MM"]... [project-dir]` | how many messages you typed in the last N days (default 7) and the N before, what got finished, then the messages; `--around` shows what the team had said just before one (used by `/dev-team:retro`) |
 
 ### Check-in triggers
 

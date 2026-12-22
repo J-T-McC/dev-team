@@ -27,6 +27,13 @@ Trigger checks shipped with the plugin: `has-work` (docs changed since its last 
 - **Job:** Triage new tickets assigned to the Owner: decide agent, split, or human first (`<ws>/standards/planning.md` § Agent limits); log human-only ones in `<ws>/triage.md`; route the rest per `<ws>/standards/tickets.md`, file backlog items, set priority.
 - **May:** flag only
 
+## retro (off)
+- **Schedule:** weekly 16:00, Fridays
+- **Role:** orchestrator
+- **Runs when:** has-work
+- **Job:** Run the retro (the plugin's `commands/retro.md`) over the last 7 days: what the Owner had to chase, repeat or correct, and the changes that stop it.
+- **May:** make the changes that are the coordinator's own; flag the rest
+
 ## Tuning log
 
 | Date | Change | Why |

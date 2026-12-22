@@ -13,7 +13,7 @@ A [Claude Code](https://code.claude.com) plugin that runs feature work the way a
 
 Run both inside your project and pick **Install for you, in this repo only (local scope)**. User scope would load the plugin into every session in every project. Then ask Claude to `set up dev-team in this project` ([Get started](https://j-t-mcc.github.io/dev-team/getting-started/)).
 
-You need macOS or Linux (WSL on Windows) and git. Orca, the Owner board, check-ins and the audit also need Python 3.9+, and Orca (1.4.280 or newer) and the board need the GitHub CLI (`gh`).
+You need macOS or Linux (WSL on Windows) and git. Orca, the Owner board, check-ins, the audit and the retro also need Python 3.9+, and Orca (1.4.280 or newer) and the board need the GitHub CLI (`gh`).
 
 ## How it works
 
@@ -68,9 +68,9 @@ Validate with `claude plugin validate .` and run `tests/*.sh`.
 | Path | What | Updated by the plugin |
 |---|---|---|
 | `agents/`, `skills/` | The six roles (the orchestrator is skill-only), the setup skill and the investigate skill | yes |
-| `commands/` | `/dev-team:sync`, `tickets`, `checkins`, `board`, `orca` and `audit` | yes |
+| `commands/` | `/dev-team:sync`, `tickets`, `checkins`, `board`, `orca`, `audit` and `retro` | yes |
 | `templates/`, `workflow/` | Document templates; the pipeline, handoff and communication rules | yes |
-| `bin/` | Check-in triggers and the coordinator lock; `peer` and `slot` for the Orca runtime; `board-drift` for the Owner board; `seed-drift` and `migrate-layout` for sync; `token-audit` for the audit | yes |
+| `bin/` | Check-in triggers and the coordinator lock; `peer` and `slot` for the Orca runtime; `board-drift` for the Owner board; `seed-drift` and `migrate-layout` for sync; `token-audit` for the audit; `retro` for the retro | yes |
 | `hooks/` | Session start; the coordinator's guard hooks; the Stop hook that commits an uncommitted workspace; the edit hook that flags a workspace document past the size limit | yes |
 | `seeds/` | Files setup and sync copy into a project | no: the project owns its copy |
 | `examples/` | A worked workspace, the Owner board's sample data and screenshots, and an Orca screenshot | yes |
