@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""retro [--days N] [--around "MM-DD HH:MM"]... [project-dir] — what the Owner had to type to the team (commands/retro.md).
+
+Scans this project's Claude Code transcripts (~/.claude/projects/: the main checkout's folder and each git worktree's)
+from the last N days (default 7) and prints:
+  - the numbers, beside the same number of days before: messages the Owner typed and on how many days, features and
+    fixes finished (<ws>/status-done.md), friction entries logged;
+  - every message the Owner typed, oldest first: local time, the peer home it went to if not the coordinator, the words.
+    Long ones are cut and pasted blocks left out. Orca's notes, peers' reports, dispatches, commands and Claude Code's
+    own prompts are not the Owner's.
+--around prints the conversation at that moment instead: what the team last said before the message, and what followed.
+Give it several times to look at several moments in one run.
+"""
+import argparse, importlib.machinery, importlib.util, json, os, re, sys, time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+sys.dont_write_bytecode = True  # this folder is the plugin's, or a copy in the project's git folder
+HERE = Path(__file__).resolve().parent
+_loader = importlib.machinery.SourceFileLoader("token_audit", str(HERE / "token-audit"))
+audit = importlib.util.module_from_spec(importlib.util.spec_from_loader("token_audit", _loader))
+_loader.exec_module(audit)
+
+CUT = 250  # characters of one message
+NOT_TYPED = re.compile(
+    r"\s*(?:<(?!pasted_content)|\[Request interrupted|You have \d+ orchestration message|─{3,}|From: TERM_"
+    r"|This session is being continued|Please carry out this task from my Orca coordinator|You are working inside Orca"
+    r"|You are the dev-team |=== TASK)")
+PASTED = re.compile(r"<pasted_content\b[^>]*>.*?</pasted_content[^>]*>", re.S)
+ROW = re.compile(r"^\|.*?(\d{4}-\d{2}-\d{2}).*\|\s*$")
+ENTRY = re.compile(r"^## (\d{6})-[\w-]+", re.M)
+
+
+def local(stamp):
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
+
+
+def entries(top, since, team=False):
+    """(time, home or None, "owner" | "team", text) of the Owner's messages in the project's sessions since then, once
+    each; the team's own words too when asked."""
+    marks = [f'"type":{sp}"{k}"' for sp in ("", " ") for k in (("user", "assistant") if team else ("user",))]
+    a = audit.Audit(top, 1)
+    seen, out = set(), []
+    for d, w in a.folders():
+        home = None if str(w) == str(top) else Path(w).name
+        for f in d.glob("*.jsonl"):
+            if f.stat().st_mtime < since.timestamp():
+                continue
+            for line in f.open(errors="ignore"):
+                if not any(m in line for m in marks):
+                    continue
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                kind, stamp = e.get("type"), e.get("timestamp")
+                if kind != "user" and not (team and kind == "assistant"):
+                    continue
+                if not stamp or e.get("isSidechain") or e.get("isMeta"):
+                    continue
+                c = (e.get("message") or {}).get("content")
+                if isinstance(c, list):
+                    if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in c):
+                        continue
+                    c = "\n".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
+                if not isinstance(c, str) or not c.strip():
+                    continue
+                if kind == "user":
+                    if e.get("isCompactSummary") or (e.get("origin") or {}).get("kind", "human") != "human" \
+                            or NOT_TYPED.match(c):
+                        continue
+                    c = PASTED.sub("[pasted]", c)
+                when, text = local(stamp), re.sub(r"\s+", " ", c).strip()
+                key = (kind, stamp[:16], text)  # a resumed session repeats its messages
+                if when < since or key in seen:
+                    continue
+                seen.add(key)
+                out.append((when, home, "owner" if kind == "user" else "team", text))
+    return sorted(out, key=lambda x: x[0])
+
+
+def finished(top, ws, start, end):
+    """Rows of status-done.md (features and fixes) dated in [start, end)."""
+    f = top / ws / "status-done.md"
+    days = [m.group(1) for m in map(ROW.match, f.read_text(errors="ignore").splitlines()) if m] if f.is_file() else []
+    return sum(start.strftime("%Y-%m-%d") < d <= end.strftime("%Y-%m-%d") for d in days)
+
+
+def friction(top, ws, start, end):
+    """Friction entries, open or finished, whose id is dated in [start, end). Ones from before ids have no date."""
+    days = [d for n in ("friction-log.md", "friction-done.md") if (top / ws / n).is_file()
+            for d in ENTRY.findall((top / ws / n).read_text(errors="ignore"))]
+    return sum(start.strftime("%y%m%d") < d <= end.strftime("%y%m%d") for d in days)
+
+
+def cut(text, n=CUT):
+    return text if len(text) <= n else text[:n].rstrip() + f" … [{len(text) - n} more characters]"
+
+
+def when_of(moment):
+    now = datetime.now()
+    m = re.fullmatch(r"(?:(\d{4})-)?(\d\d)-(\d\d)[ T](\d\d):(\d\d)", moment.strip())
+    if not m:
+        sys.exit('--around wants "MM-DD HH:MM", as the list prints it')
+    y, *rest = m.groups()
+    at = datetime(int(y or now.year), *map(int, rest))
+    return at.replace(year=at.year - 1) if not y and at > now + timedelta(days=1) else at
+
+
+def around(top, moments):
+    ats = [when_of(m) for m in moments]
+    rows, found = entries(top, min(ats) - timedelta(hours=12), team=True), 0
+    for at in ats:
+        hits = [r for r in rows if r[2] == "owner" and at <= r[0] < at + timedelta(minutes=1)]
+        found += bool(hits)
+        print(f"== {at:%m-%d %H:%M}" + ("" if hits else ": the Owner typed nothing then"))
+        for home in dict.fromkeys(r[1] for r in hits):
+            same = [r for r in rows if r[1] == home]
+            there = [i for i, r in enumerate(same) if r in hits]
+            for when, _, who, text in same[max(0, there[0] - 4):there[-1] + 4]:
+                print(f"{when:%m-%d %H:%M} {'OWNER' if who == 'owner' else home or 'team'}: {cut(text, 700)}")
+    return 0 if found else 1
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("project", nargs="?", default=".")
+    ap.add_argument("--days", type=int, default=7)
+    ap.add_argument("--around", action="append", metavar='"MM-DD HH:MM"')
+    a = ap.parse_args()
+    listed = audit.git(a.project, "worktree", "list", "--porcelain").splitlines()
+    top = Path(listed[0][9:] if listed else a.project).resolve()  # the main checkout, from any worktree
+    if a.around:
+        return around(top, a.around)
+    ws, now = audit.workspace(top), datetime.now()
+    mid, start = now - timedelta(days=a.days), now - timedelta(days=2 * a.days)
+    typed = [r for r in entries(top, start) if r[2] == "owner"]
+    this = [r for r in typed if r[0] >= mid]
+    print(f"The Owner and the team, last {a.days} days (the {a.days} before)")
+    days = [len({r[0].date() for r in part}) for part in (this, [r for r in typed if r[0] < mid])]
+    for label, n, before in (("messages the Owner typed", len(this), len(typed) - len(this)),
+                             ("days they typed any", *days),
+                             ("features and fixes finished, by status-done.md", finished(top, ws, mid, now), finished(top, ws, start, mid)),
+                             ("friction entries logged", friction(top, ws, mid, now), friction(top, ws, start, mid))):
+        print(f"  {n:>5} ({before})  {label}")
+    print("\nWhat the Owner typed")
+    if not this:
+        print("  nothing")
+    for when, home, _, text in this:
+        print(f"{when:%m-%d %H:%M}{' [' + home + ']' if home else ''} {cut(text)}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

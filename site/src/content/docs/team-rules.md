@@ -40,4 +40,12 @@ Anything shown to you lists what it adds or removes beyond what you asked, marke
 
 Any role that's slowed down or sent the wrong way logs it in `friction-log.md`, and every report ends with `Friction: none` or what was logged. Between features the orchestrator changes the workflow to stop the entry that stands out, and brings you any change to files every agent loads, such as `CLAUDE.md`, first. Finished entries move to `friction-done.md`, so the log agents read stays short. Token burns are measured with `/dev-team:audit` ([what it checks](/dev-team/costs/#the-audit)).
 
+## The retro
+
+`/dev-team:retro` looks back over a week of what you typed to the team. It finds what you shouldn't have had to: asking where something is, saying a thing twice, correcting the same mistake. Then it looks at what the team had said just before, to find the cause.
+
+You get a report of about ten lines: what got finished, how many messages it took next to the week before, whether last week's changes worked, and at most three new ones. The team makes the small ones itself and asks you about the rest. It reads the sessions stored on this machine, in your own Claude Code session, and shares them with nobody else.
+
+Run it whenever you like, or turn on the weekly [check-in](/dev-team/checkins/).
+
 Full rules: [handoffs](https://github.com/J-T-McC/dev-team/blob/main/workflow/handoffs.md), [communication](https://github.com/J-T-McC/dev-team/blob/main/workflow/communication.md), [friction](https://github.com/J-T-McC/dev-team/blob/main/workflow/friction.md).

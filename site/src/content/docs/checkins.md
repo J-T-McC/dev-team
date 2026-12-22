@@ -3,13 +3,14 @@ title: Check-ins
 description: Scheduled Orca runs that keep work moving without you prompting, and cost nothing when there's nothing to do.
 ---
 
-Check-ins are Orca automations that run a role on a schedule, so work keeps moving while you're away. They need the [Orca runtime](/dev-team/orca/). Three come set up:
+Check-ins are Orca automations that run a role on a schedule, so work keeps moving while you're away. They need the [Orca runtime](/dev-team/orca/). Four come set up:
 
 | Check-in | When | Role | Job |
 |---|---|---|---|
 | advance | every 30 minutes | orchestrator | dispatches whatever is ready in each feature in flight |
 | stalled | hourly | orchestrator | re-dispatches failed tasks, reports sessions that aren't responding |
 | groom | weekdays at 09:00 (off at first; hourly when the team [works through tickets](/dev-team/autonomy/#what-the-team-works-on)) | product-manager | triages new tickets assigned to you |
+| retro | Fridays at 16:00 (off at first) | orchestrator | runs the [weekly retro](/dev-team/team-rules/#the-retro) |
 
 ## Set them up
 
