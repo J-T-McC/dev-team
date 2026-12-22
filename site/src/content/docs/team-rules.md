@@ -36,6 +36,10 @@ When you're waiting for something, such as a deploy or a build, you're told what
 
 Anything shown to you lists what it adds or removes beyond what you asked, marked as the team's addition. A reply that leaves anything open ends with a numbered **Waiting on you** list, asked again until each item is answered; a peer's news while you're reading gets one short line, not the list again. Your answers reach other roles word for word. When a check needs your hands, you get exact steps.
 
+## Going live
+
+Approving a feature doesn't ship it. When you ask for a deploy or a store build, the team follows your project's release checklist, and writes one during the first release if there isn't any. It covers what has to change along with the code, such as store screenshots and descriptions, help pages, settings, or a server the app needs. You get the whole list, with your own steps marked, before anything reaches people. Asking for the release is your go: the team stops only for a step that's yours or a problem it finds.
+
 ## The friction log
 
 Any role that's slowed down or sent the wrong way logs it in `friction-log.md`, and every report ends with `Friction: none` or what was logged. Between features the orchestrator changes the workflow to stop the entry that stands out, and brings you any change to files every agent loads, such as `CLAUDE.md`, first. Finished entries move to `friction-done.md`, so the log agents read stays short. Token burns are measured with `/dev-team:audit` ([what it checks](/dev-team/costs/#the-audit)).

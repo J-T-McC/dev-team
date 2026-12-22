@@ -54,6 +54,12 @@ How involved the Project Owner is, set per project by one line in the project `C
 - **Surface what was decided without the Owner.** When a feature reaches Done at any level below *supervised*, the Orchestrator's report lists, in a few lines, every decision the Owner did not sign for that feature: brief or PRD Assumptions, major decisions made by a role, and gates the level delegated. The audit trail is useless if nobody reads it.
 - Autonomy never removes a gate, the independent review, or a role boundary — it only changes who signs. Fewer Owner checkpoints raise the bar on **Assume mistakes** below.
 
+## Going live
+
+The release gate marks a feature Done and ships nothing. Getting it to the people who use it (a deploy, a store build, a published package) comes after, on the Owner's go (§ Autonomy, the floor).
+
+Every release follows a checklist in the repo: the project's own release document or, where it has none, one written during the first release and named in the release script. It starts from what people will see differently since the last release and asks what else has to change with it, besides the code: store pictures and texts, help pages, settings, the server an app needs. The Owner gets the whole list, with what is theirs marked, before anything reaches people. Asking for the release was their go: don't ask again, and stop only for a step that is theirs or a problem the list turned up.
+
 ## Next work
 
 Whether the team starts something new without being asked, and where it comes from: one line in the dev-team section, `Next work: owner | product | tickets | steered`. No line means **owner**. It is separate from the autonomy level, which decides who signs each gate; change either any time.
