@@ -12,7 +12,7 @@ A role is a set of rules, not a separate program: a skill, `dev-team:<role>`, an
 | designer | UI work only: one committed concept, mockups of the key screens, and a spec of flows, states, components, interactions and accessibility |
 | principal-engineer | owns technical design: the plan, ADRs (architecture decision records) for significant decisions, and the task list |
 | senior-developer | builds one task at a time, with tests, and takes fast-path bugs and chores |
-| reviewer | the independent check: compares the change with the acceptance criteria, plan, design spec and standards, rates each finding by severity, and recommends a decision |
+| reviewer | the independent check: compares the change with the acceptance criteria, plan, design spec and standards, [uses it like a person would](/dev-team/trying-it/), rates each finding by severity, and recommends a decision |
 
 Each document they write, and what it's for: [Workspace](/dev-team/workspace/#what-each-document-is-for).
 

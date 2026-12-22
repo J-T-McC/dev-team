@@ -18,7 +18,7 @@ dev-team/                 workspace root
   standards/  stack/
   features/               (can live anywhere)
     user-auth/            brief.md or prd.md, discovery.md, design.md, mockups/,
-                          plan.md, tasks/, questions/, review.md
+                          plan.md, tasks/, questions/, review.md, owner-test.md
 ```
 
 ## What each document is for
@@ -34,6 +34,7 @@ dev-team/                 workspace root
 | Tasks (`tasks/`) | principal-engineer; the senior-developer adds completion notes | One buildable step each, with its own acceptance criteria and tests. |
 | Question (`questions/`) | the role that's stuck; the owning role answers | A gap asked and answered in writing instead of guessed at. |
 | Review (`review.md`) | reviewer | Findings against the acceptance criteria, plan and standards, with a recommended decision. |
+| Owner test (`owner-test.md`) | orchestrator | What you said while [trying the feature](/dev-team/trying-it/), and where each point went. |
 | Fix record (`fixes/`) | senior-developer | A bug or chore: what broke, why, and the fix. |
 | Backlog item (`backlog/`) | product-manager, principal-engineer or senior-developer; the product-manager orders them | Work deferred for later: scope cuts, tech debt, known bugs. |
 | Status (`status.md`, `status-done.md`) | orchestrator | Each piece of work in flight: its phase, who has it, blockers and gates passed. Finished work moves to `status-done.md`. |

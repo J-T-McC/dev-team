@@ -66,7 +66,7 @@ export default defineConfig({
         { label: 'Start here', items: ['getting-started', 'updating'] },
         {
           label: 'How it works',
-          items: ['pipeline', 'roles', 'autonomy', 'workspace', 'team-rules', 'costs'],
+          items: ['pipeline', 'roles', 'trying-it', 'autonomy', 'workspace', 'team-rules', 'costs'],
         },
         { label: 'Optional', items: ['orca', 'orca-recommended', 'board', 'tickets', 'checkins'] },
         { label: 'Reference', items: ['reference/settings', 'reference/commands'] },

@@ -41,7 +41,7 @@ Only these parts differ from how the plugin works by default:
 
 - Each home has its own worktree, and a new home needs your yes.
 - Developers start each task on a new branch from the default branch, one PR per ticket to start. The product manager, designer and lead engineer never branch, and their worktrees move to the latest default branch before each task.
-- The reviewer is read-only and tests the reviewed commit in its own worktree.
+- The reviewer runs and uses the reviewed commit in its own worktree, and never touches the developer's branch.
 - PRs stay drafts until the reviewer approves. Peers never merge.
 - While working, peers test only what changed, then the related suites. The full suite runs when the coordinator says.
 - Tests never call paid services, new services and installs need your yes unless the stack names them, and production is read only when an action depends on it.
