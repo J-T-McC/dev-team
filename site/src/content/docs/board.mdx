@@ -9,12 +9,21 @@ import focusDark from '../../../../examples/board/focus-dark.png';
 import boardLight from '../../../../examples/board/board-light.png';
 import boardDark from '../../../../examples/board/board-dark.png';
 
-Once several roles run at once, the conversation moves too fast to follow, and questions get lost in it. The Owner board gives them a page of their own. **Focus** shows one question at a time: who asks, why it matters, what they recommend, and buttons to answer.
+Once several roles run at once, the conversation moves too fast to follow, and questions get lost in it. The Owner board gives them a page of their own. If the coordinator asks for a decision only in the conversation, the plugin tells it to put the question here too. **Focus** shows one question at a time: who asks, why it matters, what they recommend, and buttons to answer.
 
 <div class="screenshot">
   <Image class="only-light" src={focusLight} alt="Focus view with sample data: a question from Nils, the lead engineer, asks how long to keep a deleted invoice, with a recommended answer of 90 days and two others." />
   <Image class="only-dark" src={focusDark} alt="The same question in dark mode." />
 </div>
+
+You shouldn't have to remember the work, or go looking for it, to answer. Beside what people see today and what your choice changes, a question can carry:
+
+- a picture of each design, when you're choosing between them
+- links to the documents, mockups and pages behind it
+- steps, when it's something to try yourself
+- **More detail**: where it came from and what was decided before, its ticket, and who's waiting on your answer
+
+If one still doesn't make sense, say so in **Answer in your own words**. The team explains it and asks again.
 
 **Dashboard** shows everything: who waits for you, who's working and who's resting, every open question with its recommended answer, what happened today and what's due, and the work in flight.
 
