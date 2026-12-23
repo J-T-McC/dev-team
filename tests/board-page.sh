@@ -64,7 +64,7 @@ cat >> docs/status.md <<'ROWS'
 | APP-306 Imports | Part 1: PR | reviewer | second look | the test server is down | — | — |
 | APP-307 Wes and the pilot | Pilot week, day 3 of 5 | senior-developer | read the numbers | — | — | — |
 | APP-308 Long one | Waits for the other team to finish | senior-developer | carry on | n/a | — | — |
-| APP-309 Answers no | Implementation | senior-developer | carry on | No | — | — |
+| APP-309 Answers no | Implementation | senior-developer | carry on | No blockers. | — | — |
 | APP-310 Two vendors | Implementation | senior-developer | carry on | none of the vendors replied | — | — |
 | [Old links](features/old-links/prd.md) | Implementation | senior-developer | fix [the redirect](https://example.com) | parked by Sam | — | — |
 ROWS
