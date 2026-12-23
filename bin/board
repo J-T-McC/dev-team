@@ -20,17 +20,22 @@ A question, as JSON:
   {"from": "dt-designer",            a home, a name, or a role; left out: you, the coordinator
    "work": "APP-219",                its ticket or feature folder, as <ws>/status.md names it
    "question": "Which setup checklist should new customers see?",
-   "why": ["What people see today, and what the choice changes.", "What the team recommends, and why."],
+   "situation": "A new customer signs in and lands on an empty invoice list. 4 in 10 never send an invoice.",
+                                     what someone does or sees, and what happens then; the first thing the Owner reads
+   "why": ["Every new customer sees it first, so the look is yours to pick.",    why it needs the Owner
+           "Cleo would pick the bar: it stays in sight and fits a phone."],       what the team recommends, and the reason
    "options": ["The bar | on every page", "The side panel | no room on a phone"],    label | cost or effect, best first
-   "short": "Which setup checklist?", "gist": "Three designs. Cleo would pick the bar.",    for the one-line view
+   "short": "Which setup checklist?",    the question in a few words, for the lists
    "holds": ["dt-dev-2"],            who can't go on until it is answered
    "pictures": ["The bar = docs/features/setup/mockups/bar.png"],    caption = file
    "recommend": false,               only the Owner can judge it: no answer is marked as the team's
-   "details": {"Where it came from": "Support: 4 in 10 new customers never send an invoice."},    behind "More detail"
+   "details": {"Change it later": "Easy: the steps stay the same."},    rarely needed: up to three facts behind "More detail".
+                                     What could change the answer goes in "why"
    "open": ["The designs = docs/features/setup/mockups/index.html", "The brief = docs/features/setup/brief.md"]}
                                      name = a file in the project, or a link; up to five
-Only question, why and options are needed; add whatever else the Owner would have to look up or remember. Keep each to a
-glance, in characters: question 160, short 90, gist 120, an answer 60 and its note 60, each "why" paragraph 400.
+Write it for someone who comes from other work and has never heard of this: they read it once, and choose or open a link.
+More text is not more context. Needed: question, situation, why, options. In characters: question, situation and each of
+the two lines of "why" 160, short 90, an answer 60 and its note 60, a detail 200. Too long: cut it, and link the document.
 
 Something to try, as JSON:
   {"from": "dt-reviewer-1", "work": "APP-226", "title": "Offline drafts", "minutes": 6,
@@ -176,12 +181,12 @@ LONGEST = 110 * 60  # Claude Code stops a background command after two hours at 
 GO_ON = "in the background, with the Bash tool's longest timeout (7200000)"
 
 
-def one_line(v, name, most, need=False):
+def one_line(v, name, most, need=False, hint="so it reads at a glance"):
     v = " ".join(str(v or "").split())
     if need and not v:
         die(f'"{name}" is missing')
     if len(v) > most:
-        die(f'"{name}" is {len(v)} characters; keep it under {most}, so it reads at a glance')
+        die(f'"{name}" is {len(v)} characters; keep it under {most}, {hint}')
     return v
 
 
@@ -267,21 +272,29 @@ def links(values):
     return out
 
 
+CUT = "with only what they need to choose. Cut the rest, or link the document that has it (\"open\"); don't move it to another field"
+
+
 def cmd_ask(argv):
     if argv:
         die("board ask reads a question as JSON from stdin; `board` alone shows the fields")
-    q = given("a question", "from work question why options short gist holds pictures steps details recommend open")
+    q = given("a question", "from work question situation why options short gist holds pictures steps details recommend open")
     if q.get("steps"):
         die("steps are for something the Owner tries, and that goes under Testing: `board test`")
     a = {"question": one_line(q.get("question"), "question", 160, True), "work": one_line(q.get("work"), "work", 120),
          "from": one_line(q.get("from") or "orchestrator", "from", 40), "recommend": q.get("recommend", True) is not False}
     a["short"] = one_line(q.get("short"), "short", 90) or a["question"]
-    a["why"] = [one_line(w, "why", 400, True) for w in listed(q, "why")]
+    if not q.get("situation"):
+        die('"situation" is missing: what someone does or sees, and what happens then, for a reader who has never heard of this. '
+            '"Someone deletes an invoice by mistake, and can\'t get it back." The Owner reads it first, and it replaces "gist"')
+    if q.get("gist"):
+        die('"gist" is not shown any more: "situation" is the line in the list too')
+    a["gist"] = one_line(q["situation"], "situation", 160, True, CUT)  # by the name that older pages know
+    a["why"] = [one_line(w, "why", 160, True, CUT) for w in listed(q, "why")]
     if not a["why"]:
-        die('"why" is missing: what a person sees today, what the choice changes, and what you recommend')
-    if len(a["why"]) > 3:
-        die('"why" takes at most three short paragraphs; the rest goes in "details"')
-    a["gist"] = one_line(q.get("gist"), "gist", 120)
+        die('"why" is missing: why it needs the Owner, then what you recommend and the reason')
+    if len(a["why"]) > 2:
+        die(f'"why" takes two short lines: why it needs the Owner, then what you recommend and the reason. Two are enough, {CUT}')
     a["options"] = []
     for o in listed(q, "options"):
         label, _, note = o.partition("|") if isinstance(o, str) else (o.get("label"), "", o.get("note"))
@@ -290,7 +303,9 @@ def cmd_ask(argv):
         die('"options" takes two to four answers, the one you recommend first')
     a["holds"] = [one_line(h, "holds", 40) for h in listed(q, "holds")]
     a["steps"] = []  # the page still draws the ones a question had before Testing
-    a["details"] = [[one_line(k, "details", 40), one_line(v, "details", 300)] for k, v in (q.get("details") or {}).items()]
+    a["details"] = [[one_line(k, "details", 40), one_line(v, "details", 200)] for k, v in (q.get("details") or {}).items()]
+    if len(a["details"]) > 3:
+        die('"details" takes up to three, and most questions need none. Link the document that has the rest ("open")')
     a["pictures"] = []
     for p in listed(q, "pictures"):
         caption, eq, f = p.partition("=")
