@@ -15,7 +15,7 @@ The coordinator writes two things: questions (§ Questions) and times (§ Times)
 | Today | the Owner's answers, the team's reports, and what merged |
 | What the team may do without asking | the Autonomy, Next work and Hours lines |
 
-A wrong or stale row is a wrong `<ws>/status.md` row: fix it there. A row sits under **Waiting for you** while it has an open question or its Phase or Blockers name the Owner, and under **On hold** when they say `held by the Owner: <what for>`.
+A wrong or stale row is a wrong `<ws>/status.md` row: fix it there. A row sits under **Waiting for you** while it has an open question or its Phase or Blockers name the Owner, under **On hold** when they say `held by the Owner: <what for>`, and under **Blocked** when Blockers name anything else. Its step (Planning, Building, In review, Fixing) comes from the Phase; Review with a Next that starts with `fix` is Fixing.
 
 ## Questions
 

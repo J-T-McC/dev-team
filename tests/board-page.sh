@@ -59,6 +59,13 @@ cat >> docs/status.md <<'ROWS'
 | APP-301 Pay by link | Technical Design | Owner | reads the plan | — | — | — |
 | app-tidy | Review | orchestrator | merge #77 | — | — | — |
 | APP-302, APP-303 Two tickets at once | Review | reviewer | second look | — | — | — |
+| APP-304 Exports | Review: two findings | senior-developer | fix both, then a second look | none | — | — |
+| APP-305 Labels | Implementation | senior-developer | print them | none; the Owner chose the paper | — | — |
+| APP-306 Imports | Part 1: PR | reviewer | second look | the test server is down | — | — |
+| APP-307 Wes and the pilot | Pilot week, day 3 of 5 | senior-developer | read the numbers | — | — | — |
+| APP-308 Long one | Waits for the other team to finish | senior-developer | carry on | n/a | — | — |
+| APP-309 Answers no | Implementation | senior-developer | carry on | No blockers. | — | — |
+| APP-310 Two vendors | Implementation | senior-developer | carry on | none of the vendors replied | — | — |
 | [Old links](features/old-links/prd.md) | Implementation | senior-developer | fix [the redirect](https://example.com) | parked by Sam | — | — |
 ROWS
 git config user.name "Sam Reed"
@@ -66,6 +73,12 @@ ok "a count in the phase, a name in the role"   '[ "$(json "w[\"APP-300\"][\"tit
 ok "the Owner's turn, without a question"       '[ "$(json "w[\"APP-301\"][\"group\"], w[\"APP-301\"][\"role\"]")" = "('"'you', 'owner'"')" ]'
 ok "reviewed and about to merge: ready"         '[ "$(json "w[\"app-tidy\"][\"group\"], w[\"app-tidy\"][\"title\"]")" = "('"'ready', 'App tidy'"')" ]'
 ok "two tickets on a row; a link in a cell"     '[ "$(json "w[\"APP-302\"][\"title\"], w[\"APP-302\"][\"group\"], [x[\"note\"] for x in v[\"work\"] if x[\"title\"]==\"Old links\"]")" = "('"'Two tickets at once', 'idle', ['parked by Sam']"')" ]'
+ok "how far: planning, building, in review"      '[ "$(json "[w[k][\"step\"] for k in (\"APP-237\", \"APP-235\", \"APP-228\", \"APP-302\")]")" = "['"'Planning', 'Building', 'In review', 'In review'"']" ]'
+ok "a review with something to fix: fixing"     '[ "$(json "w[\"APP-304\"][\"step\"], w[\"APP-304\"][\"group\"]")" = "('"'Fixing', 'idle'"')" ]'
+ok "ready and not started need no step"         '[ "$(json "[w[k][\"step\"] for k in (\"APP-222\", \"APP-233\")]")" = "['"'', ''"']" ]'
+ok "blocked, and by what"                       '[ "$(json "[(w[k][\"group\"], w[k][\"step\"], w[k][\"note\"][:12]) for k in (\"APP-224\", \"APP-306\")]")" = "['"('blocked', 'Building', 'the card com'), ('blocked', 'In review', 'the test ser')"']" ]'
+ok "blockers that say none block nothing"       '[ "$(json "w[\"APP-305\"][\"group\"], w[\"APP-305\"][\"blockers\"], [w[k][\"group\"] for k in (\"APP-308\", \"APP-309\", \"APP-310\")]")" = "('"'idle', '', ['idle', 'idle', 'blocked']"')" ]'
+ok "other phases: their own words, if short"    '[ "$(json "[w[k][\"step\"] for k in (\"APP-226\", \"APP-307\", \"APP-308\")]")" = "['"'Owner testing', 'Pilot week', ''"']" ]'
 mv "$T/status.md" docs/status.md
 printf -- '- **Autonomy: autonomous; Owner keeps: PRD, release.** Hold gates with `; Owner keeps: <gates>`.\n- **Next work:** steered\n' > CLAUDE.local.md
 ok "settings, in either way of writing them"    '[ "$(json "[v[\"settings\"][k] for k in (\"autonomy\", \"keeps\", \"next\", \"hours\")]")" = "['"'autonomous', 'PRD, release', 'steered', 'any'"']" ]'

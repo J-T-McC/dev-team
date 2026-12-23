@@ -453,6 +453,27 @@ def folder_of(P, cell):
     return P.features_root() / first
 
 
+STEPS = (("Fixing", r"\bfix(?:es|ing)?\b|\bchanges requested\b|\brework"), ("In review", r"\breview\b|\bPR\b"),
+         ("Building", r"\bimplement|\bbuild(?:ing)?\b|\bcoding\b"),
+         ("Planning", r"\brequirements\b|\bdiscovery\b|\bdesign\b|\bplan(?:ning)?\b|\bPRD\b|\bbrief\b|\bspec\b|\bresearch\b"))
+
+
+def step_of(phase, nxt, roles):
+    """How far a row is, in one of STEPS' words; a phase that is none of them keeps its own, when it is short."""
+    parts = [p.strip() for p in re.split(r"[:;,.(]", plain(phase))]
+    for part in parts:
+        if re.search(r"\b(?:reviewed|approved|merged|released|shipped|done)\b", part, re.I):
+            break
+        step = next((s for s, words in STEPS if re.search(words, part, re.I)), None)
+        if step == "In review" and re.match(r"fix|address|rework", plain(nxt), re.I):
+            return "Fixing"
+        if step == "Building" and roles == {"reviewer"}:
+            return "In review"
+        if step:
+            return step
+    return parts[0][:1].upper() + parts[0][1:] if len(parts[0]) <= 18 else ""
+
+
 def work_of(P, people, asks, repo):
     """<ws>/status.md's rows, each with who has it, how far it is, and which group it belongs in."""
     try:
@@ -486,14 +507,16 @@ def work_of(P, people, asks, repo):
         n = task_count(folder)
         m = re.search(r"\b(\d+) of (\d+) tasks\b", phase)
         n = n or ([int(m.group(1)), int(m.group(2))] if m and int(m.group(2)) else None)
-        trouble = plain(block)
+        trouble = "" if re.match(r"(?:none|nothing|n/a)\b(?! of)|no(?: blockers?)?\W*$", plain(block), re.I) else plain(block)
         first = plain(phase).lower()
         if ask:
             group = "asked"
-        elif re.search(r"\bheld by\b|\bon hold\b|\bparked\b|\bpaused\b", f"{phase} {block} {nxt}", re.I):
+        elif re.search(r"\bheld by\b|\bon hold\b|\bparked\b|\bpaused\b", f"{phase} {trouble} {nxt}", re.I):
             group = "hold"
-        elif re.search(rf"\b(?:{owner})\b", f"{phase} {block}", re.I) or re.fullmatch(rf"(?:{owner})", plain(role), re.I):
+        elif re.search(rf"\b(?:{owner})\b", f"{phase} {trouble}", re.I) or re.fullmatch(rf"(?:{owner})", plain(role), re.I):
             group = "you"
+        elif trouble:
+            group = "blocked"
         elif re.match(r"ready|merged|released|done|approved|review done|live\b", first) or \
                 (first.startswith("review") and re.match(r"(?:merge|release|deploy|ship|publish)", plain(nxt), re.I)):
             group = "ready"
@@ -506,8 +529,9 @@ def work_of(P, people, asks, repo):
             who = list({p["id"]: p for p in (find_person(people, x) for x in [ask["from"], *ask["holds"]])}.values())
         fallback = role_in(role) or ("owner" if re.search(rf"\b(?:{owner})\b", role, re.I) else "orchestrator")
         prs = list(dict.fromkeys(re.findall(r"(?<![\w/#])#(\d+)\b", " ".join(cells))))[:4]
-        note = plain(nxt) if group not in ("hold", "you") or not trouble else trouble
+        note = plain(nxt) if group not in ("hold", "you", "blocked") or not trouble else trouble
         rows.append({"id": wid, "ticket": tickets[0] if tickets else "", "title": title_of(cell), "group": group,
+                     "step": "" if group in ("ready", "new") else step_of(phase, nxt, {p["role"] for p in live}),
                      "note": ask["short"] if ask else note or plain(phase), "phase": plain(phase), "blockers": trouble, "next": plain(nxt),
                      "people": [p["id"] for p in who], "role": fallback, "of": n,
                      "prs": [{"n": int(p), "url": f"https://github.com/{repo}/pull/{p}" if repo else ""} for p in prs]})
@@ -651,7 +675,7 @@ def view(project=None):
         a = next((a for a in d["asks"] if a["work"] in names and a["status"] in ("answered", "held")), None)
         if told:
             w["note"] = told
-        elif a and w["group"] in ("you", "idle", "moving"):
+        elif a and w["group"] in ("you", "blocked", "idle", "moving"):
             w.update(group="moving" if a["status"] == "answered" else "hold",
                      note="Has your answer" if a["status"] == "answered" else "On hold until you bring it up")
     me = d["listener"]
