@@ -36,11 +36,13 @@ Something to try, as JSON:
   {"from": "dt-reviewer-1", "work": "APP-226", "title": "Offline drafts", "minutes": 6,
    "about": "You write invoices with the phone offline and see whether they survive.",
    "needs": ["Phone: the acme test app, signed in as Sam"],    what they get ready first
-   "open": ["The test copy = https://test.example.com"],       on every round
+   "open": ["The test copy = https://test.example.com"],       shown as a link in the first step of a round that has its name
    "setup": "Remy starts the test copy, about a minute",       only when someone has to, after they press "I'm ready"
    "rounds": [{"title": "Change it from somewhere else",       a few words; the same title keeps its result when you change a run
-               "steps": ["Open the draft on your phone."], "dont": "Don't touch the phone, even when the price moves.",
-               "team": "Remy changes the price from another account",    only when someone plays a part, after they press Ready
+               "steps": ["Mac: open the test copy.", "Phone: open the draft.",
+                         {"press": "Change the price",         a button, named after what happens; only when someone plays a part
+                          "team": "Remy changes the price from another account", "seconds": 20}],    who does what, within how long
+               "dont": "Don't touch the phone, even when the price moves.",
                "watch": ["Does the phone say someone changed it? | The Whisperer",    question | what to call the bug
                          "How is the sound? | The Foghorn | Just right / Too loud / Too quiet"]}]}    | answers, the right one first
 A bug they caught, fixed: {"rematch": "b7", "from": "dt-dev-1"} puts its own round back. "about" says what changed.
@@ -48,7 +50,7 @@ A bug they caught, fixed: {"rematch": "b7", "from": "dt-dev-1"} puts its own rou
 The page listens on 127.0.0.1 only and opens with a key that is in its link. Its state is machine-local:
 <git common dir>/dev-team/board-page.json. Nothing here goes on the network.
 """
-import fcntl, hmac, html, http.server, json, mimetypes, os, re, secrets, shutil, signal, socket, subprocess, sys
+import fcntl, hmac, html, http.server, ipaddress, json, mimetypes, os, re, secrets, shutil, signal, socket, subprocess, sys
 import threading, time, traceback, zlib
 from contextlib import contextmanager
 from datetime import datetime, timedelta
@@ -201,6 +203,32 @@ def opens_of(a):
     return [{"name": "", "at": a["open"]}] if isinstance(a["open"], str) and a["open"] else a["open"] or []
 
 
+def named(name, text):
+    """Whether a step names that link."""
+    return bool(name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text, re.I))
+
+
+def answering(where):
+    """Whether something listens at a link on this machine or its network: what the team starts and stops for a test. It only
+    knocks. Loading the page could sign someone in, or set off what the test waits for. Anywhere else counts as up."""
+    try:
+        u = urlsplit(where)
+        host, port = (u.hostname or "").rstrip("."), u.port or (443 if u.scheme == "https" else 80)
+        here = host == "localhost" or host.endswith(".localhost")  # browsers find these by themselves; the system may not
+        if not here and not ipaddress.ip_address(host).is_private:
+            return True
+    except ValueError:  # a name, or no address at all
+        return True
+
+    def knock(at):
+        try:
+            socket.create_connection((at, port), timeout=1).close()
+            return True
+        except OSError:
+            return False
+    return any(knock(at) for at in (("127.0.0.1", "::1") if here else (host,)))
+
+
 def given(what, known):
     """The JSON object on stdin."""
     if sys.stdin.isatty():
@@ -303,7 +331,7 @@ def cmd_asks(argv):
         lines.append(f"The Owner's click on {', '.join(coming)} comes to you as a message of its own: act on it then, not now.")
     due = [x["id"] for x in d["inbox"] if on_its_way(x) and x.get("timer")]
     if due:
-        lines.append(f"A row's time has come ({', '.join(due)}): the board tells you in a message of its own, so act on it then.")
+        lines.append(f"The board has something for you ({', '.join(due)}), in a message of its own: act on it then.")
     for t in d["tests"]:
         if t["status"] == "waiting":
             lines.append(f"Under Testing, not started: {t['id']} {t['title']}")
@@ -394,8 +422,8 @@ def report(d):
         lines += ["FROM THE OWNER, on the board (their own words: act on each, then "
                   f"`{PLUGIN}/bin/board done <id>`):"] + ["  " + said(x, d) for x in theirs]
     if own:
-        lines += ["IT IS TIME for work that waited (the board says so, not the Owner: it is no go for anything). Take up each, bring its "
-                  f"row up to date, then `{PLUGIN}/bin/board done <id>`:"] + ["  " + said(x, d) for x in own]
+        lines += ["FROM THE BOARD ITSELF (not the Owner, so it is no go for anything). Take up each, then "
+                  f"`{PLUGIN}/bin/board done <id>`:"] + ["  " + said(x, d) for x in own]
     waiting = [a for a in d["asks"] if a["status"] == "open"]
     if waiting:
         lines += ["Questions on the Owner board: " + "; ".join(f"{a['id']} {a['short']}" for a in waiting)
@@ -589,6 +617,13 @@ def cmd_test(argv):
         die('"rounds" takes one to twelve; split a longer test, so the Owner can stop in between')
     if len({r["title"] for r in t["rounds"]}) < len(t["rounds"]):
         die('two "rounds" have the same title: the result of each is kept by its title')
+    spots = t["needs"] + [x for r in t["rounds"] for x in r["steps"]]
+    if bug and not q.get("open"):  # its own round only, unless it is from before links were in the steps
+        t["open"] = [o for o in t["open"] if any(named(o["name"], x) for x in spots)] or t["open"]
+    else:
+        for o in t["open"]:
+            if not any(named(o["name"], x) for x in spots):
+                die(f'"open": no step names {o["name"] or o["at"]}. Write "name = link", and that name in the step that uses it: the link shows there')
     minutes = q.get("minutes") or (1 if bug else 0)
     if type(minutes) is not int or minutes < 1:
         die('"minutes" is missing: how long it takes the Owner, start to finish, as a whole number')
@@ -603,16 +638,23 @@ def cmd_test(argv):
         d["tests"] = [x for x in d["tests"] if x is not same] + [t]
     print(f"{t['id']} is under Testing on the board{' (updated)' if same else ''}." + (
         f" Whoever plays a part in it waits for the Owner now, {GO_ON}: `{PLUGIN}/bin/board test {t['id']} wait`." if live(t) else
-        " The Owner plays it alone, and the result comes to you when they are done."))
+        " The Owner plays it alone, and the result comes to you when they are done.")
+          + "".join(f" {o['name']} doesn't answer yet: the page says \"not up yet\" until it does." for o in t["open"]
+                    if a_link(o["at"]) and not answering(o["at"]))
+          + " In the conversation, say in one line that it is there and how long it takes. The page has the steps, so never write them there.")
 
 
 def a_round(r):
     if not isinstance(r, dict):
-        die('each of "rounds" is an object: title, steps, watch, and dont or team where they apply')
-    fields(r, "title steps dont team watch")
+        die('each of "rounds" is an object: title, steps, watch, and dont where it applies')
+    if r.get("team"):
+        die('"team" goes in the step that sets it off: {"press": "Ring the Mac", "team": "Hugo places the call", "seconds": 20}')
+    fields(r, "title steps dont watch")
+    steps = [a_step(s, n) for n, s in enumerate(listed(r, "steps"))]
+    press = [p for _, p in steps if p]
+    # "team" is for a page from before a step could be a button: it has one of its own, under the steps.
     out = {"title": one_line(r.get("title"), "title", 80, True), "dont": one_line(r.get("dont"), "dont", 160),
-           "team": one_line(r.get("team"), "team", 160), "steps": [one_line(s, "steps", 200, True) for s in listed(r, "steps")],
-           "watch": []}
+           "team": press[0]["team"] if press else "", "press": press, "steps": [text for text, _ in steps], "watch": []}
     for w in listed(r, "watch"):
         ask, name, answers = ([x.strip() for x in str(w).split("|")] + ["", ""])[:3]
         answers = [one_line(a, "watch", 30) for a in answers.split(" / ") if a.strip()] or ["Yes", "No"]
@@ -622,6 +664,24 @@ def a_round(r):
     if not 1 <= len(out["steps"]) <= 6 or not 1 <= len(out["watch"]) <= 3:
         die(f'"{out["title"]}": a round has one to six steps, and one to three things to watch for')
     return out
+
+
+def a_step(s, n):
+    """(its text, and what its button sets off when it is one)"""
+    if not isinstance(s, dict):
+        return one_line(s, "steps", 200, True), None
+    fields(s, "press team seconds")
+    label, seconds = one_line(s.get("press"), "press", 40, True), s.get("seconds", 60)
+    if re.fullmatch(r"(i.?m |i am )?ready\W*", label, re.I):
+        die('"press": name the button after what happens, such as "Ring the Mac"')
+    if type(seconds) is not int or not 1 <= seconds <= 900:
+        die('"seconds" is how long it takes at most until something happens, 1 to 900')
+    return f"Press “{label}”.", {"step": n, "label": label, "team": one_line(s.get("team"), "team", 160, True), "seconds": seconds}
+
+
+def presses(r):
+    """The buttons in a round. One from before they were in the steps has its Ready under them."""
+    return r.get("press") or ([{"step": -1, "label": "Ready", "team": r["team"], "seconds": 60}] if r["team"] else [])
 
 
 def live(t):
@@ -651,10 +711,11 @@ def run_test(argv):
         t = the_test(d, i)
         if do == "open":
             new = links([words])[0]
+            if not any(named(new["name"], x) for x in t["needs"] + [x for r in t["rounds"] for x in r["steps"]]):
+                die(f'no step names {new["name"] or new["at"]}: use the name a step has, as in open "The booking = <link>"')
             t["open"] = [o for o in t["open"] if o["name"] != new["name"]][-4:] + [new]
         else:
-            t["live"] = {"state": "now" if do == "say" else "paused", "round": (t["live"] or {}).get("round", ""),
-                         "text": one_line(words, do, 240)}
+            t["live"] = {"round": "", **(t["live"] or {}), "state": "now" if do == "say" else "paused", "text": one_line(words, do, 240)}
     print("on the page")
 
 
@@ -720,8 +781,13 @@ def act_test(d, b, text):
             tell = f"they are ready. Do this now: {t['setup'].rstrip('.')}. When it is up: `{PLUGIN}/bin/board test {t['id']} say \"<what they do now>\"`"
         say("START: " + (tell or "they are ready"))
     elif kind == "ready":
-        t["live"] = {"state": "wait", "round": title, "text": r["team"]}
-        tell = f"they are ready for “{title}”. Do this now: {r['team'].rstrip('.')}. As it starts: `{PLUGIN}/bin/board test {t['id']} say \"<what is happening>\"`"
+        p = next((p for p in presses(r) if b.get("step") in (None, p["step"])), None)
+        if not p:
+            return None
+        if p["step"] >= 0:
+            t["ticks"][title] = sorted({*t["ticks"].get(title, []), p["step"]})
+        t["live"] = {"state": "wait", "round": title, "step": p["step"], "text": p["team"], "at": time.time(), "seconds": p["seconds"]}
+        tell = f"they pressed “{p['label']}” in “{title}”. Do this now: {p['team'].rstrip('.')}. As it starts: `{PLUGIN}/bin/board test {t['id']} say \"<what is happening>\"`"
         say("READY: " + tell)
     elif kind == "seen":
         got = b.get("answers")
@@ -744,7 +810,7 @@ def act_test(d, b, text):
         t["results"].pop(title, None)
         t["ticks"].pop(title, None)
         t["live"] = still_paused(t)
-        say(f"AGAIN: they play “{title}” again" + (", and press Ready first" if r["team"] else ""))
+        say(f"AGAIN: they play “{title}” again" + (f", and press “{presses(r)[0]['label']}” first" if presses(r) else ""))
     elif kind == "note":
         if not text:
             return None
@@ -820,6 +886,26 @@ def finish_left():
             act({"kind": "finish", "test": t["id"]})
 
 
+def no_answer():
+    """Someone pressed a button in a test and the page has heard nothing back in the time it should take: whoever plays the
+    part hears it, and so does the coordinator, once. They may well have got the message: only the page can tell that nothing came."""
+    late = lambda t: t["status"] == "running" and (t["live"] or {}).get("state") == "wait" and t["live"].get("at") \
+        and not t["live"].get("late") and time.time() > t["live"]["at"] + t["live"]["seconds"]
+    for i in [t["id"] for t in read()["tests"] if late(t)]:
+        with change() as d:
+            t = next((x for x in d["tests"] if x["id"] == i and late(x)), None)
+            if not t:
+                continue
+            t["live"]["late"], r = True, next((r for r in t["rounds"] if r["title"] == t["live"]["round"]), None)
+            label = next((p["label"] for p in presses(r) if p["step"] == t["live"]["step"]), "") if r else ""
+            what = (f"they pressed “{label}” in “{t['live']['round']}” {round(time.time() - t['live']['at'])} seconds ago, and nobody has said "
+                    f"anything on the page since. Find out why, and tell them there: `{PLUGIN}/bin/board test {i} say \"<what happens now>\"`")
+            t["events"].append("LATE: " + what)
+            item = {"id": new_id(d, "m"), "at": time.time(), "timer": True, "text": f"Testing “{t['title']}”: {what}"}
+            line, me = keep(d, item)
+        pass_on(item, line, me)
+
+
 def times_up():
     """A row's time has come ("waits until 08:00"): the coordinator hears it once, as it hears a click, in working hours."""
     P = peer()
@@ -837,7 +923,7 @@ def times_up():
                 private(ROWS, d)
             with change() as d:
                 item = {"id": new_id(d, "m"), "at": time.time(), "work": r["id"], "timer": True,
-                        "text": f"{r['id']} waited until {clock(r['until'])}. Next in its row: {plain(r.get('Next')) or 'nothing yet'}"}
+                        "text": f"{r['id']} waited until {clock(r['until'])}. Next in its row: {plain(r.get('Next')) or 'nothing yet'}. Bring the row up to date"}
                 line, me = keep(d, item)
             pass_on(item, line, me)
 
@@ -1413,7 +1499,8 @@ def read_text(p):
 
 def opens_shown(opens):
     return [{"name": o["name"] or ("Open the link" if a_link(o["at"]) else f"Open {Path(o['at']).name}"),
-             "link": o["at"] if a_link(o["at"]) else ""} for o in opens]
+             "link": o["at"] if a_link(o["at"]) else "",
+             "up": not a_link(o["at"]) or SLOW.get("up " + "/".join(o["at"].split("/")[:3]), 1.5, lambda o=o: answering(o["at"]))} for o in opens]
 
 
 def test_shown(t, d, people):
@@ -1423,7 +1510,8 @@ def test_shown(t, d, people):
         days = (datetime.now().date() - at.date()).days
         when = "today" if days < 1 else at.strftime("on %A" if days < 7 else "on %B %-d")
         about = (f"You caught it {when}: {b['ask']} {b['answer']}. " if b["status"] == "loose" else "") + (about or "The team says it is fixed.")
-    return {**{k: t[k] for k in ("id", "work", "title", "minutes", "needs", "setup", "rounds", "ticks", "results", "live", "status", "rematch")},
+    return {**{k: t[k] for k in ("id", "work", "title", "minutes", "needs", "setup", "ticks", "results", "live", "status", "rematch")},
+            "rounds": [{**r, "press": presses(r)} for r in t["rounds"]],
             "about": about, "who": find_person(people, t["from"])["id"], "open": opens_shown(t["open"])}
 
 
@@ -1683,6 +1771,7 @@ def cmd_serve(argv):
             return
         finish_left()
         try:
+            no_answer()
             times_up()
         except Exception:  # the page stays up: a table that can't be read now can be in five seconds
             traceback.print_exc()

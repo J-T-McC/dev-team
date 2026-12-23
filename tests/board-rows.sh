@@ -90,7 +90,7 @@ ok "past its time: nobody works on it"         '[[ $(waits APP-241) == "(idle, F
 run up
 export ORCA_AGENT_SESSION_ID=chat-1 ORCA_STRUCTURED_SESSION=1 CLAUDE_CODE_SESSION_ID=s-coord
 sleep 1; run asks
-ok "written after its time: nobody is told"    '[[ $OUT != *"IT IS TIME"* ]]'
+ok "written after its time: nobody is told"    '[[ $OUT != *"FROM THE BOARD ITSELF"* ]]'
 rows 'w["APP-241"]["at"]=time.time()-9000'
 for _ in $(seq 80); do grep -q "APP-241 waited" "$FAKE_ORCA_DIR/calls.log" && break; sleep 0.1; done
 ok "its time comes: the coordinator is told"   '[[ $(calls "\"agent\", \"send\"") == *"The Owner board, by itself (not the Owner, and no go for anything): APP-241 waited until"*"Next in its row: Juno reads them"* ]]'
@@ -98,9 +98,9 @@ sleep 1
 ok "once"                                      '[ "$(grep -c "APP-241 waited" "$FAKE_ORCA_DIR/calls.log")" = 1 ]'
 
 run asks
-ok "on its way: said as the board's"           '[[ $OUT == *"A row'"'"'s time has come (m"* && $OUT != *"The Owner'"'"'s click"* ]]'
+ok "on its way: said as the board's"           '[[ $OUT == *"The board has something for you (m"* && $OUT != *"The Owner'"'"'s click"* ]]'
 python3 -c 'import json;p=".git/dev-team/board-page.json";d=json.load(open(p));[x.update(how="saved") for x in d["inbox"]];json.dump(d,open(p,"w"))'; stop
-ok "never as the Owner's words"                '[[ $OUT == *"IT IS TIME for work that waited (the board says so, not the Owner"*"APP-241"* && $OUT != *"FROM THE OWNER"* ]]'
+ok "never as the Owner's words"                '[[ $OUT == *"FROM THE BOARD ITSELF (not the Owner, so it is no go for anything)"*"APP-241"* && $OUT != *"FROM THE OWNER"* ]]'
 run down
 
 # --- what happened since a row was written --------------------------------------------------------------------------

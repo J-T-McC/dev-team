@@ -82,11 +82,11 @@ main.list{max-width:800px}
 .pips{display:flex;gap:5px;margin-bottom:6px}.pips button{flex:1;padding:12px 0}.pips i{display:block;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 45%,transparent)}.pips button:hover i{background:var(--hover)}.pips .held i{background:var(--ink)}.pips [aria-current] i{box-shadow:inset 0 0 0 3px var(--ink)}.pips .bug i{background:repeating-linear-gradient(115deg,var(--ink) 0 3px,transparent 3px 7px);box-shadow:inset 0 0 0 2px var(--ink)}
 .big.pair{display:flex;align-items:flex-end;gap:2%}.big.pair .face{width:min(44%,38vh)}
 .lab{font-weight:600;font-size:15px;margin-top:24px}.right>.lab:first-child{margin-top:0}
-.tick button{display:flex;gap:14px;align-items:flex-start;width:100%;min-height:44px;padding:9px 0}.tick button+button{border-top:1px solid var(--line)}.tick i{flex:none;width:24px;height:24px;margin-top:1px;border:2px solid var(--soft);border-radius:7px;display:grid;place-items:center}.tick [aria-checked=true]{color:var(--soft)}.tick [aria-checked=true] i{background:var(--ink);border-color:var(--ink)}.tick svg{width:14px;height:14px;fill:none;stroke:var(--bg);stroke-width:14;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}.tick [aria-checked=true] svg{visibility:visible}.tick button:hover i{border-color:var(--ink)}
+.tick>div{display:flex;gap:14px;align-items:flex-start;min-height:44px;padding:9px 0;cursor:pointer}.tick>div+div{border-top:1px solid var(--line)}.tick [role=checkbox]{flex:none;padding:3px 0}.tick .set{flex:1}.tick>div:has(.set)>[role=checkbox]{padding:11px 0}.tick .set .do{margin:0}.tick .set p{margin-top:8px}.tick a,.tick .file{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:4px}.tick .gone{font-weight:600}.tick i{flex:none;width:24px;height:24px;border:2px solid var(--soft);border-radius:7px;display:grid;place-items:center}.tick>div:has([aria-checked=true])>span{color:var(--soft)}.tick [aria-checked=true] i{background:var(--ink);border-color:var(--ink)}.tick svg{width:14px;height:14px;fill:none;stroke:var(--bg);stroke-width:14;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}.tick [aria-checked=true] svg{visibility:visible}.tick>div:hover i{border-color:var(--ink)}
 .dont{margin-top:10px;padding:11px 16px;border-radius:8px;background:var(--hover)}
 .live{display:flex;gap:14px;align-items:baseline;margin-top:18px;padding:13px 16px;border:2px solid var(--ink);border-radius:8px}.live i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--ink)}
 .watch{padding:10px 0 14px;border-bottom:1px solid var(--line)}.watch .quick button:disabled{opacity:.4;cursor:default;background:none}.quick [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.right>.do{margin-top:18px}
+.right>.do,.right>.set{margin-top:18px}
 .got{display:grid;grid-template-columns:56px minmax(0,1fr);gap:0 18px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}.got .face{width:56px;height:56px;grid-row:1/4}.got>:not(.face){grid-column:2}.got h2{font-size:21px}
 
 /* Allowed */
@@ -152,7 +152,7 @@ async function load(force){const mine=++fresh;try{const r=await fetch('/state');
 // The tab says how many things wait for you, whichever page is open, also in the background and while you type. During a round
 // you may be in the app under test, so it says what the teammate in it said last.
 function titled(s=S,open=asks){const t=view=='test'&&T&&s.tests.find(t=>t.id==T.id),on=t&&t.status=='running',L=on&&t.live,n=open.length+s.tests.filter(x=>x.status!='done'&&!(on&&x==t)).length;
- document.title=(n?`(${n}) `:'')+(L&&L.state!='wait'?`${who(t.who).name}: ${L.text}`:(on?`Round ${t.rounds.indexOf(roundAt(t))+1} of ${t.rounds.length}, `:'')+s.project+' board')}
+ document.title=(n?`(${n}) `:'')+(L&&(L.late||L.state!='wait')?L.state=='wait'?'Nothing yet from the team':`${who(t.who).name}: ${L.text}`:(on?`Round ${t.rounds.indexOf(roundAt(t))+1} of ${t.rounds.length}, `:'')+s.project+' board')}
 // Never redraw under someone who is typing.
 const busy=()=>$('dlg').open||[...document.querySelectorAll('main textarea')].some(t=>t.value.trim()||t==document.activeElement);
 async function send(b){try{const r=await fetch('/act',{method:'POST',keepalive:true,headers:{'content-type':'application/json','x-board':'1'},body:JSON.stringify(b)});return await r.json()}catch(e){return{ok:false}}}
@@ -191,7 +191,7 @@ function ask(){const a=asks[at()];
   el('div',{class:'right'},a.why.map(t=>el('p',{class:'say'},t)),
    a.steps.length>0&&el('ol',{},a.steps.map(x=>el('li',{},x))),
    a.pictures.length>0&&el('div',{class:'pics'+(a.pictures.length>2?' three':'')},a.pictures.map(x=>el('figure',{},el('a',{href:x.url,target:'_blank',rel:'noopener'},el('img',{src:x.url,alt:x.caption})),el('figcaption',{},x.caption)))),
-   a.open.length>0&&el('div',{class:'foot reads'},a.open.map((o,n)=>o.link?el('a',{href:o.link,target:'_blank',rel:'noopener noreferrer'},o.name):el('button',{on:()=>opens({ask:a.id,n})},o.name))),
+   a.open.length>0&&el('div',{class:'foot reads'},a.open.map((o,n)=>linkTo(o,()=>opens({ask:a.id,n})))),
    el('div',{class:'ans'},a.options.map((o,i)=>el('button',{class:i==0&&a.recommend?'main':'','data-k':'o'+i,on:()=>answer(a,i)},el('b',{},o.label),o.note&&el('span',{},o.note),el('i',{},i+1)))),
    own&&el('div',{class:'own'},text,done),
    el('div',{class:'foot'},!own&&el('button',{class:'link',on:openOwn},'Answer in your own words'),
@@ -253,8 +253,21 @@ const openTest=t=>{const r=t.rounds.find(r=>!t.results[r.title])||t.rounds.at(-1
 async function onward(){await words();const t=testAt();if(!t)return show(null);const i=t.rounds.findIndex(r=>r.title==T.round),n=[...t.rounds.slice(i+1),...t.rounds.slice(0,i+1)].find(r=>!t.results[r.title]);if(n)return show({id:t.id,round:n.title});await play({kind:'finish'},()=>{T={id:t.id}});scrollTo(0,0)}
 function see(t,r,n,x){const k=said(t),got=part[k]=part[k]||(t.results[r.title]||{answers:[]}).answers.slice();got[n]=x;draw();if(r.watch.some((_,i)=>got[i]==null)||see.on)return;see.on=true;
  setTimeout(async()=>{delete part[k];const ok=await play({kind:'seen',round:r.title,answers:got});see.on=false;const now=testAt();if(!ok||!now)return;if(bugsOf(now,r.title).length){T.caught=true;telling=false;draw();scrollTo(0,0)}else onward()},350)}
-const ticks=(t,title,items)=>el('div',{class:'tick'},items.map((x,n)=>{const on=(t.ticks[title]||[]).includes(n);return el('button',{role:'checkbox','aria-checked':String(on),'data-k':'t'+n,on:()=>{const s=t.ticks[title]=t.ticks[title]||[];on?s.splice(s.indexOf(n),1):s.push(n);draw();play({kind:'tick',round:title,step:n})}},el('i',{},svg('','<path d="M18 52l22 22 42-48"/>')),el('span',{},x))}));
-const reads=t=>t.open.length>0&&el('div',{class:'foot reads'},t.open.map((o,n)=>o.link?el('a',{href:o.link,target:'_blank',rel:'noopener noreferrer'},o.name):el('button',{on:()=>opens({test:t.id,n})},o.name)));
+// A step is ticked off anywhere on its line, except on what is in it: a link to something it names, or a button that sets something off.
+const ticks=(t,title,items,r)=>{const had=new Set;return el('div',{class:'tick'},items.map((x,n)=>{const on=(t.ticks[title]||[]).includes(n),p=r&&r.press.find(p=>p.step==n),flip=()=>{const s=t.ticks[title]=t.ticks[title]||[];on?s.splice(s.indexOf(n),1):s.push(n);draw();play({kind:'tick',round:title,step:n})};
+ return el('div',{on:e=>e.target.closest('a,button')||flip()},el('button',{role:'checkbox','aria-checked':String(on),'aria-label':x,'data-k':'t'+n,on:flip},el('i',{},svg('','<path d="M18 52l22 22 42-48"/>'))),p?el('div',{class:'set'},pressed(t,r,p)):el('span',{},linked(t,x,had)))}))};
+const linkTo=(o,go)=>!o.up?el('span',{class:'gone'},o.name,el('span',{class:'soft'},' (not up yet)')):o.link?el('a',{href:o.link,target:'_blank',rel:'noopener noreferrer'},o.name):el('button',{class:'file',on:go},o.name);
+// The names of links in a step's text, with the quotes around them. A link shows where a round first names it: later steps mean the tab that is open.
+const names=t=>t.open.map(o=>o.name).sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')),spot=t=>new RegExp(`["“”']?(?<![\\p{L}\\p{N}_])(${names(t).join('|')})(?![\\p{L}\\p{N}_])["“”']?`,'giu');
+function linked(t,x,had){if(!t.open.length)return x;const out=[];let end=0;for(const m of x.matchAll(spot(t))){const n=t.open.findIndex(o=>o.name.toLowerCase()==m[1].toLowerCase()),o=t.open[n];if(had.has(n))continue;had.add(n);out.push(x.slice(end,m.index),linkTo({...o,name:m[1]},()=>opens({test:t.id,n})));end=m.index+m[0].length}return[...out,x.slice(end)]}
+// A press goes to whoever plays that part. It can be pressed again once they have said something, or when nothing came of it.
+const time=n=>n<90?many(n,'second'):'about '+many(Math.round(n/60),'minute');
+function pressed(t,r,p){const L=t.live&&t.live.round==r.title&&t.live.step==p.step?t.live:null,waits=L&&L.state=='wait'&&!L.late;
+ return[el('button',{class:'do','data-k':'ready'+p.step,disabled:waits||t.live&&(t.live.state=='paused'||t.live.state=='wait'&&!t.live.round)||t.results[r.title]?'':null,on:()=>play({kind:'ready',round:r.title,step:p.step})},p.label),
+  L&&L.state!='paused'?el('p',{class:L.state=='now'?'live on':L.late?'flag':'soft s',role:'status'},L.state=='now'&&el('i'),el('span',{},L.state=='now'?L.text:L.late?`Nothing has come back yet. The team has been told. You can press it again, or tell them what you see.`:`Sent. ${stop(p.team)} This can take up to ${time(p.seconds)}.`)):el('p',{class:'soft s'},stop(p.team))]}
+const stop=x=>/[.!?]$/.test(x)?x:x+'.';
+// Links no step names: a test from before they were in the steps.
+const reads=t=>{const loose=t.open.map((o,n)=>[o,n]).filter(([o])=>![...t.needs,...t.rounds.flatMap(r=>r.steps)].some(x=>[...x.matchAll(spot(t))].some(m=>m[1].toLowerCase()==o.name.toLowerCase())));return loose.length>0&&el('div',{class:'foot reads'},loose.map(([o,n])=>linkTo(o,()=>opens({test:t.id,n}))))};
 const back=()=>el('button',{class:'turner','data-k':'back',title:'All tests','aria-label':'All tests',on:()=>show(null)},svg('chev','<path d="M64 14 28 50l36 36"/>'));
 const half=(p,left,right)=>[el('div',{class:'ask',style:`--field:light-dark(${R[role(p.role)].c[0]},${R[role(p.role)].c[1]})`},el('div',{class:'left'},left),el('div',{class:'right'},right))];
 const big=(...f)=>el('div',{class:'big'+(f.length>1?' pair':'')},f);
@@ -274,11 +287,11 @@ function test(){const t=testAt();if(!t)return tests();
  if(T.caught&&got.length)return half(p,[...head,el('h1',{},bug?'It’s still loose.':got.length>1?`You caught ${['two','three'][got.length-2]||'some'}.`:'You caught one.'),el('p',{class:'by'},bug?`${p.name} takes another look.`:got.length>1?`${got.length} points for you.`:'A point for you.'),big(faceOf(p,'you'),...got.slice(0,2).map(b=>bugFace(b)))],
   [got.map(b=>[el('h2',{},b.name),el('p',{class:'soft',style:'margin-bottom:14px'},`${b.ask} ${b.answer}.`)]),tellBox(t,'What you saw, if you want to say','What you saw'),el('button',{class:'do','data-k':'on',on:onward},t.rounds.some(x=>!t.results[x.title])?'Next round':bug?'Done':'See the score'),
    el('div',{class:'foot'},el('button',{class:'link',on:()=>{delete typed[said(t)];play({kind:'again',round:r.title},()=>{T.caught=false})}},'My mistake, do the round again'))]);
- const L=t.live,res=t.results[r.title],mineL=L&&L.round==r.title,here=L&&(mineL||!L.round||L.state=='paused')?L:null,held=here&&here.state!='now',shut=held||!!r.team&&!res&&!mineL,mine=part[said(t)]||(res||{answers:[]}).answers,next=t.rounds[i+1];
- return half(p,[...head,el('h1',{class:r.title.length>60?'long':''},r.title),el('p',{class:'by'},r.team?`${p.name} plays a part in this one.`:t.title),big(face())],
-  [el('p',{class:'lab'},'Do this'),ticks(t,r.title,r.steps),r.dont&&el('p',{class:'dont'},r.dont),reads(t),
-   here&&el('p',{class:'live'+(here.state=='paused'?'':' on'),role:'status'},el('i'),el('span',{},here.state=='now'?here.text:here.state=='paused'?'Paused. '+here.text:`${p.name} has your go. ${here.text}`)),
-   r.team&&!res&&!mineL&&!held&&el('button',{class:'do','data-k':'ready',on:()=>play({kind:'ready',round:r.title})},'Ready'),
+ const L=t.live,res=t.results[r.title],mineL=L&&L.round==r.title,here=L&&(mineL||!L.round||L.state=='paused')?L:null,old=r.press.find(p=>p.step<0),shut=here&&here.state!='now'&&!mineL||r.press.length>0&&!res&&!mineL||!!here&&here.state=='paused',mine=part[said(t)]||(res||{answers:[]}).answers,next=t.rounds[i+1];
+ return half(p,[...head,el('h1',{class:r.title.length>60?'long':''},r.title),el('p',{class:'by'},t.title),big(face())],
+  [el('p',{class:'lab'},'Do this'),ticks(t,r.title,r.steps,r),r.dont&&el('p',{class:'dont'},r.dont),reads(t),
+   here&&(!mineL||here.state=='paused')&&el('p',{class:'live'+(here.state=='paused'?'':' on'),role:'status'},el('i'),el('span',{},here.state=='now'?here.text:here.state=='paused'?'Paused. '+here.text:`${p.name} has your go. ${here.text}`)),
+   old&&!res&&el('div',{class:'set'},pressed(t,r,old)),
    el('p',{class:'lab'},'Watch for'),r.watch.map((w,n)=>el('div',{class:'watch'},el('p',{},w.ask),el('div',{class:'quick'},[...w.answers.map((x,j)=>[x,j]),['Didn’t see',-1]].map(([x,j])=>el('button',{'aria-pressed':String(mine[n]===j),disabled:shut?'':null,'data-k':`w${n}.${j}`,on:()=>see(t,r,n,j)},x))))),
    telling&&el('div',{class:'own',style:'margin-top:18px'},tellBox(t,'Anything you noticed, or a question','Tell the team something'),el('button',{class:'do',on:async()=>{if(!(typed[said(t)]||'').trim())return;telling=false;await words();toast('Sent')}},'Send')),
    next&&el('p',{class:'soft s',style:'margin-top:20px'},`Next: ${next.title}.`),

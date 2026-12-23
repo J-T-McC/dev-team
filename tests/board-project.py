@@ -158,10 +158,10 @@ TRY = {"from": "dt-reviewer-2", "work": "APP-226", "title": "Offline drafts", "m
        "open": "The test copy = https://preview.example.com/offline", "rounds": [
     {"title": "Write an invoice with no signal", "steps": ["Phone: turn on airplane mode.", "Press New invoice. Pick a customer and add one line.", "Go back to the list."],
      "dont": "Don’t press Send.", "watch": "Does the list say “Saved on this phone”? | The Shrug"},
-    {"title": "Turn the signal back on", "steps": ["Phone: turn off airplane mode.", "Watch the list on your Mac for about 10 seconds."], "dont": "Don’t refresh the Mac.",
+    {"title": "Turn the signal back on", "steps": ["Phone: turn off airplane mode.", "Mac: watch the list in the test copy for about 10 seconds."], "dont": "Don’t refresh the Mac.",
      "watch": ["Does the draft appear on the Mac by itself? | The Straggler", "Is it there only once? | The Twin"]},
-    {"title": "Hands off: Ines changes your draft", "steps": ["Open the draft on your phone and leave it open.", "Press Ready."], "dont": "Don’t touch the phone, even when the price moves.",
-     "team": "Ines changes the price from another account.", "watch": "Does the phone say someone changed it? | The Whisperer"},
+    {"title": "Hands off: Ines changes your draft", "steps": ["Mac: open the test copy.", "Phone: open the draft and leave it open.", {"press": "Change the price", "team": "Ines changes the price from another account.", "seconds": 20}], "dont": "Don’t touch the phone, even when the price moves.",
+     "watch": "Does the phone say someone changed it? | The Whisperer"},
     {"title": "Change it in two places at once", "steps": ["Phone: airplane mode on, then set the price to $50.", "Mac: set the same price to $80.", "Phone: airplane mode off."],
      "watch": "What does it do with the two prices? | The Bulldozer | Asks which to keep / Keeps one without asking"},
     {"title": "Close the app halfway", "steps": ["Phone: start a new invoice and type a long note.", "Swipe the app away, then open it again."],
