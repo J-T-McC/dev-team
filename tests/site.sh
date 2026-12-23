@@ -39,9 +39,9 @@ ok "every environment variable is in the settings page" "$(missing reference/set
 ok "every Runtime-line setting is in the settings page" "$(missing reference/settings.md '
   [k + ":" for k in re.findall(r"([A-Z][a-z]+(?: [a-z]+)*): ", read("workflow/orca.md").split("never spawn subagents.")[1].split("\n")[0])]
   + [k + ":" for k in re.findall(r"`([A-Z][a-z]+(?: [a-z]+)*):[^`]*` to the (?:project.s )?Runtime line", read("workflow/orca.md"))]')"
-ok "every board state is in the board page" "$(missing board.mdx '
+ok "every board state is in the phone board's page" "$(missing board/phone.md '
   ["`" + (a or b) + "`" for a, b in re.findall(r"`(\w+)` \(|, `(\w+)`", read("workflow/board-claude-ai.md").split("`state` is one of:")[1].split("\n")[0])]')"
-ok "every group and step on the board page is in the board page's docs" "$(missing board.mdx '
+ok "every group and step on the board page is in the dashboard's docs" "$(missing board/dashboard.mdx '
   ["**" + w + "**" for w in re.findall(r"\[\x27([A-Z][a-z ]+)\x27,", read("templates/board-page/index.html").split("groups=[")[1].split("]],")[0] + "]")
    + re.findall(r"\(\"([A-Z][a-z ]+)\", r", read("bin/board").split("STEPS = (")[1].split("\n\n")[0])]')"
 ok "every plugin file the site links to exists" "$(missing - '

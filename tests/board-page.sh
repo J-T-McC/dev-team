@@ -2,42 +2,7 @@
 # Tests for the Owner board's page: bin/board against a made-up project (tests/board-project.py) and the stand-in Orca
 # (tests/fake-orca), its hooks, and the page in headless Chrome (skipped when none is found). Run: tests/board-page.sh
 cd "$(dirname "$0")/.." || exit 1
-REPO=$PWD BOARD=$PWD/bin/board
-T=$(mktemp -d); T=$(cd "$T" && pwd -P)
-trap 'for p in "$T"/*/; do [ -d "$p/.git" ] && (cd "$p" && "$BOARD" down); done >/dev/null 2>&1; rm -rf "$T"' EXIT
-unset $(env | grep -oE '^(ORCA_|CLAUDE|DEV_TEAM_)[A-Z_]*')
-mkdir "$T/bin"; ln -s "$REPO/tests/fake-orca" "$T/bin/orca"
-for b in open xdg-open; do printf '#!/bin/bash\necho "$1" >> "%s/opened"\n' "$T" > "$T/bin/$b"; chmod +x "$T/bin/$b"; done
-export PATH="$T/bin:$PATH" DEV_TEAM_WATCH_POLL=0 CLAUDE_PLUGIN_ROOT="$REPO"
-fail=0
-ok()   { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; [ -n "$SHOW" ] && printf "%s\n" "$OUT" | head -c 1500; fi; }
-run()  { OUT=$("$BOARD" "$@" 2>&1); RC=$?; }
-ask()  { OUT=$(printf '%s' "$1" | "$BOARD" ask 2>&1); RC=$?; }
-json() { "$BOARD" json | python3 -c 'import json,sys;v=json.load(sys.stdin);w={x["id"]:x for x in v["work"]};p={x["id"]:x for x in v["people"]};print(eval(sys.argv[1]))' "$1"; }
-hook() { OUT=$(echo "$2" | "$REPO/bin/peer" hook "$1" 2>&1); }
-fake() { python3 -c 'import json,sys;p=sys.argv[1];s=json.load(open(p));exec(sys.argv[2]);json.dump(s,open(p,"w"))' "$FAKE_ORCA_DIR/state.json" "$1"; }
-calls() { grep -- "$1" "$FAKE_ORCA_DIR/calls.log" | tail -1; }
-# http <method> <path> [body] [header: value]...: the status, then the headers and body; the board's own address, key and headers
-# unless a header given here replaces them (an empty value leaves it out)
-http() { python3 - "$URL" "$@" <<'PY'
-import http.client, sys
-from urllib.parse import urlsplit, parse_qs
-u, (method, path), body = urlsplit(sys.argv[1]), sys.argv[2:4], (sys.argv[4] if len(sys.argv) > 4 else "")
-h = {"Host": u.netloc, "Cookie": f"board{u.port}={parse_qs(u.query)['k'][0]}"}
-if method == "POST":
-    h.update({"Origin": f"http://{u.netloc}", "X-Board": "1", "Content-Length": str(len(body.encode()))})
-h.update(x.split(": ", 1) if ": " in x else (x.rstrip(":"), "") for x in sys.argv[5:])
-c = http.client.HTTPConnection("127.0.0.1", u.port, timeout=10)
-c.putrequest(method, path, skip_host=True)
-for k, v in h.items():
-    if v:
-        c.putheader(k, v)
-c.endheaders(body.encode())
-r = c.getresponse()
-print(r.status, "".join(f"{k}: {v}\n" for k, v in r.getheaders()), r.read().decode(errors="replace"), sep="\n")
-PY
-}
-act() { OUT=$(http POST /act "$@"); }
+. tests/board-helpers.bash
 
 python3 tests/board-project.py "$T/acme" || exit 1
 python3 tests/board-project.py "$T/solo" small || exit 1
@@ -88,22 +53,23 @@ rm CLAUDE.local.md
 Q='{"question": "Pick a color?", "why": "Blue is easier to read.", "options": ["Blue | easier to read", "Red"]}'
 export ORCA_AGENT_SESSION_ID=chat-1 ORCA_STRUCTURED_SESSION=1 CLAUDE_CODE_SESSION_ID=s-coord
 ask "$Q"
-ok "ask: on the board, with its id"             '[ $RC = 0 ] && [[ $OUT == "q6 is on the board. When it is answered: board done q6" ]]'
+ok "ask: on the board, with its id"             '[ $RC = 0 ] && [[ $OUT == "q7 is on the board. When it is answered: board done q7" ]]'
 ask "${Q/Red/Green}"
-ok "ask again: the same question, replaced"     '[[ $OUT == "q6 is on the board (updated)"* ]] && [ "$(json "[a[\"options\"][1][\"label\"] for a in v[\"asks\"] if a[\"id\"]==\"q6\"]")" = "['"'Green'"']" ]'
+ok "ask again: the same question, replaced"     '[[ $OUT == "q7 is on the board (updated)"* ]] && [ "$(json "[a[\"options\"][1][\"label\"] for a in v[\"asks\"] if a[\"id\"]==\"q7\"]")" = "['"'Green'"']" ]'
 for bad in '{"question": "Q?", "options": ["a", "b"]}|"why" is missing' '{"question": "Q?", "why": "w", "options": ["a"]}|two to four' \
            '{"question": "Q?", "why": "w", "options": ["a", "b"], "pictures": ["A = nope.png"]}|no file nope.png' \
            '{"question": "Q?", "why": "w", "options": ["a", "b"], "open": "CLAUDE.md/x"}|no file' \
            '{"question": "Q?", "why": "w", "options": ["a", "b"], "open": ".gitignore"}|can'"'"'t be shown' \
            '{"question": "Q?", "why": "w", "options": ["a", "b"], "open": ["The rules = CLAUDE.md", "docs/status.md"]}|write each as "name = file or link"' \
            '{"question": "Q?", "why": "w", "options": ["a", "b"], "open": ["A = CLAUDE.md", "B = CLAUDE.md", "C = CLAUDE.md", "D = CLAUDE.md", "E = CLAUDE.md", "F = CLAUDE.md"]}|up to five' \
-           '{"question": "Q?", "why": "w", "options": ["a", "b"], "colour": 1}|unknown field: colour' 'nonsense|not valid JSON'; do
+           '{"question": "Q?", "why": "w", "options": ["a", "b"], "colour": 1}|unknown field: colour' \
+           '{"question": "Q?", "why": "w", "options": ["a", "b"], "steps": ["Open it."]}|goes under Testing' 'nonsense|not valid JSON'; do
   ask "${bad%|*}"; ok "ask refuses: ${bad##*|}"      '[ $RC = 2 ] && [[ $OUT == *"${bad##*|}"* ]]'
 done
-run done q6 --drop
-ok "drop: gone, and not an answer"              '[ "$OUT" = "q6 done" ] && [ "$(json "[x for x in v[\"today\"][\"past\"] if \"color\" in x[\"text\"]]")" = "[]" ]'
-run done q6
-ok "done twice says so"                         '[[ $OUT == "q6 is not on the board"* ]]'
+run done q7 --drop
+ok "drop: gone, and not an answer"              '[ "$OUT" = "q7 done" ] && [ "$(json "[x for x in v[\"today\"][\"past\"] if \"color\" in x[\"text\"]]")" = "[]" ]'
+run done q7
+ok "done twice says so"                         '[[ $OUT == "q7 is not on the board"* ]]'
 
 # --- the page's door ------------------------------------------------------------------------------------------------
 run up; URL=$OUT; PORT=${URL#http://127.0.0.1:}; PORT=${PORT%%/*}
@@ -135,7 +101,7 @@ OUT=$(http POST /open '{"person": "dt-dev-1"}'); ok "shows a peer in Orca"     '
 # --- a click, and the coordinator in an Orca chat -------------------------------------------------------------------
 act '{"kind": "answer", "ask": "q1", "choice": 0}'
 ok "an answer reaches the chat as a message"    '[[ $OUT == 200*"\"how\": \"chat\""* ]] && [[ $(calls "\"agent\", \"send\"") == *"orca_session_id:chat-1"*"From the Owner board: “How long should we keep a deleted invoice?” (APP-237) → 90 days"*"board done q1"* ]]'
-ok "its row says so at once"                    '[ "$(json "w[\"APP-237\"][\"note\"], len(v[\"asks\"]), v[\"today\"][\"past\"][-1][\"text\"]")" = "('"'Has your answer', 4, 'You answered “Keep deleted invoices for 90 days?”: 90 days'"')" ]'
+ok "its row says so at once"                    '[ "$(json "w[\"APP-237\"][\"note\"], len(v[\"asks\"]), v[\"today\"][\"past\"][-1][\"text\"]")" = "('"'Has your answer', 3, 'You answered “Keep deleted invoices for 90 days?”: 90 days'"')" ]'
 act '{"kind": "answer", "ask": "q1", "choice": 1}';      ok "answered once only"               '[[ $OUT == 409* ]]'
 for b in '{"kind": "answer", "ask": "q2", "choice": 7}' '{"kind": "answer", "ask": "q2", "choice": true}' '{"kind": "message", "text": "  "}' '{"kind": "x"}' '[1]' 'nope'; do
   act "$b"; ok "not understood: $b" '[[ $OUT == 400* ]]'
@@ -148,22 +114,22 @@ hook stop '{"session_id": "s-coord"}'
 ok "stop: a chat gets each click by itself"     '[ -z "$OUT" ]'
 hook prompt '{"session_id": "s-coord", "prompt": "How is the import?"}'
 ok "prompt: a click on its way isn't shown yet" '[[ $OUT != *"FROM THE OWNER"* && $OUT == *"Questions on the Owner board: q2 Email people"* ]]'
-run asks; ok "asks: nor there, only that it comes" '[[ $OUT != *"90 days"* && $OUT == *"click on q1, q3, m9 comes to you as a message of its own"* ]]'
+run asks; ok "asks: nor there, only that it comes" '[[ $OUT != *"90 days"* && $OUT == *"click on q1, q3, m10 comes to you as a message of its own"* ]]'
 came() { hook prompt "$(python3 -c 'import json,sys;print(json.dumps({"session_id":"s-coord","prompt":sys.argv[1]}))' "From the Owner board: $1
 (Then: board done $2)")"; }
-came "“How long should we keep a deleted invoice?” (APP-237) → 90 days" q1; came "Put Bank import first." m9
+came "“How long should we keep a deleted invoice?” (APP-237) → 90 days" q1; came "Put Bank import first." m10
 ok "its own message: not told twice"            '[[ $OUT != *"Put Bank import first."* && $OUT != *"You handled this click"* ]]'
 hook stop '{"session_id": "s-coord"}'; ok "stop: nor while it is acted on"  '[ -z "$OUT" ]'
 hook prompt '{"session_id": "s-coord", "prompt": "Anything new?"}'
-ok "prompt: it came, and was left"              '[[ $OUT == *"FROM THE OWNER"*"q1 | "*"How long should we"*" 90 days"*"m9 | Put Bank import first."* && $OUT != *"q3 | "* ]]'
+ok "prompt: it came, and was left"              '[[ $OUT == *"FROM THE OWNER"*"q1 | "*"How long should we"*" 90 days"*"m10 | Put Bank import first."* && $OUT != *"q3 | "* ]]'
 OUT=$(unset ORCA_AGENT_SESSION_ID ORCA_STRUCTURED_SESSION CLAUDE_CODE_SESSION_ID; echo '{"session_id": "s-other"}' | "$BOARD" lines prompt)
 ok "another session beside it is not told"      '[[ $OUT != *"FROM THE OWNER"* && $OUT == *"Questions on the Owner board"* ]]'
 python3 -c 'import json;p=".git/dev-team/board-page.json";d=json.load(open(p));[x.update(at=x["at"]-1900) for x in d["inbox"] if x.get("ask")=="q3"];json.dump(d,open(p,"w"))'
 hook prompt '{"session_id": "s-coord", "prompt": "Anything new?"}'; ok "a message that never came is shown" '[[ $OUT == *"q3 | "*"Not now"* ]]'
 OUT=$(export ORCA_TERMINAL_HANDLE=term_dt-dev-1; unset ORCA_AGENT_SESSION_ID ORCA_STRUCTURED_SESSION CLAUDE_CODE_SESSION_ID; echo '{"session_id": "s-dev"}' | "$REPO/bin/peer" hook prompt)
 ok "a peer hears nothing of the board"          '[ -z "$OUT" ]'
-run done q1 q3 m9
-ok "done: handled"                              '[[ $OUT == *"q1 done"*"q3 done"*"m9 done"* ]] && [ "$("$BOARD" asks | grep -c OWNER)" = 0 ]'
+run done q1 q3 m10
+ok "done: handled"                              '[[ $OUT == *"q1 done"*"q3 done"*"m10 done"* ]] && [ "$("$BOARD" asks | grep -c OWNER)" = 0 ]'
 came "“How long should we keep a deleted invoice?” (APP-237) → 90 days" q1
 ok "handled before it came: no talk of it"      '[[ $OUT == *"You handled this click (q1) before its message came"*"one word: Done."* ]]'
 hook prompt '{"session_id": "s-coord", "prompt": "What did (Then: board done q1) mean?"}'
@@ -178,22 +144,23 @@ ok "stop: sent back once for it"                '[[ $OUT == *"\"decision\": \"bl
 hook stop '{"session_id": "s-coord", "stop_hook_active": true}'; ok "stop: once only" '[ -z "$OUT" ]'
 OUT=$("$REPO/bin/peer" watch 1)
 ok "a running watch wakes for it"               '[[ $OUT == *"BOARD | FROM THE OWNER"*"Is the bank import on track?"* ]]'
-run done m10
-# What a reply asks, against what is on the board: q2 saved searches by email (APP-214), q4 the offline try-out (APP-226), q5 the 2.8
-# release. says <reply>: what the stop hook answers.
+run done m11
+# What a reply asks, against what is on the board: q2 saved searches by email (APP-214), q4 the 2.8 release, and t5 under Testing, the
+# offline drafts (APP-226). says <reply>: what the stop hook answers.
 says() { hook stop "$(python3 -c 'import json,sys;print(json.dumps({"session_id":"s-coord","last_assistant_message":sys.argv[1]}))' "$1")"; }
-says $'Done.\n\n**Waiting on you**\n\n1. The 2.8 release\n2. Email people about saved searches?\n3. Writing an invoice with no signal (APP-226)\n4. The new logo'
-ok "a list: only what the board lacks"          '[[ $OUT == *"\"decision\": \"block\""*"no question on the board matches"*"The new logo"*"board ask"* && $OUT != *"2.8 release"* && $OUT != *"saved searches"* && $OUT != *"no signal"* ]]'
+says $'Done.\n\n**Waiting on you**\n\n1. The 2.8 release\n2. Email people about saved searches?\n3. The offline drafts, on your phone (APP-226)\n4. The new logo'
+ok "a list: only what the board lacks"          '[[ $OUT == *"\"decision\": \"block\""*"nothing on the board matches"*"The new logo"*"board ask"* && $OUT != *"2.8 release"* && $OUT != *"saved searches"* && $OUT != *"offline drafts"* ]]'
 for r in $'The help drafts are ready. Nothing is live yet. Tell me what to change, or say go.' \
          $'**Do you want the two labels changed to "Paid" and "Open"?** I recommend it.' \
          $'**Still open for you, no rush:**\n- **Help drafts (APP-240):** say go to publish.' \
          $'**Waiting on you:** the help drafts (APP-240), and the offline test (APP-226).' \
+         $'Can I publish the offline drafts (APP-226)?' $'**Waiting on you:**\n- Publish the offline drafts (APP-226)' \
          $'**Saved searches (APP-214):** can I rename the button to "Keep"?' $'Checks are green.\n\nCan I merge #77?' $'The color is ready for a look (APP-241). Is that OK?' \
          $'**Waiting on you:**\n- **Saved searches (APP-214):** email people about new matches?\n- **Saved searches (APP-214):** rename the button to "Keep"?'; do
-  says "$r"; n=${r//$'\n'/ }; ok "sent back: ${n:0:60}" '[[ $OUT == *"\"decision\": \"block\""*"no question on the board matches"* ]]'
+  says "$r"; n=${r//$'\n'/ }; ok "sent back: ${n:0:60}" '[[ $OUT == *"\"decision\": \"block\""*"nothing on the board matches"* ]]'
 done
 for r in $'Three questions on the board.\n\n1. Not\n2. That\n3. List\n4. At all' $'**Waiting on you:** 3 questions on the board.' \
-         $'Merged. Nothing is waiting for you.' $'**Waiting on you:** nothing right now.' \
+         $'Merged. Nothing is waiting for you.' $'Are you ready to test the offline drafts?' $'**Waiting on you:** nothing right now.' \
          $'**APP-214:** should we email people about saved searches? It is on the board too.' $'Can I release 2.8 to all customers? I recommend yes.' \
          $'Did you hear the ring? Was it too loud, or too quiet?' $'**Why we need you:**\n- Only a real phone shows it.' \
          $'She wrote:\n\n> Can we have it by Friday? Say go.\n\nI told her Friday works.' $'It asks “Can I use your location?”, so press Allow.' \
@@ -204,15 +171,15 @@ fake 's["agent_send_fail"]=1'; act '{"kind": "message", "text": "How is the impo
 says 'Shall I start on the logo?'
 ok "sent back once, for a click and a question" '[[ $OUT == *"How is the import?"*"Shall I start on the logo?"* ]]'
 run done "$ID"
-act '{"kind": "later", "ask": "q4"}'; TRY='Does the offline invoice look right on your phone (APP-226)?'
-says "$TRY"; ok "put off is on the board"       '[[ $OUT == *"FROM THE OWNER"* && $OUT != *"no question on the board"* ]]'
+act '{"kind": "later", "ask": "q4"}'; TRY='Can I release 2.8 to all customers?'
+says "$TRY"; ok "put off is on the board"       '[[ $OUT == *"FROM THE OWNER"* && $OUT != *"nothing on the board"* ]]'
 run done q4; says "$TRY"
-ok "handled is not: asked again, sent back"     '[[ $OUT == *"no question on the board matches"*"offline invoice"* ]]'
+ok "handled is not: asked again, sent back"     '[[ $OUT == *"nothing on the board matches"*"Can I release 2.8"* ]]'
 (unset ORCA_AGENT_SESSION_ID ORCA_STRUCTURED_SESSION; export ORCA_TERMINAL_HANDLE=term_7; "$BOARD" asks >/dev/null; "$BOARD" up > /dev/null)
 act '{"kind": "answer", "ask": "q2", "text": "Yes, but weekly"}'
 ok "a terminal gets it as mail that wakes it"   '[[ $OUT == *"\"how\": \"terminal\""* ]] && [[ $(calls "\"send\"") == *"\"--from\", \"term_7\", \"--to\", \"term_7\", \"--type\", \"handoff\""*"Yes, but weekly"* ]]'
-run done q2 q5 --answer "Ship it"
-ok "answered in the conversation: on the record" '[ "$(json "v[\"today\"][\"past\"][-1][\"text\"]")" = "You answered “Release 2.8 to all customers?”: Ship it" ]'
+run done q2; ask "$Q"; run done "${OUT%% *}" --answer "Blue"
+ok "answered in the conversation: on the record" '[ "$(json "v[\"today\"][\"past\"][-1][\"text\"]")" = "You answered “Pick a color?”: Blue" ]'
 
 # --- times ----------------------------------------------------------------------------------------------------------
 NOW=$(date +%H:%M); LATER=$(python3 -c 'import datetime as d;print((d.datetime.now()+d.timedelta(minutes=9)).strftime("%H:%M"))')

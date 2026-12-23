@@ -11,7 +11,7 @@ On every change people can see or use, the reviewer runs the app and does what p
 
 ## Then you
 
-When a feature is ready to release, you're offered a try along with the release decision. Say **skip** and that's the end of it. A small fix just comes with one line on how to check it.
+When a feature is ready to release, you're offered a try along with the release decision. If you use the [Owner board](/dev-team/board/testing/), the test is there with its steps. Say **skip** and that's the end of it. A small fix just comes with one line on how to check it.
 
 If you say yes:
 

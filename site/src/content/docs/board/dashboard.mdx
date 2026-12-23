@@ -1,0 +1,50 @@
+---
+title: Dashboard
+description: Who is working on what, and how far along it is.
+---
+
+import { Image } from 'astro:assets';
+import boardLight from '../../../../../examples/board/board-light.png';
+import boardDark from '../../../../../examples/board/board-dark.png';
+
+Dashboard shows the team, everything that needs you, today's events and all the work in flight.
+
+<div class="screenshot">
+  <Image class="only-light" src={boardLight} alt="Dashboard with sample data: ten teammates drawn as faces, four questions with quick answers and two things to try, today's events with the next two due times, and the work in flight with its progress." />
+  <Image class="only-dark" src={boardDark} alt="The same dashboard in dark mode." />
+</div>
+
+## The team
+
+Each face is a teammate, and the color and shape show their role. If they're looking at you, they need something from you. If they're looking down, they're working. Closed eyes mean they're resting, or held up by a question someone else asked you.
+
+An outline marks work nobody is on. **Stopped at a prompt** means a session needs a key press.
+
+## Work in flight
+
+Work is grouped by what happens next.
+
+| Group | Meaning |
+|---|---|
+| **Waiting for you** | it has a question for you, or the next step is yours |
+| **Blocked** | something else is in the way, and the row says what |
+| **Moving** | someone is working on it |
+| **Ready** | reviewed, and about to be merged or released |
+| **Nobody on it** | started, but nobody is working on it now |
+| **Not started** | its turn hasn't come |
+| **On hold** | you said to wait, and nobody will ask again |
+
+Each row also shows the current step and how many tasks are done.
+
+| Step | Meaning |
+|---|---|
+| **Planning** | requirements through technical design |
+| **Building** | a developer is building it |
+| **In review** | a reviewer is checking it |
+| **Fixing** | a developer is fixing what a review or a check found |
+
+If your project has its own names for these phases, you'll see those. Finished work leaves the board.
+
+Open a piece of work to put it first, put it on hold, resume it, or have it merged once its checks pass. You'll also see what's blocking it, its pull requests and, in Orca, a link to that teammate's session.
+
+**Ask for a report** and **Stop for now**, at the bottom, send the team a ready-made message.

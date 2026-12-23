@@ -1,0 +1,52 @@
+---
+title: Owner board
+description: A page for answering the team's questions, testing what they built, and seeing who is working on what.
+sidebar:
+  label: Overview
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { Image } from 'astro:assets';
+import boardLight from '../../../../../examples/board/board-light.png';
+import boardDark from '../../../../../examples/board/board-dark.png';
+
+When several roles run at once, the conversation moves quickly and it's easy to miss a question. The Owner board is a page on your computer that shows what needs you and what everyone is working on.
+
+<div class="screenshot">
+  <Image class="only-light" src={boardLight} alt="The dashboard with sample data: ten teammates drawn as faces, four questions with quick answers and two things to try, today's events with the next two due times, and the work in flight with its progress." />
+  <Image class="only-dark" src={boardDark} alt="The same dashboard in dark mode." />
+</div>
+
+<CardGrid>
+  <LinkCard title="Focus" href="/dev-team/board/focus/" description="Answer the team's questions one at a time." />
+  <LinkCard title="Dashboard" href="/dev-team/board/dashboard/" description="See who is working on what, and how far along it is." />
+  <LinkCard title="Testing" href="/dev-team/board/testing/" description="Try what the team built, with the steps in front of you." />
+  <LinkCard title="Allowed" href="/dev-team/board/allowed/" description="Choose what the team can do without asking." />
+</CardGrid>
+
+## Set it up
+
+```
+/dev-team:board
+```
+
+You need Python 3.9 or newer. The board works with either runtime and starts with every session in the project. If you close the tab, say "open the board".
+
+It only opens on your computer. There's another version [for your phone](/dev-team/board/phone/).
+
+## Sending answers
+
+You have five seconds to undo an answer before it goes to the team. In an [Orca](/dev-team/orca/) session they get it right away. Without Orca, the team checks for it in the background, or reads it with your next message.
+
+Use **Message the team** for anything else, such as new work or a question.
+
+## Keyboard shortcuts
+
+| Key | Action |
+|---|---|
+| <kbd>F</kbd> <kbd>D</kbd> <kbd>T</kbd> | open Focus, Dashboard or Testing |
+| <kbd>1</kbd> to <kbd>4</kbd> | pick that answer in Focus |
+| <kbd>←</kbd> <kbd>→</kbd> | previous or next question |
+| <kbd>N</kbd> | not now |
+
+Full rules: [workflow/board.md](https://github.com/J-T-McC/dev-team/blob/main/workflow/board.md).

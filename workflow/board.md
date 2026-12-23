@@ -1,12 +1,12 @@
 # Owner Board (optional)
 
-The Project Owner's page: the questions waiting for them, each answered with a click, then who is on what, what happened today, and the work in flight. Once several roles run at once, the coordinator's conversation moves too fast to follow, and the workspace documents are written for agents. `<ws>/status.md` stays the source of truth: the page reads it, and no role reads the page for state.
+The Project Owner's page: the questions waiting for them, each answered with a click, what there is to try, then who is on what, what happened today, and the work in flight. Once several roles run at once, the coordinator's conversation moves too fast to follow, and the workspace documents are written for agents. `<ws>/status.md` stays the source of truth: the page reads it, and no role reads the page for state.
 
-Works under either runtime ("the coordinator" below is the orchestrator under both), and needs Python 3.9+. The page runs on the machine the team runs on and opens only there. For one that opens on a phone or can be shared, and only shows, see `workflow/board-claude-ai.md`. Set up with `/dev-team:board`; it is on when the project's dev-team section has an `**Owner board:** on` line. This file is the canonical home of the rules below; `${CLAUDE_PLUGIN_ROOT}/bin/board`, alone, prints its commands and a question's fields.
+Works under either runtime ("the coordinator" below is the orchestrator under both), and needs Python 3.9+. The page runs on the machine the team runs on and opens only there. For one that opens on a phone or can be shared, and only shows, see `workflow/board-claude-ai.md`. Set up with `/dev-team:board`; it is on when the project's dev-team section has an `**Owner board:** on` line. This file is the canonical home of the rules below; `${CLAUDE_PLUGIN_ROOT}/bin/board`, alone, prints its commands and the fields of a question and a test.
 
 ## What keeps itself up to date
 
-The coordinator writes two things: questions (§ Questions) and times (§ Times). The rest the page works out:
+The coordinator writes three things: questions (§ Questions), tests (§ Testing) and times (§ Times). The rest the page works out:
 
 | On the page | Comes from |
 |---|---|
@@ -19,19 +19,31 @@ A wrong or stale row is a wrong `<ws>/status.md` row: fix it there. A row sits u
 
 ## Questions
 
-- **Everything that waits on the Owner goes on the board** the moment it is routed to them: a ✋ gate, a question, a go, something to try. Write it with `board ask`; the reply in the conversation then ends with one line saying how many wait there, in place of the **Waiting on you** list (`workflow/communication.md` § Talking to the Owner).
+- **Everything that waits on the Owner goes on the board** the moment it is routed to them: a ✋ gate, a question, a go. Something to try goes under Testing (§ Testing). Write a question with `board ask`; the reply in the conversation then ends with one line saying how many wait there, in place of the **Waiting on you** list (`workflow/communication.md` § Talking to the Owner).
 - **Write it for someone who has not followed the work** (`workflow/communication.md` § Talking to the Owner). `question` is one plain sentence. `why` says what people see today, what the choice changes, and what the team recommends and why. The best option comes first, each with its cost or effect in a few words, the time a team of agents needs included. `short` and `gist` are the one-line view.
-- **Attach what they would have to look for.** `open` links the documents, mockups and pages the answer depends on, up to five, each with a short name. A choice between designs has a picture of each (`pictures`). `details` holds the background: where it came from, what was decided before, what else it touches. Something only the Owner can judge by trying has its `steps`, `"recommend": false`, and "Not right" as the last option, which asks them what they saw.
+- **Attach what they would have to look for.** `open` links the documents, mockups and pages the answer depends on, up to five, each with a short name. A choice between designs has a picture of each (`pictures`). `details` holds the background: where it came from, what was decided before, what else it touches. One the Owner answers by looking has `"recommend": false`, and "Not right" as the last option, which asks them what they saw.
 - **`holds` names who can't go on** without the answer: those questions come first.
 - **An answer is the Owner's word**, the same as if they had typed it: a go for what the question asked, and nothing beyond it (`workflow/handoffs.md` § Autonomy). Act on it, then `board done <id>`. When it asks something back, answer that and put the question on again with the explanation in its `why`. If they answer in the conversation instead, `board done <id> --answer "<their words>"`; if nobody needs the answer any more, `board done <id> --drop`.
 - **Not now is the Owner's hold.** Write `held by the Owner: <what for>` in the row's Blockers and don't ask again until they bring it up.
 - **A question that changed** is asked again with the same `question`: it replaces the old one.
 
+## Testing
+
+Anything the Owner tries with their own hands goes under Testing with `board test`, never as steps in the conversation: those scroll away while they are using them. `workflow/owner-testing.md` says when to offer a test, who sets it up and what happens with the result. The page shows one round at a time, keeps every tick and answer, and can be left and picked up again.
+
+- **Write each round for someone holding a phone.** The title says what they do. `steps` are single actions, each naming its device. `dont` says what would spoil the round, and what will happen by itself. `watch` holds what they should see, asked so that the first answer means it works; ask nothing an agent can check.
+- **Put everything they need on the page:** the devices, accounts and quiet they need in `needs`, every link in `open`.
+- **Someone plays a part** (places a call, edits from another account, starts the app) → name it in `setup` or the round's `team`, and have them run `board test <id> wait` in the background before the Owner starts, again after each step it reports. The Owner's **Ready** reaches them directly. They say what is happening with `board test <id> say`, as they do it: that opens the round's answers.
+- **Runs change.** Put the same `title` again to drop, add or reword rounds: rounds that keep their title keep their result. Something is wrong → `board test <id> pause "<why, and for how long>"`. A link that exists only once the app is up → `board test <id> open "<name> = <link>"`.
+- **While a test runs, keep other news until it ends.** Answer what they ask there with `board test <id> say`.
+- **Scoring is automatic.** Each thing they watched is a point: theirs when it is wrong, the team's when it holds. A wrong answer becomes a bug with a name (yours, after the `|` in `watch`, or one the board gives it) and stays **Still loose** until they beat it. Never ask them to score, name or rate anything.
+- **A fixed bug goes back as a rematch,** `board test` with `{"rematch": "<id>"}`, once the Reviewer has checked the fix. One that is meant to work that way, or has its own ticket, leaves the shelf with `board done <id> --drop`; tell the Owner which.
+
 ## How a click reaches the coordinator
 
-Every click is saved first, then passed on: to a chat in Orca as the Owner's message, to a terminal in Orca as a message that wakes it. Where neither works, `board wait` in the background ends at the next click (`board ask` says when it is needed), and so does a running `peer watch`. A click that comes as a chat message is shown nowhere else until it arrives, so act on it then, and never tell the Owner that you already had their answer. The guard hooks (`workflow/orca.md` § Guard hooks) list on every prompt what the Owner sent and what is still open, and send the turn back once when it would end with something they sent not handled, or when the reply asks them for a decision or a go that no question on the board is about. The hook compares PR numbers and words, so it can be wrong: then leave the board as it is and end the turn. It doesn't look for questions about what they just saw or heard ("was it too loud?").
+Every click is saved first, then passed on: to a chat in Orca as the Owner's message, to a terminal in Orca as a message that wakes it. Where neither works, `board wait` in the background ends at the next click (`board ask` says when it is needed), and so does a running `peer watch`. A click that comes as a chat message is shown nowhere else until it arrives, so act on it then, and never tell the Owner that you already had their answer. The guard hooks (`workflow/orca.md` § Guard hooks) list on every prompt what the Owner sent and what is still open, and send the turn back once when it would end with something they sent not handled, or when the reply asks them for a decision or a go that nothing on the board is about. The hook compares PR numbers and words, so it can be wrong: then leave the board as it is and end the turn. It doesn't look for questions about what they just saw or heard ("was it too loud?").
 
-The page also sends whole messages: new work, "do this next", "hold this", a changed setting. Each is the Owner speaking; handle it like any request, then `board done <id>`.
+A test's result comes the same way, once, when the Owner ends it (§ Testing). The page also sends whole messages: new work, "do this next", "hold this", a changed setting. Each is the Owner speaking; handle it like any request, then `board done <id>`.
 
 ## Times
 
@@ -39,6 +51,6 @@ When the Owner is told a time (`workflow/communication.md` § Talking to the Own
 
 ## Rules
 
-- **Only the coordinator uses it.** Roles and peers report through their normal channels, and `board` refuses a peer's terminal.
+- **Only the coordinator uses it.** Roles and peers report through their normal channels, and `board` refuses a peer's terminal. The exception is a peer that plays a part in a test: `board test <id> wait`, `say`, `pause` and `open`.
 - **It stays on this machine.** The page answers only to a browser here that opened it with its key, which is in its link: never put the link in a document, a commit or a message to someone else. Nothing secret goes in a question.
 - **Turning it off:** remove the line, then `board down`.

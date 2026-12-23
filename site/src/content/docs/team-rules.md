@@ -32,7 +32,7 @@ A task that doesn't need an outside service runs with outbound calls blocked, an
 
 Whoever reports to you answers you first, and a question you ask gets an answer, not an action. Real decisions (product, money, real accounts or people, production) come to you, and work agents can do is done, not asked about. Questions come in the chat, never a pop-up.
 
-Agents can look up anything they once said, and you can't, so every message to you makes sense on its own. It says what a piece of work is in plain words, not just its ticket number, where it came from and where it stands, and it links what you'd want to look at. A question adds what a person sees today, what the choice changes, and what the team recommends. If you have a part in a longer plan, you get the whole plan first.
+You shouldn't need to remember an earlier chat to follow a message. Each one says in plain words what the work is, where it came from and where it stands, with links to anything worth opening. A question also says what people see today, what the choice changes and what the team recommends. If you have a part in a longer plan, you get the whole plan first.
 
 When you're waiting for something, such as a deploy or a build, you're told what time it should be done, and you hear back at that time whether it's done or late. You shouldn't have to ask where it is.
 

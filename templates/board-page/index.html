@@ -74,6 +74,21 @@ ol{margin:16px 0 0;padding-inline-start:24px}ol li{padding:2px 0 2px 4px}
 .dense .wide{grid-template-columns:minmax(0,1fr) 330px;gap:0 60px}.dense .wide .time{grid-template-columns:84px minmax(0,1fr)}
 .dense .q{grid-template-columns:40px minmax(0,1fr) auto;align-items:center;padding:13px 0}.dense .q>.face{width:40px;height:40px;grid-row:1/3}.dense .q>.ask-it{font-size:19px;align-self:end}.dense .q>p{align-self:start}.dense .q>.quick{grid-column:3;grid-row:1/3;margin:0;flex-wrap:nowrap}.dense .q>.quick button{max-width:230px}.dense .q>.more{grid-column:2/4;padding:4px 0 6px}
 
+/* Testing */
+main.list{max-width:800px}
+.item{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:2px 18px;align-items:center;padding:20px 0;border-bottom:1px solid var(--line)}.item>.face{width:56px;height:56px;grid-row:1/4}.item>:not(.face,.do,.when){grid-column:2}.item>.do,.item>.when{grid-column:3;grid-row:1/4;justify-self:end}.item h2{font-size:21px}
+.bugs{display:flex;flex-wrap:wrap;gap:26px 40px;margin-top:40px}.bugs>div>p{color:var(--soft);font-size:15px}.bugs>div>div{display:flex;flex-wrap:wrap}.bugs span{width:104px}.bugs i{display:block;overflow:hidden;border-bottom:3px solid var(--ink);padding:8px 0 0}.bugs .face{width:70px;height:66px;margin:0 auto -7px}.bugs b{display:block;font:600 16px/1.2 Gabarito,Figtree,system-ui,sans-serif;margin-top:8px;padding-right:10px}
+.score{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}.score b{margin:0 12px 0 5px}.score b:last-child{margin-right:0}
+.pips{display:flex;gap:5px;margin-bottom:6px}.pips button{flex:1;padding:12px 0}.pips i{display:block;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 45%,transparent)}.pips button:hover i{background:var(--hover)}.pips .held i{background:var(--ink)}.pips [aria-current] i{box-shadow:inset 0 0 0 3px var(--ink)}.pips .bug i{background:repeating-linear-gradient(115deg,var(--ink) 0 3px,transparent 3px 7px);box-shadow:inset 0 0 0 2px var(--ink)}
+.big.pair{display:flex;align-items:flex-end;gap:2%}.big.pair .face{width:min(44%,38vh)}
+.lab{font-weight:600;font-size:15px;margin-top:24px}.right>.lab:first-child{margin-top:0}
+.tick button{display:flex;gap:14px;align-items:flex-start;width:100%;min-height:44px;padding:9px 0}.tick button+button{border-top:1px solid var(--line)}.tick i{flex:none;width:24px;height:24px;margin-top:1px;border:2px solid var(--soft);border-radius:7px;display:grid;place-items:center}.tick [aria-checked=true]{color:var(--soft)}.tick [aria-checked=true] i{background:var(--ink);border-color:var(--ink)}.tick svg{width:14px;height:14px;fill:none;stroke:var(--bg);stroke-width:14;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}.tick [aria-checked=true] svg{visibility:visible}.tick button:hover i{border-color:var(--ink)}
+.dont{margin-top:10px;padding:11px 16px;border-radius:8px;background:var(--hover)}
+.live{display:flex;gap:14px;align-items:baseline;margin-top:18px;padding:13px 16px;border:2px solid var(--ink);border-radius:8px}.live i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--ink)}
+.watch{padding:10px 0 14px;border-bottom:1px solid var(--line)}.watch .quick button:disabled{opacity:.4;cursor:default;background:none}.quick [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.right>.do{margin-top:18px}
+.got{display:grid;grid-template-columns:56px minmax(0,1fr);gap:0 18px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}.got .face{width:56px;height:56px;grid-row:1/4}.got>:not(.face){grid-column:2}.got h2{font-size:21px}
+
 /* Allowed */
 .sw{padding:20px 0;border-bottom:1px solid var(--line)}.sw h2{font-size:21px}
 .pick{display:grid;gap:8px;margin-top:12px}.pick button{display:grid;padding:11px 16px;border:1px solid var(--line);border-radius:8px}.pick button:hover{background:var(--hover)}.pick [aria-pressed=true]{border:2px solid var(--ink);padding:10px 15px}.pick b{font-weight:600}.pick span{color:var(--soft);font-size:15px}
@@ -81,11 +96,12 @@ ol{margin:16px 0 0;padding-inline-start:24px}ol li{padding:2px 0 2px 4px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:8px;padding:12px 18px;display:none;gap:18px;max-width:calc(100vw - 32px);font-size:16px;z-index:3}#toast.on{display:flex}#toast button{font-weight:600;text-decoration:underline;text-underline-offset:3px;flex:none}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:22px;width:min(520px,calc(100vw - 32px))}dialog::backdrop{background:rgb(0 0 0/.35)}dialog form{display:grid;gap:12px}
 @keyframes turn{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0)}}@keyframes rise{from{transform:translateY(70%)}}
-@media(prefers-reduced-motion:no-preference){.turn .left{animation:turn .34s cubic-bezier(.2,.7,.2,1)}.turn .big .face{animation:rise .5s .12s cubic-bezier(.2,.9,.3,1.2) backwards}.pup{transition:transform .12s}}
+@media(prefers-reduced-motion:no-preference){.turn .left{animation:turn .34s cubic-bezier(.2,.7,.2,1)}.turn .big .face{animation:rise .5s .12s cubic-bezier(.2,.9,.3,1.2) backwards}.pup{transition:transform .12s}.pair .face:last-child{animation:rise .55s .1s cubic-bezier(.2,.9,.3,1.25) backwards}.live.on i{animation:beat 1s infinite alternate}}@keyframes beat{to{opacity:.2}}
 @media(min-width:901px){header{position:relative;z-index:1}body:not(.off) main.focus{margin-top:-64px}body:not(.off) .ask{min-height:100dvh}body:not(.off) :is(.left,.right){padding-top:86px}body:not(.off):has(.focus) header b{color:light-dark(#1f1a24,#fff)}}
 @media(max-width:1000px){.wide,.dense .wide{grid-template-columns:minmax(0,1fr);gap:44px}}
 @media(max-width:900px){.ask{grid-template-columns:minmax(0,1fr);min-height:0}.left{padding-bottom:24px}.big{display:none}.by .face{display:block}}
-@media(max-width:560px){header{gap:0 20px}nav{order:3;width:100%;gap:22px;font-size:16px}.link{min-height:40px}.ans i{display:none}dl div,.time{grid-template-columns:minmax(0,1fr)}.pics.three{overflow-x:auto}.pics.three figure{flex:0 0 74%}
+@media(max-width:560px){.item{grid-template-columns:44px minmax(0,1fr)}.item>.face{width:44px;height:44px}.item>.do,.item>.when{grid-column:2;grid-row:auto;justify-self:start;margin-top:10px}
+header{gap:0 20px}nav{order:3;width:100%;gap:22px;font-size:16px}.link{min-height:40px}.ans i{display:none}dl div,.time{grid-template-columns:minmax(0,1fr)}.pics.three{overflow-x:auto}.pics.three figure{flex:0 0 74%}
 .team{gap:20px 18px;margin-bottom:34px}.shelf{min-width:0;flex:1 1 calc(var(--n)*58px)}.shelf>div{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}.shelf:has(button:only-child)>div{grid-template-columns:minmax(0,1fr)}.team .face{width:52px;height:50px;margin-bottom:-8px}.team b,.dense .team b{font-size:14px;overflow:hidden;text-overflow:ellipsis}.team span{display:none}
 .q,.dense .q{grid-template-columns:36px minmax(0,1fr);gap:0 12px}.q>.face,.dense .q>.face{width:36px;height:36px;grid-row:1/3;align-self:start}.q>.quick,.dense .q>.quick,.dense .q>.more{grid-column:1/3;grid-row:auto;margin-top:11px;flex-wrap:wrap}.dense .q>.quick button{max-width:none}
 .row>button{grid-template-columns:58px minmax(0,1fr);gap:0 10px}.faces{grid-row:1/4;align-self:start}.row>button>:is(b,.soft,.far){grid-column:2}.row .far{order:3;display:flex;margin-top:3px}.far .soft:empty{display:none}.far .steps{flex:1}.row .more{padding-inline-start:68px}}
@@ -97,7 +113,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);colo
 <dialog id="dlg"><form method="dialog" id="say"><h2>Message the team</h2><textarea id="msg" rows="3" aria-label="Your message" placeholder="New work, a question, anything"></textarea><button class="do">Send</button></form></dialog>
 <script nonce="{{NONCE}}">{
 const $=i=>document.getElementById(i),now=()=>Date.now()/1000,cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
-const el=(t,a={},...k)=>{const n=document.createElement(t);for(const[x,v]of Object.entries(a))x=='on'?n.addEventListener('click',v):v!=null&&(v!==false||x.startsWith('aria-'))&&n.setAttribute(x,v);n.append(...k.flat().filter(x=>x!=null&&x!==false&&x!==''));return n};
+const el=(t,a={},...k)=>{const n=document.createElement(t);for(const[x,v]of Object.entries(a))x=='on'?n.addEventListener('click',v):v!=null&&(v!==false||x.startsWith('aria-'))&&n.setAttribute(x,v);n.append(...k.flat(3).filter(x=>x!=null&&x!==false&&x!==''));return n};
 // The machine's own clock: a browser's time zone data can be out of date.
 const clock=t=>new Date((t+S.offset)*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',timeZone:'UTC'});
 const age=t=>{const m=Math.max(0,Math.round((now()-t)/60));return m<1?'just now':m==1?'a minute ago':m<60?m+' minutes ago':m<90?'an hour ago':m<36*60?Math.round(m/60)+' hours ago':Math.round(m/1440)+' days ago'};
@@ -116,16 +132,22 @@ const svg=(cls,inner)=>{const i=document.createElement('i');i.innerHTML=`<svg cl
 // The eyes say it: looking at you, looking down at work, or shut. An outline is a role with nobody on it yet.
 const face=(r,v,s)=>{const f=R[role(r)],[d,l,m,y]=f.p[(v||0)%f.p.length];return svg('face',`<g style="fill:${tone(r)}">${d}</g>`+(s=='rest'?`<g stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"><path d="M${l-8} ${y}q8 7 16 0M${m-8} ${y}q8 7 16 0"/></g>`:`<g fill="#fff"><ellipse cx="${l}" cy="${y}" rx="10" ry="12"/><ellipse cx="${m}" cy="${y}" rx="10" ry="12"/></g><g class="pup" fill="#1f1a24" ${s=='work'?'transform="translate(3 5)"':''}><circle cx="${l}" cy="${y}" r="5.5"/><circle cx="${m}" cy="${y}" r="5.5"/></g>`))};
 const ghost=r=>svg('face ghost',`<g style="--c:${tone(r)}">${R[role(r)].p[0][0]}<path d="M10 96H90"/></g>`);
+// A bug someone caught. Its eyes are open while it is loose, and shut once it is beaten.
+const BUGS=[['<path d="M50 30c22 0 34 16 34 38v42H16V68c0-22 12-38 34-38z"/>','M38 32Q36 14 22 10M62 32Q64 14 78 10M16 66 3 57M16 86H1M84 66 97 57M84 86H99',37,63,62],
+['<rect x="10" y="42" width="80" height="68" rx="30"/>','M34 44 28 20M66 44 72 20M12 66 1 58M10 88H0M88 66 99 58M90 88H100',36,64,70],
+['<path d="M50 24c14 0 21 10 21 21 9 4 13 12 13 22v43H16V67c0-10 4-18 13-22 0-11 7-21 21-21z"/>','M42 26Q42 10 30 6M58 26Q58 10 70 6M16 74 2 66M16 92H2M84 74 98 66M84 92H98',38,62,50],
+['<path d="M20 110V50l14-14h32l14 14v60z"/>','M36 38 24 14 14 18M64 38 76 14 86 18M20 64 5 56M20 86H4M80 64 95 56M80 86H96',38,62,60]];
+const bugFace=(b,s)=>{const[d,legs,l,m,y]=BUGS[(+b.id.slice(1)||0)%4],a='light-dark(#fff,#1f1a24)';return svg('face',`<path d="${legs}" style="stroke:var(--ink)" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><g style="fill:var(--ink)">${d}</g>`+(s=='rest'?`<g style="stroke:${a}" stroke-width="4.5" fill="none" stroke-linecap="round"><path d="M${l-8} ${y}q8 7 16 0M${m-8} ${y}q8 7 16 0"/></g>`:`<g style="fill:${a}"><ellipse cx="${l}" cy="${y}" rx="10" ry="12"/><ellipse cx="${m}" cy="${y}" rx="10" ry="12"/></g><g class="pup" style="fill:var(--ink)"><circle cx="${l}" cy="${y}" r="5.5"/><circle cx="${m}" cy="${y}" r="5.5"/></g>`))};
 
 let S=null,asks=[],view='ask',cur=null,list=false,own=false,more=false,row=null,open=null,heldOpen=false,day=false,pending=null,timer=null,last=null,misses=0,stamp='',fresh=0;
 const who=i=>S.people.find(p=>p.id==i)||{id:i,name:'The team',role:'orchestrator',word:'coordinator',state:'rest'};
-const stateOf=p=>asks.some(a=>a.who==p.id)?'you':asks.some(a=>a.holds.includes(p.id))?'held':p.state;
+const stateOf=p=>asks.some(a=>a.who==p.id)||S.tests.some(t=>t.status=='waiting'&&t.who==p.id)?'you':asks.some(a=>a.holds.includes(p.id))?'held':p.state;
 const faceOf=(p,s=stateOf(p))=>face(p.role,p.variant,{held:'rest',stuck:'you'}[s]||s);
 const at=()=>Math.max(0,asks.findIndex(a=>a.id==cur));
 
 // --- in and out ---
-async function load(){const mine=++fresh;try{const r=await fetch('/state');if(!r.ok)throw r.status==500?await r.text():r.status;const t=await r.text();misses=0;$('down').className=document.body.className='';
-  if(mine!=fresh||pending||t==stamp||busy())return;stamp=t;S=JSON.parse(t);asks=S.asks;draw()}
+async function load(force){const mine=++fresh;try{const r=await fetch('/state');if(!r.ok)throw r.status==500?await r.text():r.status;const t=await r.text();misses=0;$('down').className=document.body.className='';
+  if(mine!=fresh||pending||t==stamp||!force&&(busy()&&view!='test'||playing))return;stamp=t;S=JSON.parse(t);asks=S.asks;draw()}
  catch(e){if(++misses<2&&S)return;$('down').textContent=typeof e=='string'?e:e==403?'This link has expired. Ask the team for the board, or run board open in the project.':'The board has stopped, so this page is out of date. It starts again with your next session in the project.';$('down').className='on';document.body.className='off'}}
 // Never redraw under someone who is typing.
 const busy=()=>$('dlg').open||[...document.querySelectorAll('main textarea')].some(t=>t.value.trim()||t==document.activeElement);
@@ -153,7 +175,7 @@ const nextUp=()=>{const d=S.today.due.find(d=>d.at>now());return d?`Next: ${d.wh
 const message=(l,text,extra)=>tell(l,{kind:'message',text,...extra});
 
 function ask(){const a=asks[at()];
- if(!a){const w=S.work.filter(w=>w.group=='you');return[el('h1',{},'Nothing needs you.'),el('p',{class:'say soft'},nextUp()),w.length>0&&el('p',{class:'say soft'},`The status table has ${w.length==1?'one piece of work':w.length+' pieces of work'} waiting for you without a question here.`),w.length>0&&el('button',{class:'link',on:()=>go('all')},'See the dashboard')]}
+ if(!a){const w=S.work.filter(w=>w.group=='you');return[el('h1',{},'Nothing needs you.'),el('p',{class:'say soft'},nextUp()),w.length>0&&el('p',{class:'say soft'},`The status table has ${w.length==1?'one piece of work':w.length+' pieces of work'} waiting for you without a question here.`),todo()>0&&el('p',{class:'say soft'},`${todo()==1?'One thing waits':todo()+' things wait'} under Testing for you to try.`),el('div',{class:'foot'},todo()>0&&el('button',{class:'link',on:()=>go('test')},'See what there is to try'),w.length>0&&el('button',{class:'link',on:()=>go('all')},'See the dashboard'))]}
  cur=a.id;const p=who(a.who),text=el('textarea',{id:'own',rows:3,'aria-label':'Your answer',placeholder:a.recommend?'Your answer, in your own words':'What did you see?'}),done=el('button',{class:'do',on:()=>settle(a,'Answered',{kind:'answer',text:text.value.trim()})},'Send');done.disabled=true;text.oninput=()=>done.disabled=!text.value.trim();
  const turned=last!=a.id,w=S.work.find(w=>w.id==a.work||w.ticket&&w.ticket==a.work),rest=[...a.details,...(a.work?[['Work',w&&w.title!=a.work?`${w.title} (${a.work})`:a.work]]:[]),...(a.holds.length?[['Waiting on it',a.holds.map(h=>who(h).name).join(', ')]]:[])];last=a.id;$('view').classList.toggle('turn',turned);
  return[el('div',{class:'ask',style:`--field:light-dark(${R[role(p.role)].c[0]},${R[role(p.role)].c[1]})`},
@@ -175,14 +197,15 @@ function ask(){const a=asks[at()];
 // --- the dashboard ---
 const workOf=p=>S.work.find(w=>w.people.includes(p.id)&&['moving','asked','blocked'].includes(w.group));
 function shelf(label,state){const on=S.people.filter(p=>stateOf(p)==state&&(state!='rest'||p.id!='orchestrator'||S.people.length==1));return on.length>0&&el('div',{class:'shelf',style:'--n:'+on.length},el('p',{},label),el('div',{},on.map(p=>{
-  const a=asks.find(a=>a.who==p.id)||asks.find(a=>a.holds.includes(p.id)),w=workOf(p),t=a?a.short:state=='rest'?(p.doing?'Last: '+p.doing:'Nothing right now'):w?w.title:p.doing;
-  return el('button',{'data-k':'p'+p.id,title:`${p.name}, ${p.word}${t?': '+t:''}`,'aria-label':`${p.name}, ${p.word}. ${label}${t?': '+t:''}`,on:()=>{if(a)return focusOn(a);if(w&&state!='stuck'){row=w.id;draw();return document.querySelector('.row [aria-expanded=true]').scrollIntoView({block:'center'})}if(p.terminal)opens({person:p.id})}},el('i',{},faceOf(p,state)),el('b',{},p.name),el('span',{},state=='rest'?'':t))})))}
+  const a=asks.find(a=>a.who==p.id)||asks.find(a=>a.holds.includes(p.id)),g=S.tests.find(t=>t.status=='waiting'&&t.who==p.id),w=workOf(p),t=a?a.short:g?g.title+', to try':state=='rest'?(p.doing?'Last: '+p.doing:'Nothing right now'):w?w.title:p.doing;
+  return el('button',{'data-k':'p'+p.id,title:`${p.name}, ${p.word}${t?': '+t:''}`,'aria-label':`${p.name}, ${p.word}. ${label}${t?': '+t:''}`,on:()=>{if(a)return focusOn(a);if(g)return openTest(g);if(w&&state!='stuck'){row=w.id;draw();return document.querySelector('.row [aria-expanded=true]').scrollIntoView({block:'center'})}if(p.terminal)opens({person:p.id})}},el('i',{},faceOf(p,state)),el('b',{},p.name),el('span',{},state=='rest'?'':t))})))}
 // A small team shows every answer. A big one shows the recommended answer, with the rest one press away.
 function askRow(a,dense){const look=!a.recommend||a.pictures.length>1?(a.steps.length?'Show me the steps':a.pictures.length>1?`Look at ${a.pictures.length==2?'both':'all '+['three','four'][a.pictures.length-3]||'them'}`:'Have a look'):'',o=open==a.id,
   b=(x,i)=>el('button',{class:i==0?'main clip':'clip',title:x.note,on:()=>answer(a,i)},x.label),no=el('button',{class:'link',on:()=>later(a)},'Not now'),others=look?[]:a.options.slice(1).map((x,i)=>b(x,i+1)),first=look?el('button',{class:'main',on:()=>focusOn(a)},look):b(a.options[0],0);
  return el('div',{class:'q'},faceOf(who(a.who),'you'),el('button',{class:'ask-it','data-k':a.id,on:()=>focusOn(a)},a.short),el('p',{class:'soft s'},a.gist||[who(a.who).name+' asked '+age(a.at),a.holds.length&&a.holds.map(h=>who(h).name).join(' and ')+(a.holds.length>1?' are':' is')+' waiting for it'].filter(Boolean).join('. ')+'.'),
   dense?el('div',{class:'quick'},first,el('button',{'data-k':'x'+a.id,'aria-expanded':o,'aria-label':'Other answers: '+a.short,on:()=>{open=o?null:a.id;draw()}},'Other')):el('div',{class:'quick'},first,others,no),
   dense&&o&&el('div',{class:'more'},el('div',{class:'quick'},others,el('button',{on:()=>{focusOn(a);if(!look)openOwn()}},look?'Open it':'In your own words'),no)))}
+const tryRow=t=>el('div',{class:'q'},faceOf(who(t.who),'you'),el('button',{class:'ask-it','data-k':t.id,on:()=>openTest(t)},(t.rematch?'Rematch: ':'Try it: ')+t.title),el('p',{class:'soft s'},cap(long(t))+'.'),el('div',{class:'quick'},el('button',{class:'main',on:()=>openTest(t)},t.status=='running'?'Carry on':'Start')));
 const prog=(w,r)=>{if(!w.of)return'';const[d,n]=w.of,t=`${d} of ${n} tasks done`,a={role:'img','aria-label':t,title:t,style:`--c:${tone(r)}`};return n>12?el('span',{...a,class:'steps many'},el('i',{class:'on',style:`width:${d/n*100}%`})):el('span',{...a,class:'steps'},Array.from({length:n},(_,i)=>el('i',{class:i<d?'on':''})))};
 function rowOf(w){const o=row==w.id,on=w.people.map(who),r=on.length?on[0].role:w.role,name=w.title+(w.ticket?` (${w.ticket})`:''),live=on.find(p=>p.terminal),
   b=(l,label,text,note)=>el('button',{on:()=>message(label,text,{work:w.id,note})},l),yours=['you','asked'].includes(w.group);
@@ -197,13 +220,66 @@ function rowOf(w){const o=row==w.id,on=w.people.map(who),r=on.length?on[0].role:
     live&&el('button',{on:()=>opens({person:live.id})},`Open ${live.name}’s session`))))}
 function all(){const dense=S.people.length>6,groups=[['Waiting for you','asked','you'],['Blocked','blocked'],['Moving','moving'],['Ready','ready'],['Nobody on it','idle'],['Not started','new'],['On hold','hold']],{past,due}=S.today,most=dense?4:8,old=day?past:past.slice(-most);
  return[el('div',{class:'team'},shelf('Waiting for you','you'),shelf('Stopped at a prompt','stuck'),shelf('Held up','held'),shelf('Working','work'),shelf('Resting','rest')),el('div',{class:'wide'},
-  el('section',{},el('h2',{},'Needs you'),asks.length?asks.map(a=>askRow(a,dense)):el('p',{class:'soft',style:'padding:14px 0'},'Nothing. '+nextUp())),
+  el('section',{},el('h2',{},'Needs you'),asks.map(a=>askRow(a,dense)),S.tests.filter(t=>t.status!='done').map(tryRow),!asks.length&&!todo()&&el('p',{class:'soft',style:'padding:14px 0'},'Nothing. '+nextUp())),
   el('section',{},el('h2',{},'Today'),past.length>most&&el('button',{class:'fold s','data-k':'day','aria-expanded':day,on:()=>{day=!day;draw()}},day?'Hide the earlier ones':`${past.length-most} earlier`),old.map(x=>el('div',{class:'time s'},el('time',{},clock(x.at)),el('span',{class:'clip',title:x.text},x.text))),el('div',{class:'now'},'Now, '+clock(now())),
    due.map(d=>{const late=d.at<now()-60;return el('div',{class:'time s'},el('time',{},'~'+clock(d.at)),el('span',{},d.what,late?el('span',{class:'flag'},'. Late'):d.was&&el('span',{class:'flag'},`. Moved from ${clock(d.was)}`)))}),
    !due.length&&el('p',{class:'soft s'},'No times given for what comes next.'))),
  el('section',{class:'under'},el('h2',{},'Work in flight'),!S.work.length&&el('p',{class:'soft',style:'padding:14px 0'},'Nothing yet. Message the team with what you want built.'),
   groups.map(([g,...ks])=>{const mine=S.work.filter(w=>ks.includes(w.group));if(!mine.length)return[];if(g=='On hold'&&mine.length>3)return[el('button',{class:'fold','data-k':'held','aria-expanded':heldOpen,style:'margin-top:20px',on:()=>{heldOpen=!heldOpen;draw()}},heldOpen?'Hide what is on hold':mine.length+' on hold'),...(heldOpen?mine.map(rowOf):[])];return[el('p',{class:'grp'},g),...mine.map(rowOf)]}).flat()),
  el('div',{class:'foot',style:'margin-top:32px'},el('button',{class:'link',on:()=>message('Asked for a report','Send me a report: what is done, what is late, and what you need from me.')},'Ask for a report'),el('button',{class:'link',on:()=>message('Stopping for now','Stop for now: let everyone finish the step they are on, start nothing new, and leave me a note for when I am back.')},'Stop for now'))]}
+
+// --- testing: one round at a time, with every step kept until you are done ---
+let T=null,playing=0,part={},typed={},telling=false;
+const testAt=()=>T&&S.tests.find(t=>t.id==T.id),roundAt=t=>t.rounds.find(r=>r.title==T.round)||t.rounds.find(r=>!t.results[r.title])||t.rounds[0],todo=()=>S.tests.filter(t=>t.status!='done').length;
+const many=(n,w)=>`${n} ${w}${n==1?'':'s'}`,long=t=>`${many(t.rounds.length,'round')}, about ${t.minutes==1?'a minute':t.minutes+' minutes'}`;
+const points=t=>Object.values(t.results).flatMap(r=>r.answers).reduce((n,x)=>[n[0]+(x>0),n[1]+(x==0)],[0,0]);
+const bugsOf=(t,title)=>{const r=t.rounds.find(r=>r.title==title),got=t.results[title];return!r||!got?[]:t.rematch?got.answers.some(x=>x>0)?S.bugs.filter(b=>b.id==t.rematch):[]:S.bugs.filter(b=>b.test==t.id&&r.watch.some((w,n)=>w.ask==b.ask&&got.answers[n]>0))};
+const said=t=>t.id+'/'+T.round;
+// Each step is saved before the page moves on, so nothing is lost when it is closed or reloaded.
+async function play(b,then){if(pending)pending();playing++;const r=await send({...b,test:T.id});playing--;if(!r.ok)toast(r.why||'That did not arrive. Try again when the board is back.');else{if(then)then();if(!r.how)toast('Saved. The team reads it when you next write to them.')}stamp='';await load(true);return r.ok}
+// Words typed about a catch go with the next press, whichever it is.
+async function words(){const k=T&&T.round&&T.id+'/'+T.round,v=k&&(typed[k]||'').trim();if(!v)return;delete typed[k];await play({kind:'note',round:T.round,text:v})}
+const show=async x=>{await words();T=x&&{...x};telling=false;view='test';draw();scrollTo(0,0)};
+const openTest=t=>{const r=t.rounds.find(r=>!t.results[r.title])||t.rounds.at(-1);return show({id:t.id,round:t.status=='running'?r.title:'',caught:t.status=='running'&&!!t.results[r.title]&&bugsOf(t,r.title).length>0})};
+async function onward(){await words();const t=testAt();if(!t)return show(null);const i=t.rounds.findIndex(r=>r.title==T.round),n=[...t.rounds.slice(i+1),...t.rounds.slice(0,i+1)].find(r=>!t.results[r.title]);if(n)return show({id:t.id,round:n.title});await play({kind:'finish'},()=>{T={id:t.id}});scrollTo(0,0)}
+function see(t,r,n,x){const k=said(t),got=part[k]=part[k]||(t.results[r.title]||{answers:[]}).answers.slice();got[n]=x;draw();if(r.watch.some((_,i)=>got[i]==null)||see.on)return;see.on=true;
+ setTimeout(async()=>{delete part[k];const ok=await play({kind:'seen',round:r.title,answers:got});see.on=false;const now=testAt();if(!ok||!now)return;if(bugsOf(now,r.title).length){T.caught=true;telling=false;draw();scrollTo(0,0)}else onward()},350)}
+const ticks=(t,title,items)=>el('div',{class:'tick'},items.map((x,n)=>{const on=(t.ticks[title]||[]).includes(n);return el('button',{role:'checkbox','aria-checked':String(on),'data-k':'t'+n,on:()=>{const s=t.ticks[title]=t.ticks[title]||[];on?s.splice(s.indexOf(n),1):s.push(n);draw();play({kind:'tick',round:title,step:n})}},el('i',{},svg('','<path d="M18 52l22 22 42-48"/>')),el('span',{},x))}));
+const reads=t=>t.open.length>0&&el('div',{class:'foot reads'},t.open.map((o,n)=>o.link?el('a',{href:o.link,target:'_blank',rel:'noopener noreferrer'},o.name):el('button',{on:()=>opens({test:t.id,n})},o.name)));
+const back=()=>el('button',{class:'turner','data-k':'back',title:'All tests','aria-label':'All tests',on:()=>show(null)},svg('chev','<path d="M64 14 28 50l36 36"/>'));
+const half=(p,left,right)=>[el('div',{class:'ask',style:`--field:light-dark(${R[role(p.role)].c[0]},${R[role(p.role)].c[1]})`},el('div',{class:'left'},left),el('div',{class:'right'},right))];
+const big=(...f)=>el('div',{class:'big'+(f.length>1?' pair':'')},f);
+const tellBox=(t,place,label)=>{const k=said(t),b=el('textarea',{rows:3,'data-k':'say','aria-label':label,placeholder:place});b.value=typed[k]||'';b.oninput=()=>typed[k]=b.value;return b};
+function test(){const t=testAt();if(!t)return tests();
+ const p=who(t.who),bug=t.rematch&&S.bugs.find(b=>b.id==t.rematch),face=s=>bug?bugFace(bug,s):faceOf(p,s||'you'),[you,team]=points(t);
+ if(t.status=='waiting')return half(p,[el('div',{class:'count'},el('div',{class:'turns'},back(),long(t)),el('button',{class:'link',title:'Take it off the list',on:()=>{play({kind:'skip'},()=>{T=null});}},'Skip it')),el('h1',{},bug?'Rematch: '+t.title:t.title),el('p',{class:'by'},faceOf(p,'you'),bug?`Fixed by ${p.name}`:`From ${p.name}`),big(face())],
+  [el('p',{class:'say'},t.about),t.needs.length>0&&el('p',{class:'lab'},'Have these ready'),t.needs.length>0&&ticks(t,'',t.needs),reads(t),t.rounds.length>1&&el('p',{class:'lab'},'The rounds'),t.rounds.length>1&&el('ol',{class:'soft',style:'margin-top:6px'},t.rounds.map(r=>el('li',{},r.title))),
+   el('button',{class:'do','data-k':'start',on:()=>play({kind:'start'},()=>{T={id:t.id,round:t.rounds[0].title};scrollTo(0,0)})},'I’m ready')]);
+ if(t.status=='done'){if(bug&&bug.status=='beaten')return half(p,[el('div',{class:'count'},el('div',{class:'turns'},back(),'Rematch')),el('h1',{},bug.name+' is beaten.'),el('p',{class:'by'},`Caught by you, fixed by ${p.name}.`),big(bugFace(bug,'rest'))],[el('p',{class:'say'},'It works for you now, and the team knows.'),el('button',{class:'do',on:()=>show(null)},'Back to Testing')]);
+  const got=bug?[bug]:t.rounds.flatMap(r=>bugsOf(t,r.title)),left=t.rounds.filter(r=>!t.results[r.title]).length,un=Object.values(t.results).flatMap(r=>r.answers).filter(x=>x<0).length;
+  return[el('h1',{},bug?bug.name+' got away.':`You ${you}, the team ${team}.`),el('p',{class:'say soft'},[left>0&&`You stopped with ${many(left,'round')} to go.`,got.length?`${got.length==1?'This bug comes':'Each bug comes'} back here for a rematch once it’s fixed.`:!left&&!un&&'Nothing broke.',un>0&&`${un==1?'One thing':un+' things'} you didn’t get to see.`].filter(Boolean).join(' ')),
+   got.map(b=>el('div',{class:'got'},bugFace(b),el('h2',{},b.name),el('p',{},b.said?`“${b.said}”`:`${b.ask} ${b.answer}.`))),el('button',{class:'do',style:'margin-top:26px',on:()=>show(null)},'Back to Testing')]}
+ const r=roundAt(t),i=t.rounds.indexOf(r),head=[el('div',{class:'count'},el('div',{class:'turns'},back(),t.rounds.length>1?`Round ${i+1} of ${t.rounds.length}`:'One round'),!bug&&el('span',{class:'score'},'You',el('b',{},you),'Team',el('b',{},team))),
+  t.rounds.length>1&&el('div',{class:'pips'},t.rounds.map((x,n)=>{const res=t.results[x.title],a=`Round ${n+1}: ${x.title}`;return el('button',{class:res?res.answers.some(y=>y>0)?'bug':res.answers.some(y=>y==0)?'held':'':'','aria-current':x==r?'step':null,title:a,'aria-label':a,'data-k':'p'+n,on:()=>show({id:t.id,round:x.title})},el('i'))}))];
+ T.round=r.title;const got=bugsOf(t,r.title);
+ if(T.caught&&got.length)return half(p,[...head,el('h1',{},bug?'It’s still loose.':got.length>1?`You caught ${['two','three'][got.length-2]||'some'}.`:'You caught one.'),el('p',{class:'by'},bug?`${p.name} takes another look.`:got.length>1?`${got.length} points for you.`:'A point for you.'),big(faceOf(p,'you'),...got.slice(0,2).map(b=>bugFace(b)))],
+  [got.map(b=>[el('h2',{},b.name),el('p',{class:'soft',style:'margin-bottom:14px'},`${b.ask} ${b.answer}.`)]),tellBox(t,'What you saw, if you want to say','What you saw'),el('button',{class:'do','data-k':'on',on:onward},t.rounds.some(x=>!t.results[x.title])?'Next round':bug?'Done':'See the score'),
+   el('div',{class:'foot'},el('button',{class:'link',on:()=>{delete typed[said(t)];play({kind:'again',round:r.title},()=>{T.caught=false})}},'My mistake, do the round again'))]);
+ const L=t.live,res=t.results[r.title],mineL=L&&L.round==r.title,here=L&&(mineL||!L.round||L.state=='paused')?L:null,held=here&&here.state!='now',shut=held||!!r.team&&!res&&!mineL,mine=part[said(t)]||(res||{answers:[]}).answers,next=t.rounds[i+1];
+ return half(p,[...head,el('h1',{class:r.title.length>60?'long':''},r.title),el('p',{class:'by'},r.team?`${p.name} plays a part in this one.`:t.title),big(face())],
+  [el('p',{class:'lab'},'Do this'),ticks(t,r.title,r.steps),r.dont&&el('p',{class:'dont'},r.dont),reads(t),
+   here&&el('p',{class:'live'+(here.state=='paused'?'':' on'),role:'status'},el('i'),el('span',{},here.state=='now'?here.text:here.state=='paused'?'Paused. '+here.text:`${p.name} has your go. ${here.text}`)),
+   r.team&&!res&&!mineL&&!held&&el('button',{class:'do','data-k':'ready',on:()=>play({kind:'ready',round:r.title})},'Ready'),
+   el('p',{class:'lab'},'Watch for'),r.watch.map((w,n)=>el('div',{class:'watch'},el('p',{},w.ask),el('div',{class:'quick'},[...w.answers.map((x,j)=>[x,j]),['Didn’t see',-1]].map(([x,j])=>el('button',{'aria-pressed':String(mine[n]===j),disabled:shut?'':null,'data-k':`w${n}.${j}`,on:()=>see(t,r,n,j)},x))))),
+   telling&&el('div',{class:'own',style:'margin-top:18px'},tellBox(t,'Anything you noticed, or a question','Tell the team something'),el('button',{class:'do',on:async()=>{if(!(typed[said(t)]||'').trim())return;telling=false;await words();toast('Sent')}},'Send')),
+   next&&el('p',{class:'soft s',style:'margin-top:20px'},`Next: ${next.title}.`),
+   el('div',{class:'foot',style:'margin-top:4px'},res&&el('button',{class:'link',on:onward},'Carry on'),(res||mineL)&&el('button',{class:'link',on:()=>{delete part[said(t)];play({kind:'again',round:r.title})}},'Do this round again'),!telling&&el('button',{class:'link',on:()=>{telling=true;draw();document.querySelector('.own textarea').focus()}},'Tell the team something'),el('button',{class:'link',on:()=>play({kind:'stop'},()=>{T={id:t.id}})},'Stop here'))])}
+function tests(){const on=S.tests.filter(t=>t.status!='done'),over=S.tests.filter(t=>t.status=='done').slice(-3).reverse(),n=['Nothing','One thing','Two things','Three things'][on.length]||on.length+' things';
+ const shelf=(label,s)=>{const b=S.bugs.filter(b=>b.status==s);return b.length>0&&el('div',{},el('p',{},label),el('div',{},b.map(b=>el('span',{title:`${b.title}: ${b.ask} ${b.answer}.`},el('i',{},bugFace(b,s=='beaten'?'rest':'')),el('b',{},b.name)))))};
+ return[el('h1',{},n+' to try.'),!on.length&&el('p',{class:'say soft'},'When the team has something only a person can judge, it waits here with its steps.'),el('div',{style:'margin-top:14px'},
+   on.map(t=>{const b=t.rematch&&S.bugs.find(b=>b.id==t.rematch),done=Object.keys(t.results).length;return el('div',{class:'item'},b?bugFace(b):faceOf(who(t.who),'you'),el('h2',{},b?'Rematch: '+t.title:t.title),el('p',{class:'soft s'},t.about),el('p',{class:'soft s'},t.status=='running'?`${done} of ${many(t.rounds.length,'round')} played.`:cap(long(t))+'.'),el('button',{class:'do','data-k':'o'+t.id,on:()=>openTest(t)},t.status=='running'?'Carry on':b?'Rematch':'Start'))}),
+   over.map(t=>{const b=t.rematch&&S.bugs.find(b=>b.id==t.rematch),[y,m]=points(t);return el('div',{class:'item'},b?bugFace(b,b.status=='beaten'?'rest':''):faceOf(who(t.who),'rest'),el('h2',{},t.title),el('p',{class:'soft s'},b?b.status=='beaten'?'Beaten.':'Got away.':`You ${y}, the team ${m}.`),el('button',{class:'link when',on:()=>show({id:t.id})},'See it'))})),
+  S.bugs.length>0&&el('div',{class:'bugs'},shelf('Still loose','loose'),shelf('Beaten','beaten'))]}
 
 // --- what the team may do alone: the project's own settings, changed by asking for it ---
 function allow(){const s=S.settings,set=(title,name,value,opts,note)=>el('div',{class:'sw'},el('h2',{},title),note&&el('p',{class:'soft s'},note),el('div',{class:'pick'},opts.map(([k,l,d])=>el('button',{'aria-pressed':k==value,on:()=>k!=value&&message(`${name}: ${k}`,`Change the project's ${name} setting to: ${k}.`)},el('b',{},l),el('span',{},d)))));
@@ -213,18 +289,19 @@ function allow(){const s=S.settings,set=(title,name,value,opts,note)=>el('div',{
   el('div',{class:'sw'},el('h2',{},'Working hours'),el('p',{class:'soft'},s.hours=='any'?'Any time.':s.hours+(s.flip?s.open?', open until '+s.flip:', closed until '+s.flip:'')+'.'),el('button',{class:'link',on:()=>{$('msg').value='Only start work on your own ';$('dlg').showModal();$('msg').focus()}},'Change the hours')),
   el('div',{class:'sw'},el('h2',{},'Always asks you'),el('p',{class:'soft'},/floor/.test(s.waives)?'Nothing: you handed these over in writing.':'Going live, spending money, deleting anything, security, and messages to people outside.'))]}
 
-addEventListener('pointermove',e=>{const f=document.querySelector('.big .face');if(!f||!f.checkVisibility()||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const b=f.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,d=Math.hypot(x,y)||1;f.querySelector('.pup').style.transform=`translate(${x/d*4}px,${y/d*6}px)`});
-function draw(){if(!S)return;const v={ask:['Focus',ask],all:['Dashboard',all],allow:['Allowed',allow]},k=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.k;document.title=(asks.length?`(${asks.length}) `:'')+S.project+' board';
- $('nav').replaceChildren(...Object.entries(v).map(([k,[t]])=>el('button',{'data-k':'nav'+k,'aria-current':view==k?'page':null,on:()=>go(k)},t,k!='allow'&&view!=k&&asks.length&&(k=='ask'||view=='allow')?' ('+asks.length+')':'')));
- $('view').className=view=='all'?'wider'+(S.people.length>6?' dense':''):view=='ask'&&asks.length?'focus':'';$('view').replaceChildren(...v[view][1]().flat().filter(Boolean));
- if(k){const n=document.querySelector(`[data-k="${CSS.escape(k)}"]`);n&&n.focus({preventScroll:true})}}
+addEventListener('pointermove',e=>{const f=document.querySelector('.big .face:has(.pup)');if(!f||!f.checkVisibility()||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const b=f.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,d=Math.hypot(x,y)||1;f.querySelector('.pup').style.transform=`translate(${x/d*4}px,${y/d*6}px)`});
+function draw(){if(!S)return;const v={ask:['Focus',ask],all:['Dashboard',all],test:['Testing',test],allow:['Allowed',allow]},t=view=='test'&&testAt(),on=t&&t.status=='running',split=t&&(t.status!='done'||t.rematch&&S.bugs.some(b=>b.id==t.rematch&&b.status=='beaten')),n=k=>k=='test'?todo():k=='ask'||k=='all'&&['test','allow'].includes(view)?asks.length:0,k=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.k;document.title=(on?`Round ${t.rounds.indexOf(roundAt(t))+1} of ${t.rounds.length}, `:asks.length+todo()?`(${asks.length+todo()}) `:'')+S.project+' board';
+ $('nav').replaceChildren(...Object.entries(v).map(([k,[t]])=>el('button',{'data-k':'nav'+k,'aria-current':view==k?'page':null,on:()=>k=='test'&&view==k?show(null):go(k)},t,view!=k&&!on&&n(k)?` (${n(k)})`:'')));
+ const cursor=k&&document.activeElement.selectionStart;$('view').className=view=='all'?'wider'+(S.people.length>6?' dense':''):view=='ask'&&asks.length||split?'focus':view=='test'?'list':'';$('view').replaceChildren(...v[view][1]().flat().filter(Boolean));
+ if(k){const n=document.querySelector(`[data-k="${CSS.escape(k)}"]`);if(n){n.focus({preventScroll:true});if(cursor!=null&&n.setSelectionRange)n.setSelectionRange(cursor,cursor)}}}
 $('tell').onclick=()=>{$('dlg').showModal();$('msg').focus()};
 $('say').onsubmit=()=>{const t=$('msg').value.trim();$('msg').value='';if(t)tell('Message sent',{kind:'message',text:t},()=>{$('msg').value=t;$('dlg').showModal()})};
 $('dlg').onclick=e=>{if(e.target==$('dlg'))$('dlg').close()};
 addEventListener('keydown',e=>{if(e.key=='Enter'&&(e.metaKey||e.ctrlKey)&&e.target.id=='own')return document.querySelector('.own .do').click();if(e.key=='Enter'&&(e.metaKey||e.ctrlKey)&&e.target.id=='msg')return document.querySelector('#say .do').click();
- if(!S||e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA/.test(e.target.tagName)||$('dlg').open)return;const a=asks[at()],k=e.key.toLowerCase();if(k=='f')return go('ask');if(k=='d')return go('all');if(!a||view!='ask')return;
+ if(!S||e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA/.test(e.target.tagName)||$('dlg').open)return;const a=asks[at()],k=e.key.toLowerCase();if(k=='f')return go('ask');if(k=='d')return go('all');if(k=='t')return go('test');if(!a||view!='ask')return;
  if(k>='1'&&k<=String(a.options.length))answer(a,k-1);else if(k=='j'||k=='arrowright')step(1);else if(k=='k'||k=='arrowleft')step(-1);else if(k=='n')later(a)});
-try{if(['ask','all'].includes(localStorage.boardView))view=localStorage.boardView}catch(e){}
-load();setInterval(()=>{if(!document.hidden)load()},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+try{if(['ask','all','test'].includes(localStorage.boardView))view=localStorage.boardView}catch(e){}
+// A round someone plays along with moves at their pace, so the page looks more often while one is on.
+load().then(()=>{const t=view=='test'&&S&&S.tests.find(t=>t.status=='running');if(t)openTest(t)});(function look(){setTimeout(()=>{if(!document.hidden)load();look()},view=='test'&&S&&(testAt()||{}).status=='running'?700:4000)})();document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 setInterval(()=>{if(view=='all'&&!pending&&!busy()&&!document.hidden)draw()},60000);
 }</script></body></html>

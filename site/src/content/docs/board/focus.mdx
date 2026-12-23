@@ -1,0 +1,31 @@
+---
+title: Focus
+description: The team's questions, one at a time.
+---
+
+import { Image } from 'astro:assets';
+import focusLight from '../../../../../examples/board/focus-light.png';
+import focusDark from '../../../../../examples/board/focus-dark.png';
+
+Focus shows the team's questions one at a time, with who is asking, why it matters and what they recommend.
+
+<div class="screenshot">
+  <Image class="only-light" src={focusLight} alt="Focus with sample data: a question from Nils, the lead engineer, asks how long to keep a deleted invoice, with a recommended answer of 90 days and two others." />
+  <Image class="only-dark" src={focusDark} alt="The same question in dark mode." />
+</div>
+
+## What comes with a question
+
+A question says what people see today and what your choice changes, so you don't have to remember the work or look it up. It can also include:
+
+- a picture of each design, if you're choosing between designs
+- up to five links to documents, mockups and pages
+- **More detail**, with the background, the ticket and who is waiting for your answer
+
+## Answering
+
+Press an option, or use **Answer in your own words**. If a question isn't clear, say so there. The team will explain it and ask again.
+
+The arrows next to **1 of 4** skip to another question. **Not now** puts a question on hold until you bring it up.
+
+If the coordinator asks for a decision only in the conversation, the plugin tells it to add the question here. Anything you need to try yourself is under [Testing](/dev-team/board/testing/).

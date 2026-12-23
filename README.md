@@ -34,13 +34,13 @@ By default every role runs in your own Claude Code conversation, one at a time, 
 Off until you set them up.
 
 - [Orca runtime](https://j-t-mcc.github.io/dev-team/orca/) (`/dev-team:orca`), with a [recommended setup](https://j-t-mcc.github.io/dev-team/orca-recommended/) sized for your Claude plan.
-- [Owner board](https://j-t-mcc.github.io/dev-team/board/) (`/dev-team:board`): a page where you answer the team's questions with a click, and see who's on what and the work in flight. It works with either runtime.
+- [Owner board](https://j-t-mcc.github.io/dev-team/board/) (`/dev-team:board`): a page for answering the team's questions, testing what they built, and seeing who is working on what. It works with either runtime.
 - [Check-ins](https://j-t-mcc.github.io/dev-team/checkins/) (`/dev-team:checkins`): Orca automations that keep work moving on a schedule. An idle project costs nothing.
 - [Ticket systems](https://j-t-mcc.github.io/dev-team/tickets/) (`/dev-team:tickets`): Linear, Jira, GitHub Issues or Projects as the source of work. Only what you allow goes back to the tracker.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="examples/board/board-dark.png">
-  <img alt="Owner board with sample data: ten teammates drawn as faces, five questions with quick answers, today's events with the next two due times, and the work in flight with its progress." src="examples/board/board-light.png">
+  <img alt="Owner board with sample data: ten teammates drawn as faces, four questions with quick answers and two things to try, today's events with the next two due times, and the work in flight with its progress." src="examples/board/board-light.png">
 </picture>
 
 ## Update
