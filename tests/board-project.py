@@ -36,7 +36,8 @@ ROWS = [  # feature, phase, role, next, blockers, tasks done, of
     ("Faster sign-in (`features/faster-sign-in`, APP-229)", "Ready to merge", "orchestrator", "goes out with 2.8 (#398)", "—", 3, 3),
     ("audit-log (APP-233)", "Not started", "reviewer", "starts when a developer is free", "—", 0, 3),
     ("invoices-by-post (APP-180)", "Implementation", "senior-developer", "—", "held by the Owner: after the launch", 0, 4),
-    ("team-roles (APP-192)", "Technical Design", "principal-engineer", "—", "held by the Owner: after the launch", 1, 4)]
+    ("team-roles (APP-192)", "Technical Design", "principal-engineer", "—", "held by the Owner: after the launch", 1, 4),
+    ("card-payments (APP-224)", "Implementation", "senior-developer", "refunds", "the card company has not opened the test account", 3, 6)]
 if small:
     ROWS = [ROWS[0], ROWS[4], ROWS[7], ROWS[9]]
 

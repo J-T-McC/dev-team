@@ -23,6 +23,33 @@ Once several roles run at once, the conversation moves too fast to follow, and q
   <Image class="only-dark" src={boardDark} alt="The same dashboard in dark mode." />
 </div>
 
+## What the statuses mean
+
+**Work in flight** is grouped by what each piece needs next:
+
+| Group | Means |
+|---|---|
+| **Waiting for you** | it has a question for you, or the next step is yours |
+| **Blocked** | something other than you is in the way, and the row says what |
+| **Moving** | someone is working on it |
+| **Ready** | reviewed, and about to be merged or released |
+| **Nobody on it** | started, but nobody is working on it now |
+| **Not started** | its turn hasn't come |
+| **On hold** | you said to wait, and nobody asks again |
+
+Each row then says how far it is, next to its finished tasks:
+
+| Step | Means |
+|---|---|
+| **Planning** | requirements through technical design |
+| **Building** | being built |
+| **In review** | in review |
+| **Fixing** | fixing what a review or a check found |
+
+A project that names its phases differently sees its own words there. Finished work leaves the board.
+
+The faces show each person's role by color and shape. Their eyes look at you when they wait for you, down when they work, and are shut when they rest or are held up by a question someone else asked you. An outline is work nobody is on. **Stopped at a prompt** means someone's session needs a key press.
+
 ## Set it up
 
 ```
@@ -41,8 +68,6 @@ It works with either runtime and needs Python 3.9+. The page runs on your comput
 In an [Orca](/dev-team/orca/) session a click reaches the team at once. Anywhere else the team waits for it in the background, and reads it at your next message if it wasn't waiting.
 
 On the keyboard: <kbd>1</kbd>–<kbd>4</kbd> answer, <kbd>N</kbd> is not now, <kbd>←</kbd> and <kbd>→</kbd> move between questions, <kbd>F</kbd> and <kbd>D</kbd> switch views.
-
-The faces show each person's role by color and shape. Their eyes look at you when they wait for you, down when they work, and are shut when they rest. An outline is work nobody has started.
 
 ## On your phone
 
