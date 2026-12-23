@@ -28,6 +28,7 @@ main{max-width:660px;margin:0 auto;padding:clamp(16px,4.5vh,44px) 20px 110px}mai
 .left{background:var(--field);color:light-dark(#1f1a24,#fff);--soft:light-dark(#3d3340,#e9e2ee);--line:light-dark(#1f1a2440,#ffffff40);--hover:light-dark(#ffffff55,#ffffff1c);padding:22px clamp(20px,3vw,48px) 0;position:relative;overflow:hidden;display:flex;flex-direction:column}
 .left h1{margin-top:clamp(8px,3vh,30px)}
 .count{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.turns{display:flex;align-items:center;margin-left:-14px;font-variant-numeric:tabular-nums}.turner{width:44px;height:44px;display:grid;place-items:center;color:var(--soft);border-radius:8px}.turner:hover{background:var(--hover);color:var(--ink)}.chev{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:12;stroke-linecap:round;stroke-linejoin:round}
 .by{display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--soft);font-size:15px}.by .face{display:none}
 .big{margin-top:auto;padding-top:28px;margin-bottom:-6%;margin-left:-5%}.big .face{width:min(62%,46vh);height:auto}
 .right{padding:clamp(26px,6vh,64px) clamp(20px,4vw,64px) 90px;max-width:680px}
@@ -145,6 +146,7 @@ const later=a=>settle(a,'Not now',{kind:'later'});
 const openOwn=()=>{own=true;draw();$('own').focus()};
 const focusOn=a=>{cur=a.id;own=more=list=false;go('ask')};
 const step=n=>{cur=asks[(at()+n+asks.length)%asks.length].id;own=more=false;draw()};
+const arrow=(label,n)=>el('button',{class:'turner','data-k':'step'+n,title:label,'aria-label':label,on:()=>step(n)},svg('chev',`<path d="${n<0?'M64 14 28 50l36 36':'M36 14l36 36-36 36'}"/>`));
 const go=k=>{view=k;row=null;try{localStorage.boardView=k}catch(e){}draw();scrollTo(0,0)};
 const opens=async b=>{const r=await fetch('/open',{method:'POST',headers:{'content-type':'application/json','x-board':'1'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({}));if(!r.ok)toast(b.ask?'That file could not be opened. It may have moved.':'Orca could not show that session.')};
 const nextUp=()=>{const d=S.today.due.find(d=>d.at>now());return d?`Next: ${d.what}, at about ${clock(d.at)}.`:'You will see it here when something does.'};
@@ -156,7 +158,8 @@ function ask(){const a=asks[at()];
  const turned=last!=a.id,w=S.work.find(w=>w.id==a.work||w.ticket&&w.ticket==a.work),rest=[...a.details,...(a.work?[['Work',w&&w.title!=a.work?`${w.title} (${a.work})`:a.work]]:[]),...(a.holds.length?[['Waiting on it',a.holds.map(h=>who(h).name).join(', ')]]:[])];last=a.id;$('view').classList.toggle('turn',turned);
  return[el('div',{class:'ask',style:`--field:light-dark(${R[role(p.role)].c[0]},${R[role(p.role)].c[1]})`},
   el('div',{class:'left'},
-   el('div',{class:'count'},el('button',{class:'link','data-k':'list','aria-expanded':list,on:()=>{list=!list;draw()}},asks.length>1?`${at()+1} of ${asks.length}`:'Last one'),el('button',{class:'link',on:()=>later(a)},'Not now')),
+   el('div',{class:'count'},el('div',{class:asks.length>1?'turns':''},asks.length>1&&arrow('Previous question',-1),el('button',{class:'link','data-k':'list',title:'All the questions','aria-expanded':list,on:()=>{list=!list;draw()}},asks.length>1?`${at()+1} of ${asks.length}`:'Last one'),asks.length>1&&arrow('Next question',1)),
+    el('button',{class:'link',title:'Put it on hold until you bring it up',on:()=>later(a)},'Not now')),
    list&&el('div',{class:'jump'},asks.map(q=>el('button',{'aria-current':q==a,on:()=>focusOn(q)},faceOf(who(q.who),'you'),el('span',{},q.short),el('span',{class:'soft s'},age(q.at))))),
    el('h1',{class:a.question.length>90?'long':''},a.question),el('p',{class:'by'},faceOf(p,'you'),(p.name.toLowerCase()==p.word?p.name:`${p.name}, ${p.word}`)+', '+age(a.at)),el('div',{class:'big'},faceOf(p,'you'))),
   el('div',{class:'right'},a.why.map(t=>el('p',{class:'say'},t)),
