@@ -88,7 +88,12 @@ cat > "$T/status.md" <<'EOF'
 EOF
 OUT=$("$REPO/bin/board-drift" --status "$T/status.md"); RC=$?
 ok "status: rows whose PRs are all done"   '[ $RC = 1 ] && [[ $OUT == "export (APP-1): every PR it names is done (#11 merged, #12 closed)"* ]]'
-ok "status: an open PR or no PR is quiet"  '[[ $OUT != *import* && $OUT != *sync* && $OUT != *notes* ]]'
+ok "status: an open PR or no PR is quiet"  '[[ $OUT != *import* && $OUT != *notes* ]]'
+ok "status: one of its PRs merged"         '[[ $OUT == *"sync (APP-3): #11 merged already, and the row doesn'"'"'t say so"* ]]'
+sed 's/#11 and web#9/#11 merged, web#9 next/' "$T/status.md" > "$T/status1.md"
+ok "status: and the row says so"           '[[ $("$REPO/bin/board-drift" --status "$T/status1.md") != *sync* ]]'
+sed 's/^| notes/| APP-2: the second bank/' "$T/status.md" > "$T/status1.md"
+ok "status: two rows for one ticket"       '[[ $("$REPO/bin/board-drift" --status "$T/status1.md" --no-prs) == *"APP-2: the second bank: APP-2 has another row, \"import (APP-2)\""* ]]'
 # Another repo's PR written with a space, "mobile #853": never this repo's #853.
 cat > "$T/status2.md" <<'EOF'
 | Feature | Phase | Current Role | Blockers | Approvals | Path |

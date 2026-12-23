@@ -1197,14 +1197,18 @@ def start_handled(reg, run):
     return True
 
 
+def sent_at(m):
+    try:
+        return calendar.timegm(time.strptime(m["created_at"][:19].replace(" ", "T"), "%Y-%m-%dT%H:%M:%S"))
+    except (KeyError, TypeError, ValueError):
+        return 0
+
+
 def untold(m):
     """Unread minutes later, and Orca has not put its note in the coordinator's terminal: text typed there and not sent,
     or an open prompt, holds it back."""
-    try:
-        sent = calendar.timegm(time.strptime(m["created_at"][:19].replace(" ", "T"), "%Y-%m-%dT%H:%M:%S"))
-    except (KeyError, TypeError, ValueError):
-        return False
-    return not m.get("read") and not m.get("delivered_at") and time.time() - sent >= STUCK_MIN * 60
+    sent = sent_at(m)
+    return bool(sent) and not m.get("read") and not m.get("delivered_at") and time.time() - sent >= STUCK_MIN * 60
 
 
 def describe(who, m, full=False):
@@ -1228,8 +1232,18 @@ def show(reg, msgs, full=False):
 
 
 def record_prs(reg, msgs):
-    """A PR link in a peer's report records that home as the PR's owner, for CI and conflict alerts."""
+    """What a peer's report leaves behind: a PR link in it records that home as the PR's owner, for CI and conflict alerts,
+    and a finished task is kept for the Owner board, which looks whether its row in status.md followed."""
     who = names(reg)
+    kept = {x["id"] for x in reg.get("reports", [])}
+    done = [{"id": m["id"], "at": sent_at(m), "home": who[m.get("from_handle")], "subject": str(m.get("subject") or "")[:200],
+             "task": reg["homes"][who[m["from_handle"]]].get("title") or ""} for m in msgs
+            if m.get("type") == "worker_done" and who.get(m.get("from_handle")) and m.get("id") not in kept and sent_at(m)]
+    if done:
+        r = load()
+        r["reports"] = [x for x in r.get("reports", []) if x["id"] not in {y["id"] for y in done}][-40:] + done
+        save(r)
+        reg["reports"] = r["reports"]
     found = [(who[m.get("from_handle")], repo, n) for m in msgs if who.get(m.get("from_handle"))
              for repo, n in PR_URL.findall(f"{m.get('subject')} {m.get('body')}")]
     if found:

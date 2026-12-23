@@ -27,7 +27,7 @@ def git(*a, **env):
 ROWS = [  # feature, phase, role, next, blockers, tasks done, of
     ("voice-notes (APP-231)", "Implementation", "senior-developer", "the last task: a call that comes in halfway", "—", 4, 5),
     ("rate-limits (APP-228)", "Review", "reviewer", "one more case: two keys on one account at once (#409)", "—", 6, 6),
-    ("bank-import (APP-235)", "Implementation", "senior-developer", "the third bank sends dates in another format", "—", 2, 7),
+    ("bank-import (APP-235)", "Implementation", "senior-developer", "the third bank, once #407 is in", "—", 2, 7),
     ("offline-drafts (APP-226)", "Owner testing", "senior-developer", "Owner tries it on a phone", "—", 4, 4),
     ("saved-searches (APP-214)", "Requirements", "product-manager", "PRD approval", "the Owner's answer about email", 0, 0),
     ("setup-checklist (APP-219)", "Design", "designer", "design spec", "the Owner picks a design", 0, 3),
@@ -117,6 +117,7 @@ check = lambda name, went="SUCCESS", ago_=0.3: {"name": name, "status": "COMPLET
 (orca / "prs.json").write_text(json.dumps({
     "acme/app#405": {"state": "OPEN", "statusCheckRollup": [check("tests"), check("lint")]},
     "acme/app#398": {"state": "OPEN", "statusCheckRollup": [check("tests"), check("lint")]},
+    "acme/app#407": {"state": "MERGED", "mergedAt": ago(0.3)},
     "acme/app#409": {"state": "OPEN", "statusCheckRollup": [check("tests", None), check("lint")]}}))
 
 ASKS = [

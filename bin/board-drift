@@ -9,9 +9,9 @@ Usage: board-drift <dir> [owner/repo] [--config <file>]
 this checkout's GitHub repo. A short repo name (`mobile`) is looked up in the board config's `repos` map — the
 `meta/config` document, saved as config.json in <dir> or passed with --config — else taken as the same owner's.
 --status reads the PR numbers each status.md row names (#123, repo#123, repo #123, owner/repo#123) and lists the
-rows whose PRs have all merged or closed, and the rows it could not check: a word before "#123" that is neither a
-known repo nor a lead-in ("PR #123", "review #123", "APP-12 #123"). It also lists, with no `gh` call, the rows
-whose task count ("24 of 47 tasks") disagrees with the feature's <features>/<folder>/tasks/index.md (default: features/ beside
+rows whose PRs have all merged or closed, the rows that name a merged PR among open ones without saying it merged, and the
+rows it could not check: a word before "#123" that is neither a known repo nor a lead-in ("PR #123", "review #123",
+"APP-12 #123"). It also lists, with no `gh` call, a second row for the same ticket, the rows whose task count ("24 of 47 tasks") disagrees with the feature's <features>/<folder>/tasks/index.md (default: features/ beside
 status.md), and cells longer than DEV_TEAM_STATUS_CELL_MAX characters (default 300), which have turned into a log;
 --no-prs runs only those. Repo names go through the config's repos map, from --config, the rows
 <dir>, or the rows the last `peer board-stamp --rows` recorded. Prints one line per row to fix or reword (exit 1),
@@ -27,6 +27,7 @@ LEADS = {"pr", "prs", "pull", "request", "mr", "issue", "issues", "ticket", "fix
          "from", "to", "after", "before", "also", "plus", "then", "merge", "merged", "open", "opened", "draft", "ready",
          "stack", "stacked", "base", "under", "as", "at", "is", "was", "its", "the", "a", "an", "review", "reviewed",
          "reviewing", "approved", "pending", "awaiting", "waiting"}
+SETTLED = r"(?:merged|released|shipped|live|closed|done)"
 TICKET = re.compile(r"[A-Z][A-Z0-9]*-\d+")  # a ticket key ("APP-12 #345") leads into this repo's PR number
 
 
@@ -134,14 +135,17 @@ def named_repo(name):
 drift = []
 if status_file:
     # status.md rows whose PRs have all merged or closed: the row should have moved to status-done.md, or been updated.
-    header = []
+    header, tickets = [], {}
     for line in open(status_file):
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if line.lstrip().startswith("|") and cells and cells[0] == "Feature":
             header = cells
         if not line.lstrip().startswith("|") or len(cells) < 2 or set(cells[0]) <= set("-: ") or cells[0] == "Feature":
             continue
-        # Local checks first: a task count that fell behind its index, and a cell that turned into a log.
+        # Local checks first: a second row for a ticket, a task count behind its index, and a cell that turned into a log.
+        ticket = re.search(TICKET.pattern + r"\b", cells[0])
+        if ticket and tickets.setdefault(ticket[0], cells[0]) != cells[0]:
+            drift.append(f"{cells[0]}: {ticket[0]} has another row, \"{tickets[ticket[0]]}\" — keep one row for a ticket")
         m = re.search(r"\b(\d+) of (\d+) tasks\b", line)
         count = task_count(re.sub(r"\s*\([^)]*\)\s*$", "", cells[0])) if m else None
         if count and (count[0] != int(m.group(1)) or int(m.group(2)) not in count[1:]):
@@ -179,6 +183,12 @@ if status_file:
             what = ", ".join(f"#{n} {s.lower()}" if r == default_repo else f"{r.split('/')[-1]}#{n} {s.lower()}"
                              for r, n, s in known)
             drift.append(f"{cells[0]}: every PR it names is done ({what}) — move it to status-done.md or update it")
+        else:
+            quiet = [f"#{n}" if r == default_repo else f"{r.split('/')[-1]}#{n}" for r, n, s in known if s == "MERGED"
+                     and not re.search(rf"#{n}\b[^#|]{{0,60}}\b{SETTLED}\b|\b{SETTLED}\b[^#|.;]{{0,30}}#{n}\b", line, re.I)]
+            if quiet:
+                drift.append(f"{cells[0]}: {' and '.join(quiet)} merged already, and the row doesn't say so — update it, or leave "
+                             "the number out")
     print("\n".join(drift) if drift else "status in sync")
     sys.exit(1 if drift else 0)
 
