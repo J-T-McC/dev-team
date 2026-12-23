@@ -33,6 +33,29 @@ for bad in '{"title": "T", "about": "a", "minutes": 2}|one to twelve' '{"title":
            "$(r '{"title": "R", "steps": "s", "watch": "w?", "score": 3}')|unknown field: score" "$(r '"R"')|is an object" '{"rematch": "b99"}|no bug b99' '{"title": "T"}|"about" is missing'; do
   try "${bad%|*}"; ok "refuses: ${bad##*|}"              '[ $RC = 2 ] && [[ $OUT == *"${bad##*|}"* ]]'
 done
+for bad in '{"press": "Ring", "seconds": 5}|"team" is missing' '{"press": "I am ready", "team": "x"}|name the button after what happens' '{"press": "Ring", "team": "x", "seconds": 0}|"seconds" is how long' '{"press": "Ring", "team": "x", "once": 1}|unknown field: once'; do
+  R='{"title": "R", "watch": "w?", "steps": ['${bad%|*}']}'; try "$(r "$R")"; ok "refuses a button: ${bad##*|}" '[ $RC = 2 ] && [[ $OUT == *"${bad##*|}"* ]]'
+done
+try "$(r '{"title": "R", "steps": "s", "team": "x", "watch": "w?"}')"; ok "refuses the old way, and shows the new" '[ $RC = 2 ] && [[ $OUT == *"goes in the step that sets it off: {\"press\": "* ]]'
+LINK='{"title": "T", "about": "a", "minutes": 1, "open": "The app = http://acme.localhost:9/x", "rounds": [{"title": "R", "steps": "STEP", "watch": "w?"}]}'
+try "${LINK/STEP/Open it.}"; ok "refuses a link no step names" '[ $RC = 2 ] && [[ $OUT == *"no step names The app."* ]]'
+try "${LINK/STEP/Open “the app”.}"; ok "says a link isn't up yet" '[ $RC = 0 ] && [[ $OUT == *"The app doesn'"'"'t answer yet: the page says \"not up yet\" until it does."*"so never write them there."* ]]'
+ID=${OUT%% *}; ok "the page knows it too"                '[ "$(json "[o[\"up\"] for t in v[\"tests\"] for o in t[\"open\"]]")" = "[True, False]" ]'; run done "$ID"
+UP=$(python3 - "$BOARD" <<'PY'
+import importlib.machinery, importlib.util, socket, sys, threading
+l = importlib.machinery.SourceFileLoader("b", sys.argv[1]); m = importlib.util.module_from_spec(importlib.util.spec_from_loader("b", l)); l.exec_module(m)
+s = socket.create_server(("127.0.0.1", 0)); s.settimeout(1); p = s.getsockname()[1]; got = []
+def take():
+    try:
+        while True:
+            c, _ = s.accept(); c.settimeout(1); got.append(c.recv(10))
+    except OSError:
+        pass
+threading.Thread(target=take, daemon=True).start()
+print([m.answering(x) for x in (f"http://a.b.localhost:{p}/login?once=1", f"http://127.0.0.1:{p}/", f"http://localhost:{p}")], [m.answering(x) for x in ("http://127.0.0.1:9/", "http://[::1]:9/")],
+      [m.answering(x) for x in ("https://nowhere.example.com/", "http://8.8.8.8:9/", "http://localhost:bad/")], set(got) <= {b""})
+PY
+); ok "a link here is knocked on, and never loaded"      '[ "$UP" = "[True, True, True] [False, False] [True, True, True] True" ]'
 ok "its row waits for the Owner, and says so"            '[ "$(json "w[\"APP-226\"][\"group\"], w[\"APP-226\"][\"note\"], w[\"APP-226\"][\"people\"]")" = "('"'asked', 'Offline drafts: ready for you to try', ['dt-reviewer-2']"')" ]'
 ok "a rematch says what it was"                          '[[ $(json "v[\"tests\"][1][\"about\"]") == "You caught it "*": Are you signed in? No. Two wrong passwords locked you out. Juno has fixed it." ]]'
 as_peer test; ok "a peer can't put one up"               '[ $RC = 2 ] && [[ $OUT == *"the board is the coordinator'"'"'s"* ]]'
@@ -58,19 +81,22 @@ play t5 seen "${R2}" '{"answers": [0, 1]}'; play t5 note "${R2}" '{"text": "Two 
 waits "$T/w"; ended "$T/w"
 ok "a peer that was busy gets all it missed"             '[[ $OUT == *"SAW: “${R1}”: Does the list say “Saved on this phone”? Yes."*"AGAIN: "*"NOTE: “Two of them, side by side.”, about “${R2}”"* ]]'
 waits "$T/w"; play t5 ready "${R3}"; ended "$T/w"
-ok "Ready: the peer hears what to do now"                '[[ $OUT == "t5 | READY: they are ready for “${R3}”. Do this now: Ines changes the price from another account."*"board test t5 say"* ]] && [ "$(in_test t5 "t[\"live\"][\"state\"]")" = wait ]'
+ok "a press: the peer hears what to do now"              '[[ $OUT == "t5 | READY: they pressed “Change the price” in “${R3}”. Do this now: Ines changes the price from another account."*"board test t5 say"* ]] && [ "$(in_test t5 "t[\"live\"][\"state\"]")" = wait ]'
 as_peer test t5 say "Changing it now. Watch the phone."
-ok "and says it on the page itself"                      '[ $RC = 0 ] && [ "$(json "v[\"tests\"][0][\"live\"]")" = "{'"'state': 'now', 'round': '${R3}', 'text': 'Changing it now. Watch the phone.'"'}" ]'
+ok "and says it on the page itself"                      '[ $RC = 0 ] && [ "$(json "[v[\"tests\"][0][\"live\"][k] for k in (\"state\", \"round\", \"step\", \"text\")]")" = "['"'now', '${R3}', 2, 'Changing it now. Watch the phone.'"']" ]'
+ok "the button's step is ticked off"                     '[ "$(in_test t5 "t[\"ticks\"][\"${R3}\"]")" = "[2]" ]'
+play t5 ready "${R3}" '{"step": 0}'; ok "no button there" '[[ $OUT == 409* ]]'
 as_peer test t5 pause "The phone lost its connection."; play t5 again "${R3}"
 ok "paused stays paused"                                 '[ "$(in_test t5 "t[\"live\"][\"state\"], t[\"live\"][\"round\"]")" = "('"'paused', ''"')" ]'
 as_peer test t5 say "Back."; as_peer test t5 open "The test copy = https://preview.example.com/two"
-ok "a new link in place of the old"                      '[ "$(json "v[\"tests\"][0][\"open\"]")" = "[{'"'name': 'The test copy', 'link': 'https://preview.example.com/two'"'}]" ]'
+ok "a new link in place of the old"                      '[ "$(json "v[\"tests\"][0][\"open\"]")" = "[{'"'name': 'The test copy', 'link': 'https://preview.example.com/two', 'up': True"'}]" ]'
+as_peer test t5 open "Elsewhere = https://preview.example.com/two"; ok "not one that no step names" '[ $RC = 2 ] && [[ $OUT == *"no step names Elsewhere"* ]]'
 as_peer test t5 dance now; ok "nothing else"             '[ $RC = 2 ]'
 play t5 seen "${R3}" '{"answers": [-1]}'
 play t5 finish; ok "not over with rounds to go"          '[[ $OUT == 409* ]]'
 # The team changes the run midway: one round out, one in; what was played stays.
 try "$(python3 -c 'import json,sys;t=next(t for t in json.load(open(sys.argv[1]))["tests"] if t["id"]=="t5")
-r=[{"title":r["title"],"steps":r["steps"],"team":r["team"],"watch":[" | ".join((w["ask"],w["name"]," / ".join(w["answers"]))) for w in r["watch"]]} for r in t["rounds"]]
+r=[{"title":r["title"],"steps":[next(({"press":p["label"],"team":p["team"],"seconds":p["seconds"]} for p in r["press"] if p["step"]==n),x) for n,x in enumerate(r["steps"])],"watch":[" | ".join((w["ask"],w["name"]," / ".join(w["answers"]))) for w in r["watch"]]} for r in t["rounds"]]
 print(json.dumps({"from":t["from"],"work":t["work"],"title":t["title"],"about":t["about"],"minutes":6,"rounds":r[:4]+[{"title":"Turn the phone","steps":["Turn it sideways."],"watch":["Does it fit?"]}]}))' "$STATE")"
 ok "changed midway: the results stay"                    '[[ $OUT == "t5 is under Testing on the board (updated)"* ]] && [ "$(in_test t5 "t[\"status\"], len(t[\"results\"]), len(t[\"rounds\"]), t[\"ticks\"][\"${R1}\"]")" = "('"'running'"', 3, 5, [2])" ]'
 play t5 seen "${R5}" '{"answers": [1]}'; ok "a round taken out can't be played" '[[ $OUT == 409* ]]'
@@ -96,10 +122,21 @@ ok "won: beaten"                                         '[[ $(calls "\"agent\",
 run done "${TWIN}" --drop; ok "not a bug: off the shelf"   '[ "$(json "[b for b in v[\"bugs\"] if b[\"id\"]==\"${TWIN}\"]")" = "[]" ]'
 
 # --- nobody waiting for the Owner, put off, and left open -----------------------------------------------------------
-LIVE='{"title": "The call", "about": "Your phone rings.", "minutes": 2, "setup": "start the test copy", "rounds": [{"title": "Ring", "steps": ["Put the phone down."], "team": "Wes calls you", "watch": ["Does it ring?"]}]}'
+LIVE='{"title": "The call", "about": "Your phone rings.", "minutes": 2, "setup": "start the test copy", "rounds": [{"title": "Ring", "steps": ["Put the phone down.", {"press": "Call me", "team": "Wes calls you", "seconds": 1}], "watch": ["Does it ring?"]}]}'
 try "$LIVE"; ID=${OUT%% *}; ok "someone plays a part: wait for them" '[[ $OUT == *"Whoever plays a part in it waits for the Owner now, in the background"*"board test $ID wait"* ]]'
 play "$ID" start
 ok "nobody hears it: the coordinator does it"            '[[ $(calls "\"agent\", \"send\"") == *"Testing “The call”: they are ready. Do this now: start the test copy. When it is up: "* ]]'
+play "$ID" ready Ring '{"step": 1}'; N=$(sent)
+for _ in $(seq 60); do [[ $(calls '"agent", "send"') == *"nobody has said anything"* ]] && break; sleep 0.1; done
+ok "a press nobody answers: the coordinator hears it, not as the Owner" '[[ $(calls "\"agent\", \"send\"") == *"The Owner board, by itself (not the Owner, and no go for anything): Testing “The call”: they pressed “Call me” in “Ring” "*"seconds ago, and nobody has said anything on the page since."* ]]'
+ok "and whoever plays the part"                          '[[ $(in_test "$ID" "t[\"events\"][-1]") == "LATE: they pressed “Call me”"* ]] && [ "$(in_test "$ID" "t[\"live\"][\"late\"]")" = True ]'
+sleep 1; ok "once"                                       '[ "$(sent)" = "$((N + 1))" ]'
+play "$ID" ready Ring '{"step": 1}'; run test "$ID" say "It rings."; sleep 1.5
+ok "pressed again, and answered: nothing more"           '[ "$(in_test "$ID" "t[\"live\"].get(\"late\"), t[\"live\"][\"text\"]")" = "(None, '"'It rings.'"')" ]'
+# A test from before links and buttons were in the steps, still on the board.
+edit "t=next(t for t in d['tests'] if t['id']=='$ID'); r=t['rounds'][0]; r.pop('press'); r['steps']=['Put the phone down.']; t['live']=None; t['open']=[{'name':'The page','at':'https://a.example.com'}]"
+ok "an older one keeps its Ready"                        '[ "$(json "[(t[\"rounds\"][0][\"press\"][0][\"label\"], t[\"rounds\"][0][\"press\"][0][\"step\"]) for t in v[\"tests\"] if t[\"id\"]==\"$ID\"]")" = "[('"'Ready', -1"')]" ]'
+play "$ID" ready Ring; ok "and it works"                 '[ "$(in_test "$ID" "t[\"live\"][\"text\"]")" = "Wes calls you" ]'
 play "$ID" stop; ok "stopped before a round: it waits"   '[ "$(in_test "$ID" "t[\"status\"], t[\"live\"]")" = "('"'waiting'"', None)" ]'
 play "$ID" skip; ok "skipped: not offered again"         '[[ $(calls "\"agent\", \"send\"") == *"Testing “The call”: they skip it. Don'"'"'t offer it again."* ]] && [ "$(json "[t for t in v[\"tests\"] if t[\"id\"]==\"$ID\"]")" = "[]" ]'
 try "$ONE"; ID=${OUT%% *}; play "$ID" start; play "$ID" seen Listen '{"answers": [0]}'

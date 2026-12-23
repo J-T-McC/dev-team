@@ -95,7 +95,7 @@ OUT=$(http POST /open '{"ask": "q1", "n": 0}'); ok "opens the one you pick"     
 for n in 1 2 -1 true '"0"'; do OUT=$(http POST /open "{\"ask\": \"q1\", \"n\": $n}"); ok "no file there: $n" '[[ $OUT == 200*false* ]]'; done
 # A question from before there could be several: one path, as text.
 python3 -c 'import json;p=".git/dev-team/board-page.json";d=json.load(open(p));[a.update(open=a["open"][0]["at"]) for a in d["asks"] if a["id"]=="q3"];json.dump(d,open(p,"w"))'
-OUT=$(http POST /open '{"ask": "q3"}'); ok "an older question still opens"  '[[ $OUT == 200*true* ]] && [ "$(json "[a[\"open\"] for a in v[\"asks\"] if a[\"id\"]==\"q3\"]")" = "[[{'"'name': 'Open index.html', 'link': ''"'}]]" ]'
+OUT=$(http POST /open '{"ask": "q3"}'); ok "an older question still opens"  '[[ $OUT == 200*true* ]] && [ "$(json "[a[\"open\"] for a in v[\"asks\"] if a[\"id\"]==\"q3\"]")" = "[[{'"'name': 'Open index.html', 'link': '', 'up': True"'}]]" ]'
 OUT=$(http POST /open '{"person": "dt-dev-1"}'); ok "shows a peer in Orca"     '[[ $OUT == 200*true* ]] && [[ $(calls switch) == *term_dt-dev-1* ]]'
 
 # --- a click, and the coordinator in an Orca chat -------------------------------------------------------------------
