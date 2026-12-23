@@ -238,8 +238,21 @@ def keep_waiting(d):
     return f"\nNothing here can wake you when the Owner clicks: run `{PLUGIN}/bin/board wait` {GO_ON}."
 
 
+LOST = 30 * 60  # a chat message still not here after this long isn't coming
+
+
+def on_its_way(x):
+    """A click that reaches this chat as a message of its own, and is still queued behind the turn. Shown anywhere before
+    that, it is acted on and then arrives, and the Owner hears that their answer was already known."""
+    return x["how"] == "chat" and not x.get("came") and time.time() - x["at"] < LOST
+
+
 def cmd_asks(argv):
-    lines = report(read())
+    d = read()
+    coming = [x.get("ask") or x["id"] for x in d["inbox"] if on_its_way(x)]
+    lines = report({**d, "inbox": [x for x in d["inbox"] if not on_its_way(x)]})
+    if coming:
+        lines.append(f"The Owner's click on {', '.join(coming)} comes to you as a message of its own: act on it then, not now.")
     print("\n".join(lines) if lines else "nothing open on the board")
 
 
@@ -440,12 +453,21 @@ def cmd_lines(argv):
         mine = True
     if argv[:1] != ["stop"]:
         # Beside the session the board talks to, only what that one was never told, or has left for minutes.
-        left = [x for x in d["inbox"] if mine or x["how"] == "saved" or time.time() - x["at"] > 300]
-        return print("\n".join(report({**d, "inbox": left})))
+        left = [x for x in d["inbox"] if not on_its_way(x) and (mine or x["how"] == "saved" or time.time() - x["at"] > 300)]
+        lines, here = report({**d, "inbox": left}), CLICK.match(str(hook.get("prompt") or ""))
+        if mine and here:
+            i = here.group(1)
+            with change() as d:
+                mine_too = [x for x in d["inbox"] if i in (x["id"], x.get("ask"))]
+                for x in mine_too:
+                    x["came"] = True
+            if not mine_too:
+                lines.append(f"You handled this click ({i}) before its message came, and the Owner has heard: they don't need to be "
+                             "told that you knew. Do nothing more for it, and answer with one word: Done.")
+        return print("\n".join(lines))
     if not mine:
         return
-    # A chat gets each click as a message of its own, queued behind this turn.
-    left = [x for x in d["inbox"] if x["how"] != "chat" or time.time() - x["at"] > 300]
+    left = [x for x in d["inbox"] if x["how"] != "chat" or not on_its_way(x) and time.time() - x["at"] > 300]
     lines = report({**d, "inbox": left})[:1 + len(left)] if left else []
     missing = not_on_board(str(hook.get("last_assistant_message") or ""), d["asks"])
     if missing:
@@ -469,7 +491,8 @@ def cmd_wait(argv):
                 for x in d["inbox"]:
                     x["how"] = "wait" if x["how"] == "saved" else x["how"]
                 d["waiter"] = None
-            return print("\n".join(report(d)[:1 + len(d["inbox"])]) + keep_waiting(d))
+            left = [x for x in d["inbox"] if not on_its_way(x)]
+            return print("\n".join(report({**d, "inbox": left})[:1 + len(left)]) + keep_waiting(d))
         if time.time() >= end:
             break
         time.sleep(1)
@@ -842,15 +865,18 @@ def act(b, state=None):
                     "work": str(b.get("work") or "")[:120], "note": str(b.get("note") or "")[:80]}
         else:
             return {"ok": False, "why": "The board didn't understand that."}, 400
-        d["inbox"].append(item)
         line, me = said(item, d), dict(d["listener"])
+        item["how"] = "chat" if me.get("chat") else "saved"  # until Orca says otherwise: a hook may look before it does
+        d["inbox"].append(item)
     how = wake(line, me)
-    if how:
-        with change() as d:
-            for x in d["inbox"]:
-                if x["id"] == item["id"]:
-                    x["how"] = how
+    with change() as d:
+        for x in d["inbox"]:
+            if x["id"] == item["id"]:
+                x["how"] = how or "saved"
     return {"ok": True, "how": how or listening(read(), [])}, 200
+
+
+CLICK = re.compile(r"\s*From the Owner board: .*\(Then: board done (\w+)\)\s*$", re.S)  # what wake() sends a chat
 
 
 def wake(line, me):
