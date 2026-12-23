@@ -101,7 +101,7 @@ if not small:
         h: {"name": n, "role": r, "title": t, "worktree": f"/wt/{h}", "terminal": f"term_{h}"} for h, n, r, t, _ in HOMES}}, indent=1))
     agents += [{"orcaSessionId": f"orca_session_id:{h}", "kind": "terminal", "state": s, "title": f"{n} · peer", "worktreeId": f"r::/wt/{h}"}
                for h, n, _, _, s in HOMES]
-MAIL = [("dt-reviewer-1", 1.7, "Offline drafts: two problems found"), ("dt-dev-1", 0.9, "Offline drafts: both fixed, ready for you to try"),
+MAIL = [("dt-reviewer-2", 1.7, "Offline drafts: two problems found"), ("dt-dev-1", 0.9, "Offline drafts: both fixed, ready for you to try"),
         ("dt-reviewer-2", 0.5, "Notification settings: approved")]
 (orca / "state.json").write_text(json.dumps({"runs": ["run_demo"], "agents": agents, "mail": [
     {"id": f"m{i}", "sequence": i, "type": "worker_done", "from_handle": f"term_{h}", "subject": s, "read": 1, "created_at": ago(t)}
@@ -128,25 +128,46 @@ ASKS = [
      "options": ["The bar | on every page", "The welcome page | seen once", "The side panel | no room on a phone"],
      "pictures": [f"{c} = docs/features/setup-checklist/mockups/{f}.svg" for c, f in (("The bar", "bar"), ("The welcome page", "welcome"), ("The side panel", "panel"))],
      "open": "docs/features/setup-checklist/mockups/index.html"},
-    {"from": "dt-dev-1", "work": "APP-226", "recommend": False, "question": "Does writing an invoice with no signal feel right on your phone?",
-     "short": "Does writing an invoice with no signal feel right?", "gist": "Three steps on your phone, about two minutes.",
-     "why": ["It works in testing. Only you can say whether “waiting to send” is clear at a glance."],
-     "steps": ["Open the preview on your phone.", "Turn on airplane mode and write an invoice.", "Turn it off. The invoice should send itself within a few seconds."],
-     "options": ["It works", "Not right | say what you saw"], "open": "https://preview.example.com/offline"},
     {"question": "Release 2.8 to all customers?", "gist": "Reviewed and passing. One click puts 2.7 back in about 3 minutes.",
      "why": ["Customers get CSV export for invoices, and notification settings.",
              "Everything is reviewed and passing. If it goes wrong, one click puts 2.7 back in about 3 minutes."],
      "options": ["Release now | live and checked in 14 minutes", "Release at 6 pm", "Hold it | until you say so"],
      "details": {"Tried on": "The test site, today.", "Data": "Nothing is changed, so going back is safe."}}]
 if small:
-    ASKS = [{**ASKS[1], "from": "product-manager"}, ASKS[4]]
+    ASKS = [{**ASKS[1], "from": "product-manager"}, ASKS[3]]
 env = {k: v for k, v in os.environ.items() if not k.startswith(("ORCA_", "CLAUDE"))}
 env.update({"CLAUDE_CODE_SESSION_ID": "s-coord"} if small else {"ORCA_AGENT_SESSION_ID": "chat-1", "ORCA_STRUCTURED_SESSION": "1", "CLAUDE_CODE_SESSION_ID": "s-coord"})
 for a in ASKS:
     subprocess.run([sys.executable, str(REPO / "bin" / "board"), "ask"], input=json.dumps(a), text=True, check=True, cwd=root, env=env, stdout=subprocess.DEVNULL)
+PHONE, MAC = "Phone: the acme test app, signed in as Sam", "Mac: the test copy, open in a browser"
+TRY = {"from": "dt-reviewer-2", "work": "APP-226", "title": "Offline drafts", "minutes": 6, "needs": [PHONE, MAC, "About six quiet minutes"],
+       "about": "You write invoices with the phone offline, and see whether they survive. Ines plays a colleague in round 3.",
+       "open": "The test copy = https://preview.example.com/offline", "rounds": [
+    {"title": "Write an invoice with no signal", "steps": ["Phone: turn on airplane mode.", "Press New invoice. Pick a customer and add one line.", "Go back to the list."],
+     "dont": "Don’t press Send.", "watch": "Does the list say “Saved on this phone”? | The Shrug"},
+    {"title": "Turn the signal back on", "steps": ["Phone: turn off airplane mode.", "Watch the list on your Mac for about 10 seconds."], "dont": "Don’t refresh the Mac.",
+     "watch": ["Does the draft appear on the Mac by itself? | The Straggler", "Is it there only once? | The Twin"]},
+    {"title": "Hands off: Ines changes your draft", "steps": ["Open the draft on your phone and leave it open.", "Press Ready."], "dont": "Don’t touch the phone, even when the price moves.",
+     "team": "Ines changes the price from another account.", "watch": "Does the phone say someone changed it? | The Whisperer"},
+    {"title": "Change it in two places at once", "steps": ["Phone: airplane mode on, then set the price to $50.", "Mac: set the same price to $80.", "Phone: airplane mode off."],
+     "watch": "What does it do with the two prices? | The Bulldozer | Asks which to keep / Keeps one without asking"},
+    {"title": "Close the app halfway", "steps": ["Phone: start a new invoice and type a long note.", "Swipe the app away, then open it again."],
+     "watch": "Is your whole note still there? | The Forgetter"}]}
 f = state / "board-page.json"
+if not small:
+    d = json.loads(f.read_text())  # what they caught before: one fixed and back for a rematch, one still loose, two beaten
+    for n, (name, ask, answer, title, status, days) in enumerate((
+            ("The Night Owl", "Does the reminder wait until morning?", "No", "Reminders", "beaten", 9), ("The Echo", "Does it send one email?", "No", "CSV export", "loose", 1),
+            ("The Penny Thief", "Do the totals add up?", "No", "CSV export", "beaten", 6), ("The Doorman", "Are you signed in?", "No", "Faster sign-in", "loose", 2))):
+        d["bugs"].append({"id": f"b{80 + n}", "name": name, "ask": ask, "answer": answer, "said": "", "status": status, "at": now - days * 86400,
+                          "test": "t70", "title": title, "work": "APP-229" if n == 3 else "", "from": "dt-reviewer-1", "open": [],
+                          "round": {"title": "Sign in after two wrong passwords", "dont": "", "team": "", "watch": [{"ask": ask, "name": name, "answers": ["Yes", "No"]}],
+                                    "steps": ["Mac: open the test copy’s sign-in page.", "Type a wrong password twice, then the right one."]}})
+    f.write_text(json.dumps(d))
+    for t in (TRY, {"rematch": "b83", "from": "dt-dev-3", "about": "Two wrong passwords locked you out. Juno has fixed it."}):
+        subprocess.run([sys.executable, str(REPO / "bin" / "board"), "test"], input=json.dumps(t), text=True, check=True, cwd=root, env=env, stdout=subprocess.DEVNULL)
 d = json.loads(f.read_text())
-for a, minutes in zip(d["asks"], (35, 132, 48, 21, 6)):
+for a, minutes in zip(d["asks"], (35, 132, 48, 6)):
     a["at"] = now - minutes * 60
 d["due"] = [{"id": "d90", "at": now - 300, "was": now - 1500, "what": "Rate limits, reviewed"}, {"id": "d91", "at": now + 38 * 60, "what": "Voice notes, ready for you to try"}]
 f.write_text(json.dumps(d))

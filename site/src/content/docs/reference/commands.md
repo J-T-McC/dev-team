@@ -62,7 +62,10 @@ Makes heavy jobs take turns on the machine.
 | `board open \| up \| down` | starts the [Owner board](/dev-team/board/)'s page and opens it in the browser; starts it and prints its link; stops it |
 | `board ask` | puts a question on the board, read as JSON; `board` alone lists the fields |
 | `board asks` | the questions still open, and what you sent that isn't handled yet |
-| `board done <id>... [--answer <words> \| --drop]` | a question, message or time is handled; `--answer` when you answered in the conversation, `--drop` when nobody needs it any more |
+| `board test` | adds a test for you under [Testing](/dev-team/board/testing/), read as JSON; `board` alone lists the fields |
+| `board test <id> wait` | waits for your next step in a test. Used by a teammate who takes part in it |
+| `board test <id> say \| pause \| open <words>` | shows you a message during a test, pauses it, or adds a link |
+| `board done <id>... [--answer <words> \| --drop]` | a question, test, bug, message or time is handled; `--answer` when you answered in the conversation, `--drop` when nobody needs it any more |
 | `board due <HH:MM> <what>` | shows when something you're waiting for should be done, and waits until then |
 | `board wait [minutes]` | waits for your next click, where Orca can't wake the team (default 110 minutes) |
 | `board json` | what the page shows, as JSON |

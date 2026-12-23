@@ -2,7 +2,7 @@
 
 - **Date:**
 - **Commit tried:** <hash; add a line for each later one>
-- **How it ran:** <link or command, from `<ws>/standards/owner-testing.md`>
+- **How it ran:** <link or command, from `<ws>/standards/owner-testing.md`; the test's id, when it was on the Owner board>
 - **State:** Offered | Skipped | In progress | Finished
 
 ## What to look at

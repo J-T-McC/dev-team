@@ -17,6 +17,6 @@ Request: $ARGUMENTS
 
 4. **Turn it on.** Add `- **Owner board:** on — the Owner answers and follows the work on a page on this machine (dev-team workflow/board.md).` to the dev-team section. Show the diff; write on approval. From setup, where the Owner has just chosen it, write it without asking again.
 
-5. **Put what is waiting on it.** One `"${CLAUDE_PLUGIN_ROOT}/bin/board" ask` for each pending ✋ gate and open question for the Owner (`workflow/board.md` § Questions). None waiting: skip this.
+5. **Put what is waiting on it.** One `"${CLAUDE_PLUGIN_ROOT}/bin/board" ask` for each pending ✋ gate and open question for the Owner (`workflow/board.md` § Questions), and one `board test` for each change waiting for them to try it (§ Testing). None waiting: skip this.
 
 6. **Open it:** `"${CLAUDE_PLUGIN_ROOT}/bin/board" open`. Tell the Owner, in two or three lines: keep the tab, since the page starts with every session here; it opens on this machine only; and "open the board" brings it back. Give the link only here in the conversation: it holds the page's key.

@@ -43,6 +43,8 @@ The usual shapes. Pick the cheapest that shows the change honestly, and add a se
 
 ## The session
 
+With the Owner board on this machine, the session runs on its Testing page (`workflow/board.md` § Testing): the test waiting there is the offer and the invite, its rounds are what needs a person, and the result comes back when they finish. Write what they said into `owner-test.md` from that result, then go on from step 4.
+
 1. **Offer.** What it is, in one line, and the release decision beside it. On a yes, the Reviewer starts the setup and checks the first screen loads.
 2. **Invite.** One link, or the one thing to open. One line on what changed. Up to five things that need a person: how it feels, how it reads, whether it is what they had in mind, and anything **Not tried**. Nothing an agent can check.
 3. **While they try it,** each thing they call out gets a one-line reply, and goes word for word into `<feature>/owner-test.md` (`${CLAUDE_PLUGIN_ROOT}/templates/owner-test.md`). A question gets its answer. Ask back only when you can't tell what they mean. Fix at once only what stops them going on; the rest waits, so the app doesn't change under them.

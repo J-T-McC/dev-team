@@ -1,0 +1,21 @@
+---
+title: Allowed
+description: Choose what the team can do without asking you.
+---
+
+import { Image } from 'astro:assets';
+import allowedLight from '../../../../../examples/board/allowed-light.png';
+import allowedDark from '../../../../../examples/board/allowed-dark.png';
+
+Allowed shows what the team can do without asking you, and what it always asks about. Choose another option and the team changes the setting in your project's `CLAUDE.md`.
+
+<div class="screenshot">
+  <Image class="only-light" src={allowedLight} alt="Allowed with sample data, titled What the team may do without asking: how decisions are made, with Ask me about the big things picked; where new work comes from, with Only what I ask for picked; working hours, any time; and the list of things that always come to you." />
+  <Image class="only-dark" src={allowedDark} alt="The same settings in dark mode." />
+</div>
+
+| Section | Setting |
+|---|---|
+| **Decisions** | [Autonomy](/dev-team/autonomy/) |
+| **New work** | [Next work](/dev-team/autonomy/#what-the-team-works-on) |
+| **Working hours** | [Hours](/dev-team/autonomy/#working-hours) |

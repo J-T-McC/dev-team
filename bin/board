@@ -10,6 +10,10 @@
   board due <HH:MM> <what>   say when something the Owner waits for should be done, and wait until then: run it in the
                          background, and it ends at that time. <what> can be a d-id: the same thing, at a new time
   board wait [minutes]   wait in the background for the Owner's next click (default 110), where Orca can't wake you
+  board test             put something for the Owner to try under Testing, read from stdin as JSON (below); prints its id
+  board test <id> wait   wait in the background for the Owner's next step in it: where someone plays a part in a round
+  board test <id> say <words> | pause <words> | open "<name> = <link>"   what the page tells them now, and opens the round's
+                         answers | why it stops for a while | a link they need
   board json             what the page shows, as JSON
 
 A question, as JSON:
@@ -21,12 +25,25 @@ A question, as JSON:
    "short": "Which setup checklist?", "gist": "Three designs. Cleo would pick the bar.",    for the one-line view
    "holds": ["dt-dev-2"],            who can't go on until it is answered
    "pictures": ["The bar = docs/features/setup/mockups/bar.png"],    caption = file
-   "steps": ["Open the preview on your phone."],    when the Owner tries something; then "recommend": false
+   "recommend": false,               only the Owner can judge it: no answer is marked as the team's
    "details": {"Where it came from": "Support: 4 in 10 new customers never send an invoice."},    behind "More detail"
    "open": ["The designs = docs/features/setup/mockups/index.html", "The brief = docs/features/setup/brief.md"]}
                                      name = a file in the project, or a link; up to five
 Only question, why and options are needed; add whatever else the Owner would have to look up or remember. Keep each to a
 glance, in characters: question 160, short 90, gist 120, an answer 60 and its note 60, each "why" paragraph 400.
+
+Something to try, as JSON:
+  {"from": "dt-reviewer-1", "work": "APP-226", "title": "Offline drafts", "minutes": 6,
+   "about": "You write invoices with the phone offline and see whether they survive.",
+   "needs": ["Phone: the acme test app, signed in as Sam"],    what they get ready first
+   "open": ["The test copy = https://test.example.com"],       on every round
+   "setup": "Remy starts the test copy, about a minute",       only when someone has to, after they press "I'm ready"
+   "rounds": [{"title": "Change it from somewhere else",       a few words; the same title keeps its result when you change a run
+               "steps": ["Open the draft on your phone."], "dont": "Don't touch the phone, even when the price moves.",
+               "team": "Remy changes the price from another account",    only when someone plays a part, after they press Ready
+               "watch": ["Does the phone say someone changed it? | The Whisperer",    question | what to call the bug
+                         "How is the sound? | The Foghorn | Just right / Too loud / Too quiet"]}]}    | answers, the right one first
+A bug they caught, fixed: {"rematch": "b7", "from": "dt-dev-1"} puts its own round back. "about" says what changed.
 
 The page listens on 127.0.0.1 only and opens with a key that is in its link. Its state is machine-local:
 <git common dir>/dev-team/board-page.json. Nothing here goes on the network.
@@ -93,7 +110,7 @@ def read(path=None):
     except (OSError, ValueError):
         d = {}
     if not path:
-        for k, v in {"n": 0, "asks": [], "inbox": [], "due": [], "log": [], "listener": {}}.items():
+        for k, v in {"n": 0, "asks": [], "inbox": [], "due": [], "log": [], "listener": {}, "tests": [], "bugs": []}.items():
             d.setdefault(k, v)
     return d
 
@@ -108,6 +125,9 @@ def change():
         yield d
         d["log"] = d["log"][-200:]
         d["asks"] = [a for a in d["asks"] if a["status"] != "closed" or time.time() - a["at"] < 7 * DAY]
+        d["tests"] = [t for t in d["tests"] if t["status"] in GOING or time.time() - t["ended"] < 7 * DAY]
+        beaten = [b["id"] for b in d["bugs"] if b["status"] == "beaten"][:-40]
+        d["bugs"] = [b for b in d["bugs"] if b["id"] not in beaten]
         private(FILE, d)
 
 
@@ -174,54 +194,75 @@ def opens_of(a):
     return [{"name": "", "at": a["open"]}] if isinstance(a["open"], str) and a["open"] else a["open"] or []
 
 
-def cmd_ask(argv):
-    if argv or sys.stdin.isatty():
-        die("board ask reads a question as JSON from stdin; `board` alone shows the fields")
+def given(what, known):
+    """The JSON object on stdin."""
+    if sys.stdin.isatty():
+        die(f"{what} is read as JSON from stdin; `board` alone shows the fields")
     try:
         q = json.load(sys.stdin)
     except ValueError as e:
         die(f"that is not valid JSON: {e}")
     if not isinstance(q, dict):
-        die("one question at a time, as a JSON object")
-    known = {"from", "work", "question", "why", "options", "short", "gist", "holds", "pictures", "steps", "details",
-             "recommend", "open"}
-    if set(q) - known:
-        die(f"unknown field: {', '.join(sorted(set(q) - known))}")
-    listed = lambda k: [q[k]] if isinstance(q.get(k), str) else list(q.get(k) or [])
+        die(f"{what} is one JSON object")
+    return fields(q, known)
+
+
+def fields(q, known):
+    if set(q) - set(known.split()):
+        die(f"unknown field: {', '.join(sorted(set(q) - set(known.split())))}")
+    return q
+
+
+def listed(q, k):
+    return [q[k]] if isinstance(q.get(k), str) else list(q.get(k) or [])
+
+
+def links(values):
+    """"name = file or link", one or several."""
+    out = []
+    for o in values:
+        o = one_line(o, "open", 500, True)
+        named = re.match(r"(?!https?://)(.*?)\s*=\s*(.+)", o)
+        name, where = named.groups() if named else ("", o)
+        out.append({"name": one_line(name, "open", 40), "at": where if a_link(where) else a_file("open", where, OPENS)})
+    if len(out) > 5:
+        die('"open" takes up to five: the ones the answer depends on')
+    if len(out) > 1 and not all(o["name"] for o in out):
+        die('more than one in "open": write each as "name = file or link", so the Owner can tell them apart')
+    return out
+
+
+def cmd_ask(argv):
+    if argv:
+        die("board ask reads a question as JSON from stdin; `board` alone shows the fields")
+    q = given("a question", "from work question why options short gist holds pictures steps details recommend open")
+    if q.get("steps"):
+        die("steps are for something the Owner tries, and that goes under Testing: `board test`")
     a = {"question": one_line(q.get("question"), "question", 160, True), "work": one_line(q.get("work"), "work", 120),
          "from": one_line(q.get("from") or "orchestrator", "from", 40), "recommend": q.get("recommend", True) is not False}
     a["short"] = one_line(q.get("short"), "short", 90) or a["question"]
-    a["why"] = [one_line(w, "why", 400, True) for w in listed("why")]
+    a["why"] = [one_line(w, "why", 400, True) for w in listed(q, "why")]
     if not a["why"]:
         die('"why" is missing: what a person sees today, what the choice changes, and what you recommend')
     if len(a["why"]) > 3:
         die('"why" takes at most three short paragraphs; the rest goes in "details"')
     a["gist"] = one_line(q.get("gist"), "gist", 120)
     a["options"] = []
-    for o in listed("options"):
+    for o in listed(q, "options"):
         label, _, note = o.partition("|") if isinstance(o, str) else (o.get("label"), "", o.get("note"))
         a["options"].append({"label": one_line(label, "options", 60, True), "note": one_line(note, "options", 60)})
     if len(a["options"]) not in (2, 3, 4):
         die('"options" takes two to four answers, the one you recommend first')
-    a["holds"] = [one_line(h, "holds", 40) for h in listed("holds")]
-    a["steps"] = [one_line(s, "steps", 200) for s in listed("steps")]
+    a["holds"] = [one_line(h, "holds", 40) for h in listed(q, "holds")]
+    a["steps"] = []  # the page still draws the ones a question had before Testing
     a["details"] = [[one_line(k, "details", 40), one_line(v, "details", 300)] for k, v in (q.get("details") or {}).items()]
     a["pictures"] = []
-    for p in listed("pictures"):
+    for p in listed(q, "pictures"):
         caption, eq, f = p.partition("=")
         if not eq:
             die('"pictures" are written "caption = file"')
         a["pictures"].append({"caption": one_line(caption, "pictures", 40, True), "file": a_file("pictures", f.strip(), PICTURES)})
-    a["open"] = []
-    for o in listed("open"):
-        o = one_line(o, "open", 500, True)
-        named = re.match(r"(?!https?://)(.*?)\s*=\s*(.+)", o)
-        name, where = named.groups() if named else ("", o)
-        a["open"].append({"name": one_line(name, "open", 40), "at": where if a_link(where) else a_file("open", where, OPENS)})
-    if len(a["open"]) > 5:
-        die('"open" takes up to five: the ones the answer depends on')
-    if len(a["open"]) > 1 and not all(o["name"] for o in a["open"]):
-        die('more than one in "open": write each as "name = file or link", so the Owner can tell them apart')
+    a["open"] = links(listed(q, "open"))
     with change() as d:
         listen(d)
         same = next((x for x in d["asks"] if x["status"] == "open" and x["question"] == a["question"]), None)
@@ -253,6 +294,13 @@ def cmd_asks(argv):
     lines = report({**d, "inbox": [x for x in d["inbox"] if not on_its_way(x)]})
     if coming:
         lines.append(f"The Owner's click on {', '.join(coming)} comes to you as a message of its own: act on it then, not now.")
+    for t in d["tests"]:
+        if t["status"] == "waiting":
+            lines.append(f"Under Testing, not started: {t['id']} {t['title']}")
+    loose = [b for b in d["bugs"] if b["status"] == "loose"]
+    if loose:
+        lines += [f"Bugs the Owner caught, still loose. Fixed: `{PLUGIN}/bin/board test` with {{\"rematch\": \"<id>\"}}. Not a bug, or it "
+                  f"has a ticket: `{PLUGIN}/bin/board done <id> --drop`."] + ["  " + caught(b) for b in loose]
     print("\n".join(lines) if lines else "nothing open on the board")
 
 
@@ -265,7 +313,13 @@ def cmd_done(argv):
         listen(d)
         for i in ids:
             a = next((x for x in d["asks"] if x["id"] == i and x["status"] != "closed"), None)
-            known = a or any(x["id"] == i for x in d["inbox"] + d["due"])
+            known = a or any(x["id"] == i for x in d["inbox"] + d["due"] + d["bugs"] + d["tests"])
+            for t in d["tests"]:
+                if t["id"] == i and t["status"] in GOING:
+                    t.update(status="closed", ended=time.time())
+            for b in d["bugs"]:
+                b["status"] = "beaten" if b["id"] == i else b["status"]
+            d["bugs"] = [b for b in d["bugs"] if not (drop and b["id"] == i)]
             if a:
                 if a["status"] == "open" and not drop:
                     d["log"].append({"at": time.time(), "text": f"You answered “{a['short']}”" + (f": {words}" if words else "")})
@@ -336,6 +390,9 @@ def report(d):
     if late:
         lines += ["Past its time on the Owner board: " + "; ".join(f"{x['id']} {x['what']} ({clock(x['at'])})" for x in late)
                   + ". Say it is done (`board done <id>`), or late with a new time (`board due <HH:MM> <id>`)."]
+    lines += [f"The Owner is in the middle of a test: {t['id']} {t['title']}, {len(t['results'])} of {len(t['rounds'])} rounds "
+              f"played. Keep other news until it ends; what they need to know about it goes on the page, with `{PLUGIN}/bin/board "
+              f"test {t['id']} say <words>`." for t in d["tests"] if t["status"] == "running" and time.time() - t["moved"] < 3600]
     return lines
 
 
@@ -353,6 +410,7 @@ GO = re.compile(r"(?<!you )(?<!you'd )\bsay [\"“*]*(?:go|yes|the word)\b|\btel
                 r"\bI (?:still |only |just )?need (?:" + YOUR_YES + r"|(?:\w+ ){0,3}(?:things?|answers?) from you\b)|"
                 r"(?:^|\b(?:it|that)(?:'s| is) )(?:your (?:call|decision)|up to you)(?=[^\w\s]|$| (?:since|whether|on|if)\b)", re.I)
 IDS = re.compile(TICKET.pattern + r"|#\d+")
+TRYING, RELEASING = re.compile(r"\b(?:try|test)", re.I), re.compile(r"\b(?:releas|merg|ship|publish|deploy|go(?:es|ing)? live)", re.I)
 COMMON = set("""about after again all also and any are ask back because been before board both but can change check could did does
     done each first fix for from get give good had has have here how into its just know last let like look make may merg merge more
     need new next not nothing now off okay one only open other our out over own owner part please put question ready recommend
@@ -413,13 +471,19 @@ def sentences_of(line):
     return re.split(r"(?<=[.!?])[*_\"”')]*\s+", line.strip())
 
 
-def not_on_board(text, asks):
-    """What a reply asks that no question on the board is about. One put off, or answered just now, is on it."""
-    on_it = {a["id"]: (a["work"], f"{a['short']} {a['question']}") for a in asks if a["status"] != "closed"}
+def not_on_board(text, d):
+    """What a reply asks that nothing on the board is about: no question (one put off, or answered just now, is on it), and
+    nothing to try."""
+    on_it = {a["id"]: (a["work"], f"{a['short']} {a['question']}") for a in d["asks"] if a["status"] != "closed"}
+    on_it.update({t["id"]: (t["work"], f"{t['title']} {t['about']}") for t in d["tests"] if t["status"] in GOING})
     found, pairs = asked(text), []
-    for n, (_, about, _) in enumerate(found):
+    for n, (ask, about, listed) in enumerate(found):
         mine, ids = words(about), set(IDS.findall(about))
+        # Something to try answers "try it", not a decision about the same work.
+        to_try = TRYING.search(ask) or (listed and not RELEASING.search(ask))
         for i, (work, q) in on_it.items():
+            if i[0] == "t" and not to_try:
+                continue
             theirs = words(q)
             same, least = len(mine & theirs), min(len(mine), len(theirs)) or 1
             pr = bool(ids & {x for x in IDS.findall(q) if x[0] == "#"})
@@ -469,15 +533,273 @@ def cmd_lines(argv):
         return
     left = [x for x in d["inbox"] if x["how"] != "chat" or not on_its_way(x) and time.time() - x["at"] > 300]
     lines = report({**d, "inbox": left})[:1 + len(left)] if left else []
-    missing = not_on_board(str(hook.get("last_assistant_message") or ""), d["asks"])
+    missing = not_on_board(str(hook.get("last_assistant_message") or ""), d)
     if missing:
-        lines += ["Your reply asks the Owner something that no question on the board matches:"]
+        lines += ["Your reply asks the Owner something that nothing on the board matches:"]
         lines += [f"  “{x if len(x) < 160 else x[:157] + '…'}”" for x in missing]
-        lines += [f"Put each on it with `{PLUGIN}/bin/board ask`, then end with one line saying how many wait there (dev-team "
-                  "workflow/board.md § Questions). Already there in other words, or nothing the Owner has to answer: leave it, "
-                  "and end your turn."]
+        lines += [f"Put each on it with `{PLUGIN}/bin/board ask`, or `board test` for something they try, then end with one line "
+                  "saying how many wait there (dev-team workflow/board.md § Questions, § Testing). Already there in other words, or "
+                  "nothing the Owner has to answer: leave it, and end your turn."]
     if lines:
         print("\n".join(lines))
+
+
+# --- something to try: Testing --------------------------------------------------------------------------------------
+
+GOING = ("waiting", "running")
+UNSEEN = -1  # "Didn't see": a point for nobody
+NAMES = """Gremlin Hiccup Wobble Goblin Ghost Rascal Pickle Goof Fumble Noodle Muddle Tangle Wrinkle Squeak Splinter Glitch
+    Gnome Trickster Snag Stumble""".split()
+
+
+def cmd_test(argv):
+    if argv:
+        return run_test(argv)
+    q = given("something to try", "from work title about minutes needs open setup rounds rematch")
+    d = read()
+    bug = next((b for b in d["bugs"] if b["id"] == q.get("rematch")), None)
+    if q.get("rematch") and not bug:
+        die(f"no bug {q['rematch']}; `board asks` lists the ones still loose")
+    t = {"from": one_line(q.get("from") or "orchestrator", "from", 40), "rematch": bug["id"] if bug else "",
+         "work": one_line(q.get("work") or (bug or {}).get("work"), "work", 120),
+         "title": one_line(q.get("title") or (bug or {}).get("name"), "title", 60, True),
+         "about": one_line(q.get("about"), "about", 300, not bug), "setup": one_line(q.get("setup"), "setup", 160),
+         "needs": [one_line(n, "needs", 160) for n in listed(q, "needs")],
+         "open": links(listed(q, "open")) or (bug or {}).get("open") or [],
+         "rounds": [a_round(r) for r in q.get("rounds") or []] or ([bug["round"]] if bug else [])}
+    if not 1 <= len(t["rounds"]) <= 12:
+        die('"rounds" takes one to twelve; split a longer test, so the Owner can stop in between')
+    if len({r["title"] for r in t["rounds"]}) < len(t["rounds"]):
+        die('two "rounds" have the same title: the result of each is kept by its title')
+    minutes = q.get("minutes") or (1 if bug else 0)
+    if type(minutes) is not int or minutes < 1:
+        die('"minutes" is missing: how long it takes the Owner, start to finish, as a whole number')
+    with change() as d:
+        listen(d)
+        same = next((x for x in d["tests"] if x["status"] in GOING and x["title"] == t["title"]), None)
+        fresh = {"id": "", "at": time.time(), "moved": time.time(), "status": "waiting", "ticks": {}, "results": {}, "notes": [],
+                 "live": None, "events": [], "told": 0, "waiter": None, "waited": 0}
+        t = {**fresh, **(same or {}), **t, "minutes": minutes}
+        t["id"] = t["id"] or new_id(d, "t")
+        t["results"] = {k: v for k, v in t["results"].items() if k in {r["title"] for r in t["rounds"]}}
+        d["tests"] = [x for x in d["tests"] if x is not same] + [t]
+    print(f"{t['id']} is under Testing on the board{' (updated)' if same else ''}." + (
+        f" Whoever plays a part in it waits for the Owner now, {GO_ON}: `{PLUGIN}/bin/board test {t['id']} wait`." if live(t) else
+        " The Owner plays it alone, and the result comes to you when they are done."))
+
+
+def a_round(r):
+    if not isinstance(r, dict):
+        die('each of "rounds" is an object: title, steps, watch, and dont or team where they apply')
+    fields(r, "title steps dont team watch")
+    out = {"title": one_line(r.get("title"), "title", 80, True), "dont": one_line(r.get("dont"), "dont", 160),
+           "team": one_line(r.get("team"), "team", 160), "steps": [one_line(s, "steps", 200, True) for s in listed(r, "steps")],
+           "watch": []}
+    for w in listed(r, "watch"):
+        ask, name, answers = ([x.strip() for x in str(w).split("|")] + ["", ""])[:3]
+        answers = [one_line(a, "watch", 30) for a in answers.split(" / ") if a.strip()] or ["Yes", "No"]
+        if not 2 <= len(answers) <= 4:
+            die('"watch" takes two to four answers, the right one first: "How is the sound? | The Foghorn | Just right / Too loud"')
+        out["watch"].append({"ask": one_line(ask, "watch", 140, True), "name": one_line(name, "watch", 30), "answers": answers})
+    if not 1 <= len(out["steps"]) <= 6 or not 1 <= len(out["watch"]) <= 3:
+        die(f'"{out["title"]}": a round has one to six steps, and one to three things to watch for')
+    return out
+
+
+def live(t):
+    """Whether someone has to play a part while the Owner tests."""
+    return bool(t["setup"] or any(r["team"] for r in t["rounds"]))
+
+
+def listened(t):
+    """Whether whoever plays that part hears the Owner's next step: waiting for it, or busy with the last one."""
+    return running((t["waiter"] or {}).get("pid"), "board", "test") or time.time() - t["waited"] < 180
+
+
+def caught(b):
+    return f"{b['id']} {b['name']} ({b['title']}, “{b['round']['title']}”): {b['ask']} {b['answer']}." + (
+        f" In their words: “{b['said']}”" if b["said"] else "")
+
+
+def run_test(argv):
+    """What whoever plays a part in a test does with it. The only part of the board a peer may use: a round can't wait for
+    the coordinator to pass each step on."""
+    i, do, words = argv[0], argv[1] if len(argv) > 1 else "", " ".join(argv[2:])
+    if do == "wait":
+        return wait_test(i)
+    if do not in ("say", "pause", "open") or not words.strip():
+        die('board test <id> wait | say "<words>" | pause "<words>" | open "<name> = <link>"')
+    with change() as d:
+        t = the_test(d, i)
+        if do == "open":
+            new = links([words])[0]
+            t["open"] = [o for o in t["open"] if o["name"] != new["name"]][-4:] + [new]
+        else:
+            t["live"] = {"state": "now" if do == "say" else "paused", "round": (t["live"] or {}).get("round", ""),
+                         "text": one_line(words, do, 240)}
+    print("on the page")
+
+
+def the_test(d, i):
+    t = next((x for x in d["tests"] if x["id"] == i), None)
+    return t if t and t["status"] in GOING else die(f"{i} is over, or was never under Testing", 1)
+
+
+def wait_test(i):
+    end, peer_here = time.time() + LONGEST, a_peer()
+    with change() as d:
+        t = next((x for x in d["tests"] if x["id"] == i), None) or die(f"no test {i} on the board", 1)
+        t["waiter"] = {"pid": os.getpid(), "peer": peer_here}
+        if not peer_here:
+            listen(d)
+    go_on = f"`{PLUGIN}/bin/board test {i} wait` {GO_ON}"
+    while time.time() < end:
+        t = next((x for x in read()["tests"] if x["id"] == i), None)
+        if not t or t["status"] not in GOING or len(t["events"]) > t["told"]:
+            break
+        time.sleep(0.3)
+    with change() as d:
+        t = next((x for x in d["tests"] if x["id"] == i), None)
+        if not t:
+            return print(f"{i} was taken off the board")
+        new, t["told"], t["waiter"], t["waited"] = t["events"][t["told"]:], len(t["events"]), None, time.time()
+        over = t["status"] not in GOING
+        mine = [x for x in d["inbox"] if x.get("test") == i and x["how"] == "saved"] if over and not peer_here else []
+        for x in mine:
+            x["how"] = "wait"
+    print("\n".join([f"{i} | {e}" for e in new] or [f"{i} | " + ("it is over" if over else "nothing yet")]))
+    if over:
+        print("\n".join(report({**d, "inbox": mine})[:1 + len(mine)]) if mine else
+              "It is over: stop what you started for it. The coordinator has the result.")
+    else:
+        print(f"Then wait for the next step: {go_on}.")
+
+
+TESTING = ("tick", "start", "ready", "seen", "again", "note", "stop", "finish", "skip")
+
+
+def act_test(d, b, text):
+    """One of the Owner's steps in a test. Returns what the coordinator has to hear now, "" for nothing, or None if it makes no
+    sense. Whoever plays a part gets each step from `board test <id> wait`."""
+    kind, t = b["kind"], next((x for x in d["tests"] if x["id"] == b.get("test") and x["status"] in GOING), None)
+    r = next((x for x in t["rounds"] if x["title"] == b.get("round")), None) if t else None
+    if not t or not r and (kind in ("ready", "seen", "again") or b.get("round")):
+        return None  # over, or the team took that round out
+    t["moved"], who = time.time(), f"“{t['title']}”" + (f" ({t['work']})" if t["work"] else "")
+    title, tell = r["title"] if r else "", ""
+    say = lambda words: t["events"].append(words)
+    if kind == "tick":
+        steps, n = r["steps"] if r else t["needs"], b.get("step")
+        if type(n) is not int or not 0 <= n < len(steps):
+            return None
+        t["ticks"][title] = sorted({*t["ticks"].get(title, [])} ^ {n})
+    elif kind == "start":
+        if t["status"] == "running":
+            return ""
+        t["status"] = "running"
+        t["live"] = {"state": "wait", "round": "", "text": t["setup"]} if t["setup"] else None
+        if t["setup"]:
+            tell = f"they are ready. Do this now: {t['setup'].rstrip('.')}. When it is up: `{PLUGIN}/bin/board test {t['id']} say \"<what they do now>\"`"
+        say("START: " + (tell or "they are ready"))
+    elif kind == "ready":
+        t["live"] = {"state": "wait", "round": title, "text": r["team"]}
+        tell = f"they are ready for “{title}”. Do this now: {r['team'].rstrip('.')}. As it starts: `{PLUGIN}/bin/board test {t['id']} say \"<what is happening>\"`"
+        say("READY: " + tell)
+    elif kind == "seen":
+        got = b.get("answers")
+        if not isinstance(got, list) or len(got) != len(r["watch"]) or not all(
+                type(x) is int and UNSEEN <= x < len(w["answers"]) for x, w in zip(got, r["watch"])):
+            return None
+        forget(d, t, title)
+        t["results"][title] = {"at": time.time(), "answers": got}
+        t["live"] = still_paused(t)
+        for x, w in zip(got, r["watch"]):
+            if x > 0 and not t["rematch"]:
+                i = new_id(d, "b")
+                d["bugs"].append({"id": i, "name": w["name"] or "The " + NAMES[d["n"] % len(NAMES)], "ask": w["ask"],
+                                  "answer": w["answers"][x], "said": "", "status": "loose", "at": time.time(), "test": t["id"],
+                                  "title": t["title"], "work": t["work"], "from": t["from"], "open": t["open"],
+                                  "round": {**r, "watch": [w]}})
+        say(f"SAW: “{title}”: " + " ".join(f"{w['ask']} {answer_of(w, x)}." for x, w in zip(got, r["watch"])))
+    elif kind == "again":
+        forget(d, t, title)
+        t["results"].pop(title, None)
+        t["ticks"].pop(title, None)
+        t["live"] = still_paused(t)
+        say(f"AGAIN: they play “{title}” again" + (", and press Ready first" if r["team"] else ""))
+    elif kind == "note":
+        if not text:
+            return None
+        mine = [x for x in d["bugs"] if x["test"] == t["id"] and x["round"]["title"] == title or x["id"] == t["rematch"]]
+        t["notes"].append({"round": title, "text": text})
+        for x in mine if title in t["results"] else []:
+            x["said"] = text
+        if title not in t["results"]:  # in the middle of a round it is said to someone; after one it is about what they caught
+            tell = f"“{text}”" + (f", in “{title}”" if title else "") + f". Answer on the page: `{PLUGIN}/bin/board test {t['id']} say \"<words>\"`"
+        say(f"NOTE: “{text}”" + (f", about “{title}”" if title else ""))
+    elif kind == "skip":
+        t.update(status="closed", ended=time.time())
+        say("SKIPPED: they won't try this one")
+        return f"Testing {who}: they skip it. Don't offer it again."
+    elif kind == "stop" and not t["results"]:
+        t.update(status="waiting", live=None)
+        say("STOPPED before the first round: it is waiting again")
+        return f"Testing {who}: they stopped before the first round. It waits on the page until they start it." if t["setup"] else ""
+    elif kind == "stop" or kind == "finish" and len(t["results"]) == len(t["rounds"]):
+        return finish(d, t, who)
+    elif kind == "finish":
+        return None
+    return f"Testing {who}: {tell}" if tell and not listened(t) else ""
+
+
+def still_paused(t):
+    """What the page still tells them once a round has its answer: only that the whole test is paused."""
+    return {**t["live"], "round": ""} if t["live"] and t["live"]["state"] == "paused" else None
+
+
+def forget(d, t, title):
+    """A round played again starts clean."""
+    d["bugs"] = [b for b in d["bugs"] if not (b["test"] == t["id"] and b["round"]["title"] == title and b["status"] == "loose")]
+
+
+def answer_of(w, x):
+    return "They didn't see" if x == UNSEEN else w["answers"][x]
+
+
+def score(t):
+    """[you, the team]: a point for each thing watched. What they didn't see is nobody's."""
+    got = [x for r in t["results"].values() for x in r["answers"]]
+    return [sum(x > 0 for x in got), sum(x == 0 for x in got)]
+
+
+def finish(d, t, who):
+    t.update(status="done", ended=time.time(), live=None)
+    (you, team), left = score(t), [r["title"] for r in t["rounds"] if r["title"] not in t["results"]]
+    unseen = [f"“{r['title']}”: {w['ask']}" for r in t["rounds"] if r["title"] in t["results"]
+              for x, w in zip(t["results"][r["title"]]["answers"], r["watch"]) if x == UNSEEN]
+    bugs = [b for b in d["bugs"] if b["test"] == t["id"]]
+    t["events"].append("STOPPED here" if left else "FINISHED")
+    if t["rematch"]:
+        b = next((x for x in d["bugs"] if x["id"] == t["rematch"]), None)
+        if b and team and not you and not unseen:
+            b.update(status="beaten", at=time.time())
+            d["log"].append({"at": time.time(), "text": f"You beat {b['name']}: fixed"})
+            return f"Rematch with {b['id']} {b['name']}: beaten. It works for them now."
+        return f"Rematch with {t['rematch']} {t['title']}: " + ("they couldn't see it. Set it up so they can." if not you else "still loose. " + (caught(b) if b else ""))
+    d["log"].append({"at": time.time(), "text": f"You tried {t['title']}: you {you}, the team {team}"})
+    notes = [f"“{n['text']}”" + (f" (“{n['round']}”)" if n["round"] else "") for n in t["notes"] if n["text"] not in {b["said"] for b in bugs}]
+    parts = (("Caught", [caught(b) for b in bugs]), ("They didn't see", unseen), ("They also said", notes), ("Not played", left))
+    lines = [f"{head}: {'; '.join(x.rstrip('.') for x in some)}" for head, some in parts if some]
+    return " ".join([f"Testing {who} is over: they caught {you}, and {team} held up."] + [x if x[-1] in "?!" else x + "." for x in lines]
+                    + ["What to do with each: dev-team workflow/owner-testing.md § The session."])
+
+
+def finish_left():
+    """A test whose every round has its answer, with the page closed before the score: the team still gets the result."""
+    done = lambda t: t["status"] == "running" and len(t["results"]) == len(t["rounds"]) and time.time() - t["moved"] > 120
+    for t in read()["tests"]:
+        if done(t):
+            act({"kind": "finish", "test": t["id"]})
 
 
 def cmd_wait(argv):
@@ -788,6 +1110,22 @@ def read_text(p):
         return ""
 
 
+def opens_shown(opens):
+    return [{"name": o["name"] or ("Open the link" if a_link(o["at"]) else f"Open {Path(o['at']).name}"),
+             "link": o["at"] if a_link(o["at"]) else ""} for o in opens]
+
+
+def test_shown(t, d, people):
+    about, b = t["about"], next((x for x in d["bugs"] if x["id"] == t["rematch"]), None)
+    if b:
+        at = datetime.fromtimestamp(b["at"])
+        days = (datetime.now().date() - at.date()).days
+        when = "today" if days < 1 else at.strftime("on %A" if days < 7 else "on %B %-d")
+        about = (f"You caught it {when}: {b['ask']} {b['answer']}. " if b["status"] == "loose" else "") + (about or "The team says it is fixed.")
+    return {**{k: t[k] for k in ("id", "work", "title", "minutes", "needs", "setup", "rounds", "ticks", "results", "live", "status", "rematch")},
+            "about": about, "who": find_person(people, t["from"])["id"], "open": opens_shown(t["open"])}
+
+
 def view(project=None):
     P, d = peer(), read()
     reg = read(P.REG)
@@ -802,8 +1140,7 @@ def view(project=None):
                                            "details", "recommend")},
                       "who": p["id"], "holds": [h["id"] for h in holds],
                       "pictures": [{"caption": x["caption"], "url": f"/pic/{a['id']}/{i}"} for i, x in enumerate(a["pictures"])],
-                      "open": [{"name": o["name"] or ("Open the link" if a_link(o["at"]) else f"Open {Path(o['at']).name}"),
-                                "link": o["at"] if a_link(o["at"]) else ""} for o in opens_of(a)]})
+                      "open": opens_shown(opens_of(a))})
     shown.sort(key=lambda a: (not a["holds"], a["at"]))  # those who hold others up first
     work = work_of(P, people, asks, SLOW.get("repo", 600, repo_name))
     for w in work:  # what the Owner just said about it, until status.md says so
@@ -815,6 +1152,11 @@ def view(project=None):
         elif a and w["group"] in ("you", "blocked", "idle", "moving"):
             w.update(group="moving" if a["status"] == "answered" else "hold",
                      note="Has your answer" if a["status"] == "answered" else "On hold until you bring it up")
+    tests = [t for t in d["tests"] if t["status"] in GOING or t["status"] == "done" and time.time() - t["ended"] < DAY]
+    for w in work:
+        t = next((t for t in tests if t["status"] in GOING and t["work"] in (w["id"], w["ticket"] or w["id"])), None)
+        if t and w["group"] not in ("asked", "hold"):
+            w.update(group="asked", note=f"{t['title']}: ready for you to try", people=[find_person(people, t["from"])["id"]])
     me = d["listener"]
     boss = next(p for p in people if p["id"] == "orchestrator")
     if any(me.get("chat") and me["chat"] in str(a.get("orcaSessionId")) and a.get("state") == "working" for a in agents):
@@ -830,6 +1172,9 @@ def view(project=None):
     past = [x for x in d["log"] if x["at"] >= since] + SLOW.get("mail", 60, lambda: finished_today(reg, people, since)) \
         + SLOW.get("git", 60, lambda: merged_today(since))
     return {"project": project or P.ROOT.name, "offset": time.localtime().tm_gmtoff, "people": people, "asks": shown,
+            "tests": [test_shown(t, d, people) for t in sorted(tests, key=lambda t: t["at"])],
+            "bugs": [{k: b[k] for k in ("id", "name", "ask", "answer", "said", "status", "test", "title")}
+                     for b in [b for b in d["bugs"] if b["status"] == "loose"] + [b for b in d["bugs"] if b["status"] == "beaten"][-6:]],
             "work": work, "today": {"past": sorted(past, key=lambda x: x["at"])[-40:], "due": sorted(d["due"], key=lambda x: x["at"])},
             "settings": settings_of(P), "listening": listening(d, agents)}
 
@@ -860,6 +1205,17 @@ def act(b, state=None):
             item = {"id": new_id(d, "m"), "ask": a["id"], "text": text, "at": time.time(), "how": "saved"}
             d["log"].append({"at": time.time(), "text": f"You put off “{a['short']}”" if kind == "later"
                              else f"You answered “{a['short']}”: {text if len(text) < 80 else text[:77] + '…'}"})
+        elif kind in TESTING:
+            tell = act_test(d, b, text)
+            if tell is None:
+                return {"ok": False, "why": "That test has changed or is over."}, 409
+            if not tell:
+                return {"ok": True, "how": "test"}, 200
+            item = {"id": new_id(d, "m"), "text": tell, "at": time.time(), "how": "saved", "test": b["test"]}
+            t = next(x for x in d["tests"] if x["id"] == b["test"])
+            if t["status"] not in GOING and t["waiter"] and not t["waiter"]["peer"] and running(t["waiter"]["pid"], "board", "test"):
+                d["inbox"].append(item)  # the coordinator's own wait ends with it
+                return {"ok": True, "how": "test"}, 200
         elif kind == "message" and text:
             item = {"id": new_id(d, "m"), "text": text, "at": time.time(), "how": "saved",
                     "work": str(b.get("work") or "")[:120], "note": str(b.get("note") or "")[:80]}
@@ -983,8 +1339,9 @@ class Page(http.server.BaseHTTPRequestHandler):
 
 def show(b):
     """Open a question's file, or a teammate's terminal in Orca. Only what the coordinator put there."""
-    if b.get("ask"):
-        a = next((x for x in read()["asks"] if x["id"] == b["ask"]), None)
+    if b.get("ask") or b.get("test"):
+        d = read()
+        a = next((x for x in d["asks"] + d["tests"] if x["id"] == (b.get("ask") or b["test"])), None)
         n, all_of = b.get("n", 0), opens_of(a) if a else []
         at = all_of[n]["at"] if type(n) is int and 0 <= n < len(all_of) else ""
         f = Path(at) if at and not a_link(at) else None
@@ -1010,6 +1367,7 @@ def cmd_serve(argv):
         time.sleep(5)
         if read(SERVER).get("pid") != os.getpid() or not Path(info["root"]).is_dir():
             return
+        finish_left()
 
 
 def code():
@@ -1078,8 +1436,8 @@ def stop(info):
 def cmd_up(argv):
     if "--hook" in argv:
         if up(True):
-            print(f"The Owner board is on: put what waits on the Owner there with `{PLUGIN}/bin/board ask`, not in a list "
-                  "in the conversation (dev-team workflow/board.md).")
+            print(f"The Owner board is on: put what waits on the Owner there with `{PLUGIN}/bin/board ask`, and what they can try "
+                  "with `board test`, not in the conversation (dev-team workflow/board.md).")
         return
     where = up()
     with change() as d:
@@ -1103,12 +1461,12 @@ def cmd_down(argv):
 
 
 CMDS = {"open": cmd_open, "up": cmd_up, "down": cmd_down, "ask": cmd_ask, "asks": cmd_asks, "done": cmd_done, "due": cmd_due,
-        "wait": cmd_wait, "json": cmd_json, "lines": cmd_lines, "serve": cmd_serve}
+        "wait": cmd_wait, "test": cmd_test, "json": cmd_json, "lines": cmd_lines, "serve": cmd_serve}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in CMDS:
         die(__doc__)
-    if sys.argv[1] in ("open", "up", "ask", "done", "due", "wait") and "--hook" not in sys.argv and a_peer():
+    if (sys.argv[1] in ("open", "up", "ask", "done", "due", "wait") or sys.argv[1:] == ["test"]) and "--hook" not in sys.argv and a_peer():
         die("the board is the coordinator's: send it what the Owner should see or decide, in your report or with `ask`")
     try:
         CMDS[sys.argv[1]](sys.argv[2:])

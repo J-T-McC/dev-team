@@ -68,7 +68,11 @@ export default defineConfig({
           label: 'How it works',
           items: ['pipeline', 'roles', 'trying-it', 'autonomy', 'workspace', 'team-rules', 'costs'],
         },
-        { label: 'Optional', items: ['orca', 'orca-recommended', 'board', 'tickets', 'checkins'] },
+        {
+          label: 'Owner board',
+          items: ['board', 'board/focus', 'board/dashboard', 'board/testing', 'board/allowed', 'board/phone'],
+        },
+        { label: 'Optional', items: ['orca', 'orca-recommended', 'tickets', 'checkins'] },
         { label: 'Reference', items: ['reference/settings', 'reference/commands'] },
       ],
     }),
