@@ -146,14 +146,28 @@ act '{"kind": "message", "text": "Put Bank import first.", "work": "APP-235", "n
 ok "a message about a row shows on it"          '[ "$(json "w[\"APP-235\"][\"note\"]")" = "You asked for this first" ]'
 hook stop '{"session_id": "s-coord"}'
 ok "stop: a chat gets each click by itself"     '[ -z "$OUT" ]'
-hook prompt '{"session_id": "s-coord"}'
-ok "prompt: what the Owner sent, what is open"  '[[ $OUT == *"FROM THE OWNER"*"q1 | "*"How long should we"*" 90 days"*"m9 | Put Bank import first."*"Questions on the Owner board: q2 Email people"* ]]'
+hook prompt '{"session_id": "s-coord", "prompt": "How is the import?"}'
+ok "prompt: a click on its way isn't shown yet" '[[ $OUT != *"FROM THE OWNER"* && $OUT == *"Questions on the Owner board: q2 Email people"* ]]'
+run asks; ok "asks: nor there, only that it comes" '[[ $OUT != *"90 days"* && $OUT == *"click on q1, q3, m9 comes to you as a message of its own"* ]]'
+came() { hook prompt "$(python3 -c 'import json,sys;print(json.dumps({"session_id":"s-coord","prompt":sys.argv[1]}))' "From the Owner board: $1
+(Then: board done $2)")"; }
+came "“How long should we keep a deleted invoice?” (APP-237) → 90 days" q1; came "Put Bank import first." m9
+ok "its own message: not told twice"            '[[ $OUT != *"Put Bank import first."* && $OUT != *"You handled this click"* ]]'
+hook stop '{"session_id": "s-coord"}'; ok "stop: nor while it is acted on"  '[ -z "$OUT" ]'
+hook prompt '{"session_id": "s-coord", "prompt": "Anything new?"}'
+ok "prompt: it came, and was left"              '[[ $OUT == *"FROM THE OWNER"*"q1 | "*"How long should we"*" 90 days"*"m9 | Put Bank import first."* && $OUT != *"q3 | "* ]]'
 OUT=$(unset ORCA_AGENT_SESSION_ID ORCA_STRUCTURED_SESSION CLAUDE_CODE_SESSION_ID; echo '{"session_id": "s-other"}' | "$BOARD" lines prompt)
 ok "another session beside it is not told"      '[[ $OUT != *"FROM THE OWNER"* && $OUT == *"Questions on the Owner board"* ]]'
+python3 -c 'import json;p=".git/dev-team/board-page.json";d=json.load(open(p));[x.update(at=x["at"]-1900) for x in d["inbox"] if x.get("ask")=="q3"];json.dump(d,open(p,"w"))'
+hook prompt '{"session_id": "s-coord", "prompt": "Anything new?"}'; ok "a message that never came is shown" '[[ $OUT == *"q3 | "*"Not now"* ]]'
 OUT=$(export ORCA_TERMINAL_HANDLE=term_dt-dev-1; unset ORCA_AGENT_SESSION_ID ORCA_STRUCTURED_SESSION CLAUDE_CODE_SESSION_ID; echo '{"session_id": "s-dev"}' | "$REPO/bin/peer" hook prompt)
 ok "a peer hears nothing of the board"          '[ -z "$OUT" ]'
 run done q1 q3 m9
 ok "done: handled"                              '[[ $OUT == *"q1 done"*"q3 done"*"m9 done"* ]] && [ "$("$BOARD" asks | grep -c OWNER)" = 0 ]'
+came "“How long should we keep a deleted invoice?” (APP-237) → 90 days" q1
+ok "handled before it came: no talk of it"      '[[ $OUT == *"You handled this click (q1) before its message came"*"one word: Done."* ]]'
+hook prompt '{"session_id": "s-coord", "prompt": "What did (Then: board done q1) mean?"}'
+ok "a message that only quotes one is not one"  '[[ $OUT != *"You handled this click"* ]]'
 
 # --- when Orca can't pass it on -------------------------------------------------------------------------------------
 fake 's["agent_send_fail"]=1'
