@@ -1,6 +1,6 @@
 ---
 title: Check-ins
-description: Scheduled Orca runs that keep work moving without you prompting, and cost nothing when there's nothing to do.
+description: Scheduled Orca runs that continue the work while you're away. An idle project costs nothing.
 ---
 
 Check-ins are Orca automations that run a role on a schedule, so work keeps moving while you're away. They need the [Orca runtime](/dev-team/orca/). Four come set up:

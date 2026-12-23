@@ -1,6 +1,6 @@
 ---
 title: Autonomy
-description: Choose how involved you are, from signing every gate to keeping only the floor.
+description: Choose which steps need your approval, and whether the team starts new work on its own.
 ---
 
 One line in the project's `CLAUDE.md` sets how much the team decides without you:
@@ -34,13 +34,13 @@ Some decisions stay with you at every level:
 - anything that leaves the repository, such as a deploy, a publish, or a message to someone
 - recording you or your surroundings by microphone, camera or screen (roles use fake devices, and each real recording needs your go)
 
-A release means Done in `status.md`, not a deploy. Ticket writes you've turned on aren't floor actions, and nor is a claude.ai Owner board. Handing over the floor itself takes `Owner waives: floor`, written out in full. Nothing else implies it.
+A release means Done in `status.md`, not a deploy. Ticket writes you've turned on aren't floor actions, and nor is a claude.ai Owner board. Handing over the floor itself takes `Owner waives: floor`, written out in full. No other setting does this.
 
 ## Auditing what was decided
 
 An approval the level hands to a role is recorded as `Approved by: <role> (autonomy: <level>)`. When a feature is done, the orchestrator's report lists every decision in it you didn't sign.
 
-Autonomy only changes who signs. Every gate, the independent review and the role boundaries stay, and with fewer checkpoints the roles [check their own work](/dev-team/team-rules/#assume-mistakes) harder.
+Autonomy changes who signs each gate. The gates, the independent review and the role boundaries stay the same. With fewer checkpoints, the roles [check their own work](/dev-team/team-rules/#assume-mistakes) more carefully.
 
 ## What the team works on
 

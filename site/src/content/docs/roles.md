@@ -3,7 +3,7 @@ title: Roles
 description: The six roles, what each one owns, and how to choose their models.
 ---
 
-A role is a set of rules, not a separate program: a skill, `dev-team:<role>`, and for the five working roles an agent that loads it. A role runs in your conversation unless its agent pays for itself, such as for parallel work. Every role has your full toolset and uses your project's own skills: the lead engineer names the ones each task needs (a testing skill, say), and the developer and reviewer open those first. No role does another's job.
+Each role is a skill, `dev-team:<role>`, and the five working roles also have an agent that loads it. A role runs in your conversation unless a separate agent is worth the extra tokens, for example for parallel work. Every role has your full toolset and uses your project's own skills: the lead engineer names the ones each task needs (a testing skill, say), and the developer and reviewer open those first. No role does another's job.
 
 | Role | What it does |
 |---|---|
@@ -40,7 +40,7 @@ Each entry is `<role>: <model>[/<effort>]` or `<role>: <effort>`, and roles left
 
 ### Effort follows the task
 
-Those levels are where a role starts. A developer building from a finished plan doesn't need much more thinking, but one chasing a bug does. So the level changes with the task:
+Those are starting levels. Building from a finished plan takes less thinking than chasing a bug, so the level changes with the task:
 
 - The lead engineer marks a task `Effort: xhigh` when its hard part is still open.
 - Work handed over as a goal with no steps, bugs nobody has explained, investigations and risky work start at `xhigh`. A thinking role's small errands run at `medium`.

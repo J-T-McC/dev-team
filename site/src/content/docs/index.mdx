@@ -4,7 +4,7 @@ description: A Claude Code plugin whose six roles take a feature from request to
 template: splash
 hero:
   title: dev-team
-  tagline: Six roles take a feature from request to reviewed code, writing everything down in your repo as they go. You sign off where it matters and nowhere else.
+  tagline: Six roles take a feature from request to reviewed code and write everything down in your repo as they go. You choose which steps need your approval.
   actions:
     - text: Get started
       link: /dev-team/getting-started/
@@ -22,18 +22,18 @@ import boardDark from '../../../../examples/board/board-dark.png';
 
 ## Two ways to run it
 
-The roles and their documents are the same either way; only where they run changes.
+The roles and their documents are the same in both.
 
 | | Default | [Orca runtime](/dev-team/orca/) |
 |---|---|---|
 | Where roles run | in your Claude Code conversation, one at a time | each in its own Claude Code session, several at once |
 | Your session | works through each phase with you | coordinates: hands out tasks, answers the peers' questions, takes your approvals |
-| Parallel work | a subagent for each independent stream, only when it pays | developers building at once, each in their own worktree |
+| Parallel work | a subagent for each independent stream, when it's worth the tokens | developers building at once, each in their own worktree |
 | Token use | low: most work never starts an agent | higher: every task starts a fresh session (about 35k tokens, mostly your project's own context) |
 | While you're away | waits for you | [check-ins](/dev-team/checkins/) keep work moving on a schedule |
 | Needs | Claude Code | Claude Code run from Orca, and `/dev-team:orca` |
 
-Not using Orca? The default is all you need. Using it? The [recommended setup](/dev-team/orca-recommended/) configures a full team in one step.
+The default works without Orca. If you use Orca, the [recommended setup](/dev-team/orca-recommended/) configures a full team in one step.
 
 ## How a feature moves
 
@@ -51,11 +51,11 @@ Bugs and chores skip all of that and go straight to a developer. [Pipeline](/dev
 
 ## Why it works this way
 
-Prompting an agent straight to code skips what an experienced developer always does first: decide what to build and how. dev-team keeps that step. The team writes down the requirements and the technical design, then reviews and refines them before anyone builds, because a plan is cheaper to fix than finished code.
+An agent that goes straight to code skips deciding what to build and how. dev-team does that first. The team writes down the requirements and the technical design and reviews them before anyone builds, because changing a plan is cheaper than changing finished code.
 
-Nothing lives only in a chat. The documents stay in your project, so the next role, next week's session, or a new teammate a year from now can see how a feature works, why each choice was made, what else was considered, and who approved it and when ([what each document is for](/dev-team/workspace/#what-each-document-is-for)). Every role checks its work against them before handing off.
+The documents stay in your project, where the next role, a new session or a new teammate can read them. They record how a feature works, why each choice was made, what else was considered, and who approved it and when ([what each document is for](/dev-team/workspace/#what-each-document-is-for)). Every role checks its work against them before handing off.
 
-You choose how much you're asked, from every step to only what's irreversible, risky or costly, and whether the team starts new work on its own ([Autonomy](/dev-team/autonomy/)).
+You decide how often the team asks you: at every step, or only for what's irreversible, risky or costly. You also decide whether it starts new work on its own ([Autonomy](/dev-team/autonomy/)).
 
 ## Optional extras
 
@@ -63,7 +63,7 @@ You choose how much you're asked, from every step to only what's irreversible, r
   <LinkCard title="Orca runtime" href="/dev-team/orca/" description="Run every role as its own Claude session with full project tools, supervised from yours." />
   <LinkCard title="Owner board" href="/dev-team/board/" description="Answer the team's questions, test what they built, and see who is working on what." />
   <LinkCard title="Ticket systems" href="/dev-team/tickets/" description="Take work from Linear, Jira or GitHub, and write outcomes back where you allow it." />
-  <LinkCard title="Check-ins" href="/dev-team/checkins/" description="Scheduled runs that keep work moving while you're away, and cost nothing when there's nothing to do." />
+  <LinkCard title="Check-ins" href="/dev-team/checkins/" description="Scheduled runs that continue the work while you're away. An idle project costs nothing." />
 </CardGrid>
 
 <div class="screenshot">

@@ -3,7 +3,7 @@ title: Orca runtime
 description: Run every role as its own Claude Code session, several in parallel, launched and supervised by Orca from yours.
 ---
 
-Projects run from Orca can switch to a second runtime. Each role then runs as its own top-level Claude session, a **peer**, never as a subagent. A peer has everything the project gives a normal session: every MCP server, project skill and memory plugin, and Bash. Only where a role runs changes. Roles, documents, gates and question docs don't.
+Projects run from Orca can switch to a second runtime. Each role then runs as its own top-level Claude session, a **peer**, never as a subagent. A peer has everything the project gives a normal session: every MCP server, project skill and memory plugin, and Bash. The roles, documents, gates and question docs stay the same.
 
 Your own session becomes the **coordinator**. It routes work, checks gates, keeps `status.md` and takes your approvals. It does no hands-on work, not even a quick fix or a test run, so it's always free to answer you and the peers.
 
@@ -37,7 +37,7 @@ Roles that work one after another share the feature's worktree, and only one pee
 
 ## A fresh session per task
 
-Every task starts in a new session, so old context can't mislead it, and new MCP servers, settings and plugin updates load. Each home's worktree has its own plugin install, so `peer dispatch` moves it to the main checkout's version first. Nothing is lost. Specs are self-contained and the work lives in the workspace. One measured peer cost about 35k tokens to start, mostly the project's own context ([what it costs](/dev-team/costs/)).
+Every task starts in a new session, so old context can't mislead it, and new MCP servers, settings and plugin updates load. Each home's worktree has its own plugin install, so `peer dispatch` moves it to the main checkout's version first. The new session reads what it needs from the workspace. One measured peer cost about 35k tokens to start, mostly the project's own context ([what it costs](/dev-team/costs/)).
 
 Closing a session stops the MCP servers it left running and names anything else, such as a dev server, for you to close. A machine-wide service it happened to start, like Docker Desktop, keeps running. `Session caches:` on the Runtime line clears per-session caches as well. `peer sleep <home>` (or `--idle`) closes a session and keeps its worktree for the next dispatch.
 
@@ -58,7 +58,7 @@ The coordinator runs the team through `peer`, a helper around Orca's commands. B
 
 ## Sharing the machine
 
-Several peers on one machine run out of memory long before they run out of work, so the coordinator puts idle peers to sleep when their role has nothing coming. That's its call, not yours. Test runs, builds, browser runs and other heavy jobs take turns through `slot run <label> -- <command>`: two at a time machine-wide by default, critical path first. Long-lived containers use a separate pool, so they never block tests.
+Several peers can use up a machine's memory, so the coordinator puts idle ones to sleep when their role has nothing coming. You don't have to manage this. Test runs, builds, browser runs and other heavy jobs take turns through `slot run <label> -- <command>`: two at a time machine-wide by default, critical path first. Long-lived containers use a separate pool, so they never block tests.
 
 ## Remote peers
 

@@ -1,6 +1,6 @@
 # dev-team
 
-A [Claude Code](https://code.claude.com) plugin that runs feature work the way a small software team does. Six roles take a request from requirements to reviewed code and write everything down in your repo as they go. You sign off where it matters and nowhere else.
+A [Claude Code](https://code.claude.com) plugin that runs feature work the way a small software team does. Six roles take a request from requirements to reviewed code and write everything down in your repo as they go. You choose which steps need your approval.
 
 **Docs: [j-t-mcc.github.io/dev-team](https://j-t-mcc.github.io/dev-team/)**
 
@@ -17,15 +17,15 @@ You need macOS or Linux (WSL on Windows) and git. Orca, the Owner board, check-i
 
 ## How it works
 
-A request moves from the product manager to the designer (UI work only), the principal engineer, a senior developer and the reviewer, routed by an orchestrator. Each hands off through a document in your repo, such as a PRD (product requirements document: what to build and why) or an ADR (architecture decision record: one technical decision and why it was made). The team reviews and refines the plan before anyone writes code, and the documents stay, so a person or an agent can see months later how something works, why, and who approved it ([What each document is for](https://j-t-mcc.github.io/dev-team/workspace/#what-each-document-is-for)). Small work takes a shorter path, and bugs go straight to a developer ([Pipeline](https://j-t-mcc.github.io/dev-team/pipeline/)).
+A request moves from the product manager to the designer (UI work only), the principal engineer, a senior developer and the reviewer, routed by an orchestrator. Each hands off through a document in your repo, such as a PRD (product requirements document: what to build and why) or an ADR (architecture decision record: one technical decision and why it was made). The team reviews the plan before anyone writes code. The documents stay in your repo, so you or an agent can look up later how something works, why it was built that way and who approved it ([What each document is for](https://j-t-mcc.github.io/dev-team/workspace/#what-each-document-is-for)). Small work takes a shorter path, and bugs go straight to a developer ([Pipeline](https://j-t-mcc.github.io/dev-team/pipeline/)).
 
 Before a feature is released, the reviewer uses it like a person would, and you can try it yourself from a link ([Trying it yourself](https://j-t-mcc.github.io/dev-team/trying-it/)).
 
-You decide how much you're asked, from every step to only what's irreversible, risky or costly, and whether the team starts new work on its own ([Autonomy](https://j-t-mcc.github.io/dev-team/autonomy/)).
+You decide how often the team asks you: at every step, or only for what's irreversible, risky or costly. You also decide whether it starts new work on its own ([Autonomy](https://j-t-mcc.github.io/dev-team/autonomy/)).
 
 ## Two ways to run it
 
-By default every role runs in your own Claude Code conversation, one at a time, and an agent starts only when it pays for itself. On the [Orca runtime](https://j-t-mcc.github.io/dev-team/orca/), every role is its own session and several developers build at once; your session coordinates. That costs more, since every task starts a fresh session. Either way, each session loads your project's own setup, so trim what the roles don't use ([What your project costs](https://j-t-mcc.github.io/dev-team/costs/)).
+By default every role runs in your own Claude Code conversation, one at a time, and a separate agent starts only when it's worth the extra tokens. On the [Orca runtime](https://j-t-mcc.github.io/dev-team/orca/), every role is its own session and several developers can build at once while your session coordinates. That costs more, because every task starts a fresh session. Either way, each session loads your project's own setup, so trim what the roles don't use ([What your project costs](https://j-t-mcc.github.io/dev-team/costs/)).
 
 ![Orca running a dev-team project: the sidebar lists the coordinator and nine peers by name and role, each in its own worktree on a branch or the default branch; the conversation and the project name are blurred, and the file tree shows the dev-team workspace folders](examples/orca/orca-team.png)
 
@@ -50,7 +50,7 @@ Off until you set them up.
 /plugin update dev-team@dev-team
 ```
 
-Every commit is a new version, and merged features and fixes are also tagged as [releases](https://github.com/J-T-McC/dev-team/releases). Updates never touch what setup copied into your project, so run `/dev-team:sync` afterwards to pick up what's new, with your yes ([Updating](https://j-t-mcc.github.io/dev-team/updating/)).
+Every commit is a new version, and merged features and fixes are also tagged as [releases](https://github.com/J-T-McC/dev-team/releases). Updates don't change the files setup copied into your project. Run `/dev-team:sync` afterwards to see what's new and choose what to add ([Updating](https://j-t-mcc.github.io/dev-team/updating/)).
 
 ## Develop the framework locally
 
