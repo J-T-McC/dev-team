@@ -27,6 +27,6 @@ elif a[:2] == ["api", "graphql"]:
             p = prs.get(f"{owner}/{name}#{n}")
             missing |= not p
             data[alias]["p" + n] = p and {"mergeable": "MERGEABLE", "isDraft": False, "mergedAt": None, "closedAt": None, **p, "commits": {
-                "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": p.get("statusCheckRollup") or []}}}}]}}
+                "nodes": [{"commit": {"oid": p.get("oid", "0" * 40), "statusCheckRollup": {"contexts": {"nodes": p.get("statusCheckRollup") or []}}}}]}}
     print(json.dumps({"data": data}))
     sys.exit(1 if missing else 0)  # as gh does when one of them doesn't exist

@@ -297,10 +297,13 @@ def on_its_way(x):
 
 def cmd_asks(argv):
     d = read()
-    coming = [x.get("ask") or x["id"] for x in d["inbox"] if on_its_way(x)]
+    coming = [x.get("ask") or x["id"] for x in d["inbox"] if on_its_way(x) and not x.get("timer")]
     lines = report({**d, "inbox": [x for x in d["inbox"] if not on_its_way(x)]})
     if coming:
         lines.append(f"The Owner's click on {', '.join(coming)} comes to you as a message of its own: act on it then, not now.")
+    due = [x["id"] for x in d["inbox"] if on_its_way(x) and x.get("timer")]
+    if due:
+        lines.append(f"A row's time has come ({', '.join(due)}): the board tells you in a message of its own, so act on it then.")
     for t in d["tests"]:
         if t["status"] == "waiting":
             lines.append(f"Under Testing, not started: {t['id']} {t['title']}")
@@ -386,9 +389,13 @@ def said(x, d):
 
 def report(d):
     lines = []
-    if d["inbox"]:
+    theirs, own = [x for x in d["inbox"] if not x.get("timer")], [x for x in d["inbox"] if x.get("timer")]
+    if theirs:
         lines += ["FROM THE OWNER, on the board (their own words: act on each, then "
-                  f"`{PLUGIN}/bin/board done <id>`):"] + ["  " + said(x, d) for x in d["inbox"]]
+                  f"`{PLUGIN}/bin/board done <id>`):"] + ["  " + said(x, d) for x in theirs]
+    if own:
+        lines += ["IT IS TIME for work that waited (the board says so, not the Owner: it is no go for anything). Take up each, bring its "
+                  f"row up to date, then `{PLUGIN}/bin/board done <id>`:"] + ["  " + said(x, d) for x in own]
     waiting = [a for a in d["asks"] if a["status"] == "open"]
     if waiting:
         lines += ["Questions on the Owner board: " + "; ".join(f"{a['id']} {a['short']}" for a in waiting)
@@ -539,7 +546,7 @@ def cmd_lines(argv):
     if not mine:
         return
     left = [x for x in d["inbox"] if x["how"] != "chat" or not on_its_way(x) and time.time() - x["at"] > 300]
-    lines = report({**d, "inbox": left})[:1 + len(left)] if left else []
+    lines = report({"asks": [], "due": [], "tests": [], "inbox": left})
     missing = not_on_board(str(hook.get("last_assistant_message") or ""), d)
     if missing:
         lines += ["Your reply asks the Owner something that nothing on the board matches:"]
@@ -547,6 +554,10 @@ def cmd_lines(argv):
         lines += [f"Put each on it with `{PLUGIN}/bin/board ask`, or `board test` for something they try, then end with one line "
                   "saying how many wait there (dev-team workflow/board.md § Questions, § Testing). Already there in other words, or "
                   "nothing the Owner has to answer: leave it, and end your turn."]
+    try:
+        lines += behind(d)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):  # what the Owner sent goes out whatever this finds
+        traceback.print_exc()
     if lines:
         print("\n".join(lines))
 
@@ -825,9 +836,8 @@ def times_up():
                 d["rows"][r["id"]]["told"] = True
                 private(ROWS, d)
             with change() as d:
-                item = {"id": new_id(d, "m"), "at": time.time(), "work": r["id"],
-                        "text": f"{r['id']} waited until {clock(r['until'])}, and it is time. This is the board, not the Owner. Next in its "
-                                f"row: {plain(r.get('Next')) or 'nothing yet'}"}
+                item = {"id": new_id(d, "m"), "at": time.time(), "work": r["id"], "timer": True,
+                        "text": f"{r['id']} waited until {clock(r['until'])}. Next in its row: {plain(r.get('Next')) or 'nothing yet'}"}
                 line, me = keep(d, item)
             pass_on(item, line, me)
 
@@ -873,15 +883,20 @@ def since_of(h):
 
 
 def people_of(reg, agents):
-    """The team: each Orca home by its name, with what Orca says it is doing; without homes, filled in from the work."""
+    """The team: each Orca home by its name, with what Orca says it is doing; without homes, filled in from the work. Without
+    Orca's word (agents is None), who has a task and an open session, and has not reported it done, counts as working."""
+    done = {x["home"]: x["at"] for x in reg.get("reports") or []}
     P, seen, out = peer(), {}, []
     ranked = sorted(reg.get("homes", {}).items(), key=lambda x: (P.ROLE_RANK.get(x[1].get("role"), 9), x[0]))
     for home, h in ranked:
         role, name = h.get("role") or "senior-developer", h.get("name") or home
-        mine = [a for a in agents if (a.get("title") or "").split(" · ")[0] == name
+        mine = [a for a in agents or [] if (a.get("title") or "").split(" · ")[0] == name
                 and (not h.get("worktree") or str(a.get("worktreeId") or "").endswith("::" + h["worktree"]))]
         live = next((a for a in mine if a.get("state") != "done"), None)
         state = "rest" if h.get("asleep") or not live else "work" if live["state"] == "working" else "stuck"
+        if agents is None:
+            state = "work" if h.get("dispatch") and not h.get("asleep") and (h.get("terminal") or h.get("env")) \
+                and done.get(home, 0) < (since_of(h) or time.time()) else "rest"
         task = re.sub(r"^\W*(?:spec|task)\s*:\s*", "", h.get("title") or "", flags=re.I)
         out.append({"id": home, "name": name, "role": role, "word": WORDS.get(role, role), "variant": seen.get(role, 0),
                     "state": state, "doing": "" if task == "(adopted)" else task, "since": since_of(h) if state == "work" else 0,
@@ -971,7 +986,7 @@ def step_of(phase, nxt, roles):
     return parts[0][:1].upper() + parts[0][1:] if len(parts[0]) <= 18 else ""
 
 
-PR = re.compile(r"(?<![\w/#.-])(?:([\w.-]+(?:/[\w.-]+)?))?#(\d+)\b")
+PR = re.compile(r"(?<![\w/#.-])(?:([\w.-]+(?:/[\w.-]+)?)( ?))?#(\d+)\b")
 UNTIL = re.compile(r"\b(?:(?:waits?|waiting|on hold|paused|parked)\s+)?until\b[^|.;:]{0,20}?\b(\d{4}-\d\d-\d\d)\b"
                    r"(?:[ ,T]*(?:at |after |from )?(\d{1,2}:\d\d)\b)?", re.I)
 
@@ -1034,14 +1049,21 @@ def track(rows):
 
 
 def pr_refs(text, repo):
-    """The PRs a row names, as (owner/name, number): #12 is this repository's, mobile#7 another one of the same owner's.
-    The first is empty in a repository that isn't on GitHub."""
-    owner = repo.split("/")[0]
-    return list(dict.fromkeys((repo and (repo if not name else name if "/" in name else f"{owner}/{name}"), int(n))
-                              for name, n in PR.findall(text)))[:8]
+    """The PRs a row names, each as what it can be: [(owner/name, number), ...], the first one that exists. #12 is this
+    repository's, and mobile#7 another one of the same owner's. "mobile #7" is that one too if there is one, and "merge #7" is
+    this one's. The repository is empty when this one isn't on GitHub."""
+    owner, out = repo.split("/")[0], []
+    for name, space, n in PR.findall(text):
+        other = [(name if "/" in name else f"{owner}/{name}", int(n))] if name and repo else []
+        out.append(tuple(other + ([(repo, int(n))] if space or not other else [])))
+    return list(dict.fromkeys(out))[:8]
 
 
-PR_FIELDS = """state isDraft mergeable mergedAt closedAt commits(last:1){nodes{commit{statusCheckRollup{state
+def all_prs(table, repo):
+    return list(dict.fromkeys(x for r in table for may in pr_refs(r["text"], repo) for x in may))
+
+
+PR_FIELDS = """state isDraft mergeable mergedAt closedAt commits(last:1){nodes{commit{oid statusCheckRollup{state
 contexts(first:100){nodes{...on CheckRun{name status conclusion startedAt completedAt checkSuite{workflowRun{event
 workflow{name}}}}...on StatusContext{context state createdAt}}}}}}}"""
 
@@ -1086,14 +1108,14 @@ def pr_state(p):
     is_ = "conflict" if p.get("mergeable") == "CONFLICTING" else "failed" if failed or roll.get("state") in bad else \
         "running" if going else "draft" if p.get("isDraft") else "passed" if last else "open"
     return {"is": is_, "at": 0 if going else max((when(c.get("completedAt") or c.get("createdAt")) for c in last.values()), default=0),
-            "draft": bool(p.get("isDraft")), "failed": failed}
+            "draft": bool(p.get("isDraft")), "failed": failed, "on": (commit.get("oid") or "")[:9]}
 
 
 def prs_now(refs, seconds):
-    """{"owner/name#12": its state}, asked again when the last answer is older than this. A PR that merged or closed is
-    settled. Half an hour without an answer, and what the others were is no longer known."""
+    """{"owner/name#12": its state}, asked again when the last answer is older than this. A merged PR stays merged.
+    Half an hour without an answer, and what the others were is no longer known."""
     refs = [r for r in refs if r[0]]
-    d, keys, settled = read(ROWS), [f"{repo}#{n}" for repo, n in refs], ("merged", "closed")
+    d, keys, settled = read(ROWS), [f"{repo}#{n}" for repo, n in refs], ("merged",)
     kept = d.get("prs") or {}
     ask = [r for r, k in zip(refs, keys) if kept.get(k, {}).get("is") not in settled]
     if ask and time.time() - (d.get("asked") or 0) > (seconds if all(k in kept for k in keys) else min(seconds, 10)):
@@ -1114,12 +1136,108 @@ def prs_now(refs, seconds):
 PR_STEPS = (("conflict", "Merge conflict"), ("failed", "Checks failed"), ("running", "Checks running"))
 
 
-def work_of(P, people, asks, repo, github=lambda refs: {}):
+SETTLED = r"(?:merged|released|shipped|live|closed|done)"
+OF_CHECKS = re.compile(r"\bchecks\b|\bCI\b|(?:\bmain|\bbuild|\bit|#\d+) (?:is|goes|turns) (?:green|red)\b", re.I)
+
+
+def names_in(r, people):
+    """The team's people a row names, in its Current Role or its Next."""
+    text = f"{r.get('Current Role', '')} | {r.get('Next', '')}"
+    return [p for p in people if p["id"] not in WORDS and re.search(rf"\b{re.escape(p['name'])}\b", text)]
+
+
+def reports_on(table, reports):
+    """{row id: the finished tasks that were about it}: by what the report says, or else by its task's title."""
+    out = {}
+    for x in reports:
+        for text in (x["subject"], x["task"]):
+            rows = [r for r in table if any(len(k) > 3 and re.search(rf"(?<![\w-]){re.escape(k)}(?![\w-])", text) for k in r["tickets"] + [r["folder"].name])
+                    or {x[-1] for x in PR.findall(text)} & {x[-1] for x in PR.findall(r["text"])}]
+            if rows:
+                for r in rows:
+                    out.setdefault(r["id"], []).append(x)
+                break
+    return out
+
+
+def newer(r, k, prs, reports, people, busy, asked_at=0):
+    """What happened since the row was last changed that its text can't be right about: [{"key", "at", "text"}]. Only what is
+    certain: a report counts when the row says that person has the next step, and a check when
+    nobody is working on it and it failed, or the row speaks of checks."""
+    if not k:
+        return []
+    out, at, text = [], k["at"], f"{r.get('Phase', '')} | {r.get('Next', '')} | {r.get('Blockers', '')}"
+    held = re.search(r"\bheld by\b", r.get("Blockers") or "", re.I)
+    for x in prs:
+        name, n = x["name"], x["n"]
+        if x["is"] in ("merged", "closed"):
+            if x["at"] > at and not re.search(rf"#{n}\b[^#|]{{0,60}}\b{SETTLED}\b|\b{SETTLED}\b[^#|.;]{{0,30}}#{n}\b", r["text"], re.I):
+                out.append({"key": f"{name} {x['is']}", "at": x["at"], "text": f"{name} {x['is']}"})
+        elif x["at"] > at and not held and not busy and (x["is"] in ("failed", "passed") and OF_CHECKS.search(text)
+                                                         or x["is"] == "failed" and not x["draft"]):
+            what = "passed its checks" if x["is"] == "passed" else "failed a check" + (f" ({x['failed'][0]})" if x["failed"] else "")
+            out.append({"key": f"{name} {what} {x.get('on', '')}", "at": x["at"], "text": f"{name} {what}"})
+    named = names_in(r, people)
+    for x in reports:
+        p = next((p for p in people if p["id"] == x["home"]), None)
+        if p and not held and x["at"] > max(at, asked_at) and (p in named if named else p["role"] == role_in(r.get("Current Role"))):
+            said_ = re.sub(r"^\W*(?:done|worker_done|spec)\s*[:—-]\s*", "", plain(x["subject"]), flags=re.I)
+            out.append({"key": x["id"], "at": x["at"], "text": f"{p['name']} finished “{said_ if len(said_) < 80 else said_[:77] + '…'}”"})
+    for p in named:
+        if p["state"] == "rest" and re.search(rf"\b{re.escape(p['name'])}\b is (?:now |still )?(?!waiting|resting|missing)\w+ing\b", text):
+            out.append({"key": f"{p['id']} rests", "at": 0, "text": f"{p['name']} is resting"})
+    if r["until"] and at < r["until"] < time.time() - 60:
+        out.append({"key": "time", "at": r["until"], "text": f"it was to go on at {clock(r['until'])}"})
+    return sorted(out, key=lambda x: -x["at"])
+
+
+def behind(d):
+    """For the Stop hook: each row something has happened to since it was written, told once. It asks Orca nothing: whether
+    someone rests is in the team's record."""
+    P = peer()
+    reg, table = read(P.REG), status_rows(P)
+    people, known, lines = people_of(reg, None), track(table), []
+    repo, reports = repo_name(), reports_on(table, reg.get("reports") or [])
+    states = prs_now(all_prs(table, repo), 60)
+    told = {}
+    for r in table:
+        k = known.get(r["id"])
+        keys = [*r["tickets"], r["folder"].name]
+        busy = any(p["state"] == "work" and any(len(x) > 3 and re.search(rf"\b{re.escape(x)}\b", p["doing"]) for x in keys) for p in people)
+        since = max([x["at"] for x in d["asks"] + d["tests"] if x["work"] in keys and x["status"] in ("open", *GOING)], default=0)
+        news = [x for x in newer(r, k, prs_shown(r, repo, states), reports.get(r["id"], []), people, busy, since)
+                if x["key"] not in k.get("told_of", [])]
+        if news:
+            told[r["id"]] = (k["text"], [x["key"] for x in news])
+            says = plain(r.get("Next")) or plain(r.get("Phase"))
+            lines.append(f"  {r['id']}: {'; '.join(x['text'] for x in news[:3])}. The row says: “{says if len(says) < 140 else says[:137] + '…'}”")
+    if told:
+        with locked():
+            now_ = read(ROWS)
+            for i, (text, keys) in told.items():
+                if now_.get("rows", {}).get(i, {}).get("text") == text:
+                    now_["rows"][i]["told_of"] = [*now_["rows"][i].get("told_of", []), *keys]
+            private(ROWS, now_)
+        lines = ["Something happened since these rows of the status table were written:"] + lines + [
+            "Bring each one up to date: what happens next, and who takes it (dev-team workflow/board.md § What keeps itself up to date). "
+            "A row that is still right: leave it, and end your turn."]
+    return lines
+
+
+def prs_shown(r, repo, states):
+    """The PRs a row names, with what GitHub says of each."""
+    found = [next((x for x in may if f"{x[0]}#{x[1]}" in states), may[-1]) for may in pr_refs(r["text"], repo)]
+    return [{"n": n, "name": f"#{n}" if at == repo else f"{at.split('/')[-1]}#{n}", "url": f"https://github.com/{at}/pull/{n}" if at else "",
+             **states.get(f"{at}#{n}", {"is": "", "at": 0})} for at, n in dict.fromkeys(found)
+            if at == repo or f"{at}#{n}" in states]  # "notes.md#3" looks like another repository's PR, and isn't one
+
+
+def work_of(P, people, asks, repo, github=lambda refs: {}, reports=()):
     """<ws>/status.md's rows, each with who has it, how far it is, and which group it belongs in. What changes by itself comes
     from where it changes: who is working from Orca, and each PR's state from GitHub."""
     homes = any(p["id"] not in WORDS for p in people)
     owner, rows, table = owner_words(), [], status_rows(P)
-    changed, states = track(table), github([x for r in table for x in pr_refs(r["text"], repo)]) or {}
+    changed, about, states = track(table), reports_on(table, reports), github(all_prs(table, repo)) or {}
     for r in table:
         cell, phase, role, nxt, block = (r.get(k, "") for k in ("Feature", "Phase", "Current Role", "Next", "Blockers"))
         tickets, folder, wid, until = r["tickets"], r["folder"], r["id"], r["until"]
@@ -1159,9 +1277,8 @@ def work_of(P, people, asks, repo, github=lambda refs: {}):
         if ask:  # the one who asked, then who waits for the answer
             who = list({p["id"]: p for p in (find_person(people, x) for x in [ask["from"], *ask["holds"]])}.values())
         fallback = role_in(role) or ("owner" if re.search(rf"\b(?:{owner})\b", role, re.I) else "orchestrator")
-        prs = [{"n": n_, "name": f"#{n_}" if at == repo else f"{at.split('/')[-1]}#{n_}", "url": f"https://github.com/{at}/pull/{n_}" if at else "",
-                **states.get(f"{at}#{n_}", {"is": ""})} for at, n_ in pr_refs(r["text"], repo)
-               if at == repo or f"{at}#{n_}" in states]  # "notes.md#3" looks like another repository's PR, and isn't one
+        prs = prs_shown(r, repo, states)
+        news = newer(r, changed.get(wid), prs, about.get(wid, []), people, bool(live), ask["at"] if ask else 0)
         step = "" if group in ("ready", "new") else step_of(phase, nxt, {p["role"] for p in live})
         known = {x["is"] for x in prs if x["is"]}
         if group != "hold":  # a draft's checks are its developer's business; anyone else is waiting for the PR
@@ -1173,6 +1290,7 @@ def work_of(P, people, asks, repo, github=lambda refs: {}):
         rows.append({"id": wid, "ticket": tickets[0] if tickets else "", "title": title_of(cell), "group": group,
                      "step": step, "until": until if group == "until" else 0,
                      "changed": {k: changed[wid][k] for k in ("at", "first")} if wid in changed else None,
+                     "newer": [{k: x[k] for k in ("at", "text")} for x in news[:1]],
                      "note": ask["short"] if ask else note or plain(phase), "phase": plain(phase), "next": plain(nxt),
                      "blockers": plain(UNTIL.sub("", block).lstrip(" :,;.")) if group == "until" else trouble,
                      "people": [p["id"] for p in who], "role": fallback, "of": n,
@@ -1326,7 +1444,7 @@ def view(project=None):
                       "open": opens_shown(opens_of(a))})
     shown.sort(key=lambda a: (not a["holds"], a["at"]))  # those who hold others up first
     work = work_of(P, people, asks, SLOW.get("repo", 600, repo_name) or "",
-                   lambda refs: SLOW.get("prs", 10, lambda: prs_now(refs, 60)))
+                   lambda refs: SLOW.get("prs", 10, lambda: prs_now(refs, 60)), reg.get("reports") or [])
     for w in work:  # what the Owner just said about it, until status.md says so
         names = (w["id"], w["ticket"] or w["id"])
         told = next((x["note"] for x in reversed(d["inbox"]) if x.get("note") and x.get("work") == w["id"]), None)
@@ -1419,7 +1537,7 @@ def keep(d, item):
 
 def pass_on(item, line, me):
     """To the coordinator's chat or terminal: how it got there, or nothing."""
-    how = wake(line, me)
+    how = wake(line, me, bool(item.get("timer")))
     with change() as d:
         for x in d["inbox"]:
             if x["id"] == item["id"]:
@@ -1427,20 +1545,21 @@ def pass_on(item, line, me):
     return how
 
 
-CLICK = re.compile(r"\s*From the Owner board: .*\(Then: board done (\w+)\)\s*$", re.S)  # what wake() sends a chat
+TIMER = "The Owner board, by itself (not the Owner, and no go for anything)"
+CLICK = re.compile(r"\s*(?:From the Owner board|" + re.escape(TIMER) + r"): .*\(Then: board done (\w+)\)\s*$", re.S)  # what wake() sends a chat
 
 
-def wake(line, me):
+def wake(line, me, timer=False):
     """Tell the coordinator now, if Orca can: a chat gets the Owner's message as one, a terminal gets Orca's mail."""
     i = line.split(" | ")[0]
     if me.get("chat"):
-        text = f"From the Owner board: {line.split(' | ', 1)[1]}\n(Then: board done {i})"
+        text = f"{TIMER if timer else 'From the Owner board'}: {line.split(' | ', 1)[1]}\n(Then: board done {i})"
         if orca("agent", "send", "--id", f"orca_session_id:{me['chat']}", "--text", text)[0].get("ok"):
             return "chat"
     if me.get("terminal"):
         # Orca wants a sender: its own handle, since the Owner's browser has none.
         if orca("orchestration", "send", "--from", me["terminal"], "--to", me["terminal"], "--type", "handoff", "--subject",
-                "From the Owner board", "--body", f"{line}. Act on it, then: {PLUGIN}/bin/board done {i}")[0].get("ok"):
+                TIMER if timer else "From the Owner board", "--body", f"{line}. Act on it, then: {PLUGIN}/bin/board done {i}")[0].get("ok"):
             return "terminal"
     return ""
 
@@ -1565,7 +1684,7 @@ def cmd_serve(argv):
         finish_left()
         try:
             times_up()
-        except (OSError, ValueError, KeyError):  # a table that can't be read now can be in five seconds
+        except Exception:  # the page stays up: a table that can't be read now can be in five seconds
             traceback.print_exc()
 
 

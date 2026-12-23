@@ -18,9 +18,19 @@ The coordinator writes three things: questions (§ Questions), tests (§ Testing
 | Today | the Owner's answers, the team's reports, and what merged |
 | What the team may do without asking | the Autonomy, Next work and Hours lines |
 
-**A row says what happens next, and nothing that changes by itself.** "Checks are running" and "Jonah is looking at it" are wrong within minutes, and the page shows both already. Write the next step and who takes it, naming each PR.
+**A row says what happens next, and nothing that changes by itself.** "Checks are running" and "Remy is looking at it" are wrong within minutes, and the page shows both already. Write the next step and who takes it, naming each PR.
 
-A wrong or stale row is a wrong `<ws>/status.md` row: fix it there. A row sits under **Waiting for you** while it has an open question or its Phase or Blockers name the Owner, under **On hold** when they say `held by the Owner: <what for>`, and under **Blocked** when Blockers name anything else. Work that can't go on before a certain time has `waits until <YYYY-MM-DD HH:MM>: <what for>` in Blockers, and Next starts with who carries on: it sits under **Waiting until a set time**, and at that time the coordinator gets a message, once, within working hours. Its step (Planning, Building, In review, Fixing) comes from the Phase; Review with a Next that starts with `fix` is Fixing.
+**A row changes in the same step as what changed it:** a report handled, a merge, an answer. Keep one row for a ticket. When something newer than a row makes it wrong, the page says so under the row, and the Stop hook sends the turn back, once for each event:
+
+- the person the row names as next (or, with nobody named, the role) finished a task on it, and no question about it has been put to the Owner since
+- a PR it names merged or closed, and the row doesn't say so
+- nobody is working on it, and a PR's checks failed, or finished while the row talks about checks
+- it says someone is doing something, and they are resting
+- the time it waits for has passed
+
+The hook goes by names, PR numbers and times, so a row can still be right: then leave it and end the turn.
+
+A wrong or stale row is a wrong `<ws>/status.md` row: fix it there. A row sits under **Waiting for you** while it has an open question or its Phase or Blockers name the Owner, under **On hold** when they say `held by the Owner: <what for>`, and under **Blocked** when Blockers name anything else. Work that can't go on before a certain time has `waits until <YYYY-MM-DD HH:MM>: <what for>` in Blockers, and Next starts with who carries on: it sits under **Waiting until a set time**, and at that time the coordinator gets one message, within working hours. The board sends it, not the Owner, so it is no go for anything. Its step (Planning, Building, In review, Fixing) comes from the Phase; Review with a Next that starts with `fix` is Fixing.
 
 ## Questions
 

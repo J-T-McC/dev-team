@@ -106,6 +106,8 @@ act '{"kind": "answer", "ask": "q1", "choice": 1}';      ok "answered once only"
 for b in '{"kind": "answer", "ask": "q2", "choice": 7}' '{"kind": "answer", "ask": "q2", "choice": true}' '{"kind": "message", "text": "  "}' '{"kind": "x"}' '[1]' 'nope'; do
   act "$b"; ok "not understood: $b" '[[ $OUT == 400* ]]'
 done
+hook stop '{"session_id": "s-coord"}'
+ok "stop: a row a merge has overtaken, once"    '[[ $OUT == *"APP-235: #407 merged"* ]]'
 act '{"kind": "later", "ask": "q3"}'
 ok "not now: on hold, told once"                '[[ $(calls "\"agent\", \"send\"") == *"Not now. Hold it"* ]] && [ "$(json "w[\"APP-219\"][\"group\"]")" = hold ]'
 act '{"kind": "message", "text": "Put Bank import first.", "work": "APP-235", "note": "You asked for this first"}'
