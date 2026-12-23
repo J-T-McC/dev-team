@@ -20,7 +20,7 @@ A role missing information checks the workspace and past decisions, then asks th
 
 ## Assume mistakes
 
-Every agent makes mistakes, and long sessions drift, so each role treats its own output and every input as possibly wrong. Before handing off, it checks its work against the assignment and says what it couldn't verify. It questions incoming work that looks off, though deciding stays with the owner. And it never fakes a step it can't do: missing access, or a step that needs a person, marks the work blocked on you with the exact ask.
+Agents make mistakes, and long sessions drift, so each role treats its own output and every input as possibly wrong. Before handing off, it checks its work against the assignment and says what it couldn't verify. It questions incoming work that looks off, but the owner decides. If it can't do a step because it lacks access or the step needs a person, it marks the work as blocked on you and says exactly what it needs.
 
 ## Evidence
 
@@ -30,17 +30,17 @@ A task that doesn't need an outside service runs with outbound calls blocked, an
 
 ## Talking to you
 
-Whoever reports to you answers you first, and a question you ask gets an answer, not an action. Real decisions (product, money, real accounts or people, production) come to you, and work agents can do is done, not asked about. Questions come in the chat, never a pop-up.
+Whoever reports to you answers your questions first, and asking about something doesn't start work on it. Decisions about the product, money, production, and real accounts or people come to you. Agents do the work they can do without asking you about it. Questions come in the chat or on the [Owner board](/dev-team/board/), never as a pop-up.
 
 You shouldn't need to remember an earlier chat to follow a message. Each one says in plain words what the work is, where it came from and where it stands, with links to anything worth opening. A question also says what people see today, what the choice changes and what the team recommends. If you have a part in a longer plan, you get the whole plan first.
 
-When you're waiting for something, such as a deploy or a build, you're told what time it should be done, and you hear back at that time whether it's done or late. You shouldn't have to ask where it is.
+When you're waiting for something, such as a deploy or a build, you're told what time it should be done, and you hear back at that time whether it's done or late.
 
-Anything shown to you lists what it adds or removes beyond what you asked, marked as the team's addition. A reply that leaves anything open ends with a numbered **Waiting on you** list, asked again until each item is answered; a peer's news while you're reading gets one short line saying what's still open, not the list again. Your answers reach other roles word for word. When a check needs your hands, you get exact steps.
+Anything shown to you lists what the team added or removed beyond what you asked for. A reply that leaves something open ends with a numbered **Waiting on you** list, repeated until each item is answered. If a peer's news arrives while you're reading, you get one short line about what's still open instead of the whole list. Your answers reach other roles word for word. When a check needs your hands, you get exact steps.
 
 ## Going live
 
-Approving a feature doesn't ship it. When you ask for a deploy or a store build, the team follows your project's release checklist, and writes one during the first release if there isn't any. It covers what has to change along with the code, such as store screenshots and descriptions, help pages, settings, or a server the app needs. You get the whole list, with your own steps marked, before anything reaches people. Asking for the release is your go: the team stops only for a step that's yours or a problem it finds.
+Approving a feature doesn't ship it. When you ask for a deploy or a store build, the team follows your project's release checklist, and writes one during the first release if there isn't any. It covers what has to change along with the code, such as store screenshots and descriptions, help pages, settings, or a server the app needs. You get the whole list, with your own steps marked, before anything reaches people. Once you've asked for the release, the team stops only for one of your steps or a problem it finds.
 
 ## The friction log
 
@@ -50,11 +50,11 @@ Any role that's slowed down or sent the wrong way logs it in `friction-log.md`, 
 - **Medium:** work was redone, or half an hour or more was lost. Stays until it's fixed.
 - **Low:** a few minutes. The third time makes it medium. If it doesn't come back in seven days the team worked, it leaves the log.
 
-Between features the orchestrator changes the workflow to stop what costs the most, and brings you any change to files every agent loads, such as `CLAUDE.md`, first. Entries that are finished or aged out move to `friction-done.md`. If one happens again, it comes back with its count. Token burns are measured with `/dev-team:audit` ([what it checks](/dev-team/costs/#the-audit)).
+Between features the orchestrator changes the workflow to stop what costs the most, and brings you any change to files every agent loads, such as `CLAUDE.md`, first. Entries that are finished or aged out move to `friction-done.md`. If one happens again, it comes back with its count. Token use is measured with `/dev-team:audit` ([what it checks](/dev-team/costs/#the-audit)).
 
 ## The retro
 
-`/dev-team:retro` looks back over a week of what you typed to the team. It finds what you shouldn't have had to: asking where something is, saying a thing twice, correcting the same mistake. Then it looks at what the team had said just before, to find the cause.
+`/dev-team:retro` looks back over a week of what you typed to the team. It looks for things you shouldn't have had to do, such as asking where something is, repeating yourself or correcting the same mistake. Then it reads what the team said just before, to find the cause.
 
 You get a report of about ten lines: what got finished, how many messages it took next to the week before, whether last week's changes worked, and at most three new ones. The team makes the small ones itself and asks you about the rest. It reads the sessions stored on this machine, in your own Claude Code session, and shares them with nobody else.
 

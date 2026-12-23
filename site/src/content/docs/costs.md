@@ -3,7 +3,7 @@ title: What it costs
 description: Your project's setup decides most of what each session costs; the audit shows what's still expensive.
 ---
 
-Every role runs on what your project already gives a Claude session. So a team is as lean, or as heavy, as the project it runs in.
+Every role loads what your project already gives a Claude session, so most of the cost comes from your project's own setup.
 
 ## What every session starts with
 
@@ -26,7 +26,7 @@ Every call re-sends the whole session so far, so a session at 300k tokens pays a
 
 ## Effort
 
-More effort means more thinking, and you pay for it on every step. So planned work runs lower, and debugging and open questions run higher: [Effort follows the task](/dev-team/roles/#effort-follows-the-task).
+More effort means more thinking, and you pay for it on every step. Planned work runs at a lower effort than debugging and open questions ([Effort follows the task](/dev-team/roles/#effort-follows-the-task)).
 
 ## The audit
 
@@ -38,6 +38,6 @@ What agents read during the work can cost more. In one measured week a 95 KB pla
 
 It looks back over the last week of sessions (`/dev-team:audit 14` for two weeks). From each call's own usage it shows what each peer or role spent, how long its sessions ran, and where Claude Code compacted them, plus what every call carries: tool schemas and each MCP server, with whether anyone used it. It prices each file at its size times how often those sessions loaded it. A big plan nobody opened costs nothing. A 45 KB `CLAUDE.md` that every session loads is about 11k tokens each time, or about 2.3M across 200 sessions a week, though the prompt cache makes repeat loads cheaper.
 
-You get one table of the bloat it found, such as rules stated twice or documents over the [size limit](/dev-team/workspace/#small-files-on-purpose), with the expected saving for each. It applies only what you approve and never changes what a rule means. When the last audit is about two weeks old, the orchestrator offers a new one.
+You get one table of the bloat it found, such as rules stated twice or documents over the [size limit](/dev-team/workspace/#keeping-files-small), with the expected saving for each. It applies only what you approve and never changes what a rule means. When the last audit is about two weeks old, the orchestrator offers a new one.
 
 Full rules: [commands/audit.md](https://github.com/J-T-McC/dev-team/blob/main/commands/audit.md).

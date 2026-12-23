@@ -63,7 +63,7 @@ A project with no Workspace line uses `docs`, so older projects keep working. Ch
 
 Setup's first question fills the line in. For a shared project of yours, the section goes in `CLAUDE.md` and the workspace is committed with your code. For one that's yours alone for now (`just me`) or someone else's ([guest mode](#guest-mode)), it goes in `CLAUDE.local.md`, and the workspace keeps its own history outside the repository. With "just me" the conventions are yours. When you want the team in, ask to share dev-team and the workspace moves into your code.
 
-## Small files on purpose
+## Keeping files small
 
 Agents re-read the live files all the time, so finished work moves out to `status-done.md`, `backlog/archive.md` and `friction-done.md`. A live brief, plan or design stays under about 25 KB (`standards/documentation.md` § Size and reading). Past that, a hook warns the agent. Edits replace old text instead of piling up below it, because git keeps the history.
 

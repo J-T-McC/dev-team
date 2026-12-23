@@ -21,8 +21,8 @@ Only the orchestrator and the product manager write to the tracker, and only wha
 
 ## Keep projects apart
 
-One connection, such as `gh`'s active account or a user-scope MCP server, often serves every project on the machine. The config's Scope (workspace and team, or repo and Project) fences it in: every query names it, and the team refuses tickets outside it, even ones you hand over.
+One connection, such as `gh`'s active account or a user-scope MCP server, often serves every project on the machine. The config's Scope (workspace and team, or repo and Project) limits what the team can use it for. Every query names the Scope, and the team refuses tickets outside it, even ones you hand over.
 
-If projects must never reach each other's tracker, give each one an MCP server added at local or project scope, logged in to that project's workspace only. Then the credential is the fence, not a rule.
+If projects must never reach each other's tracker, give each one an MCP server added at local or project scope, logged in to that project's workspace only. Then the login itself keeps them apart, and you aren't relying on a rule.
 
 Full rules: [workflow/tickets.md](https://github.com/J-T-McC/dev-team/blob/main/workflow/tickets.md).

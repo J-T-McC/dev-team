@@ -1,9 +1,9 @@
 ---
 title: Recommended setup
-description: One choice that sets up an Orca team the way it ran through weeks of daily use, covering models, homes, git and PR flow, tests and safety rules.
+description: One command that sets up an Orca team, with its models, worktrees, git and PR flow, tests and safety rules.
 ---
 
-The recommended setup is the [Orca](/dev-team/orca/) configuration that held up through weeks of daily use on a Claude Max plan, taken in one step.
+This is an [Orca](/dev-team/orca/) configuration that has been used daily for weeks on a Claude Max plan. One command applies it.
 
 ## Turn it on
 

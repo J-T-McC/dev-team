@@ -1,6 +1,6 @@
 ---
 title: Paths and gates
-description: The full pipeline, the shorter paths through it, and the gates that keep work honest.
+description: The full pipeline, the shorter paths through it, and who approves each step.
 ---
 
 The full pipeline is the longest path a piece of work can take:
@@ -37,13 +37,13 @@ Most work takes a shorter path, picked for each piece of work:
 
 When a request (usually a ticket) already says what's wanted, the product-manager writes a brief, with what's out of scope and the planned path. Otherwise it writes a PRD. Either way it sets testable acceptance criteria for review to check against.
 
-Each later role decides whether its phase is needed, and any role can call a time-boxed discovery when unknowns block a decision. Paths grow but never shrink quietly. A brief that turns out feature-sized becomes a PRD, and dropping a phase needs the owning role's stated reason.
+Each later role decides whether its phase is needed, and any role can call a time-boxed discovery when unknowns block a decision. A brief that turns out feature-sized becomes a PRD. To drop a phase, the role that owns it has to give a reason.
 
 Deferred work (scope cuts, tech debt, known bugs) goes to the backlog, and the product-manager later promotes it into a path.
 
 ## Stakeholders
 
-A feature touches more people than its users: finance, support, whoever reads the reports, a client's own admins. The product-manager keeps a list of who they are and where they look, such as an internal tool or a Power BI dashboard, in `standards/planning.md`. It fills in what the code shows and asks you once for the rest. A project with nobody else says `none` and isn't asked again.
+A feature often affects people who don't use it directly, such as finance, support, whoever reads the reports, or a client's own admins. The product-manager keeps a list of who they are and where they look, such as an internal tool or a Power BI dashboard, in `standards/planning.md`. It fills in what the code shows and asks you once for the rest. If there's nobody else, the list says `none` and you aren't asked again.
 
 Each brief or PRD then covers what applies:
 
@@ -54,7 +54,7 @@ Each brief or PRD then covers what applies:
 
 Cost and usage are recorded from the first release, because they can't be rebuilt later. Anything the team can't change itself, such as a dashboard in another tool, becomes a task for you that says whose it is.
 
-## Can agents do it at all?
+## Work agents can't do
 
 The product-manager first checks each request against the Agent limits in `standards/planning.md`. Steps that need a person become Owner tasks the work waits on. Work only a person can do is logged in `triage.md`, and you're told.
 
@@ -64,7 +64,7 @@ Bugs and chores (broken behavior, typos, config, dependency bumps) go straight t
 
 No gate is needed, because the fix only restores what was intended. It never changes an approved decision, requirement, public interface, data model or ADR, and anything bigger goes to the product-manager.
 
-## What needs you
+## What you approve
 
 At the default level you approve PRDs, briefs that change scope, and releases. You also make the major decisions:
 
