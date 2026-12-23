@@ -74,6 +74,7 @@ for name, body in PICTURES.items():
     put(f"docs/features/setup-checklist/mockups/{name}.svg",
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 140" width="880" height="560"><rect width="220" height="140" fill="#fff"/>{body}</svg>\n')
 put("docs/features/setup-checklist/mockups/index.html", "<title>Setup checklist</title>\n")
+put("docs/features/restore-invoices/plan.md", "# Restore invoices\n")
 git("add", "-A")
 git("commit", "-qm", "chore: start")
 for hours, subject in ((2.4, "feat(invoices): CSV export (#402)"), (1.1, "fix(rates): a check that failed for no reason (#411)")):
@@ -112,6 +113,7 @@ ASKS = [
      "why": ["People can bring an invoice back for as long as we keep it. Support gets about six requests a month, and the oldest was 70 days old.",
              "Nils would keep them for 90 days. The extra storage is about $4 a month."],
      "options": ["90 days", "30 days | misses some requests", "Until someone empties the bin | needs a new page"],
+     "open": ["The plan = docs/features/restore-invoices/plan.md", "What support was asked = https://help.example.com/restore"],
      "details": {"Change it later": "Easy to make longer. Making it shorter deletes invoices."}},
     {"from": "dt-product", "work": "APP-214", "question": "Should saved searches also email people when something new matches?",
      "short": "Email people about saved searches?", "gist": "Ada would leave it out for now. You only asked for saving.",

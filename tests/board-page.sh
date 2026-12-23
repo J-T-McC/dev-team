@@ -95,6 +95,8 @@ for bad in '{"question": "Q?", "options": ["a", "b"]}|"why" is missing' '{"quest
            '{"question": "Q?", "why": "w", "options": ["a", "b"], "pictures": ["A = nope.png"]}|no file nope.png' \
            '{"question": "Q?", "why": "w", "options": ["a", "b"], "open": "CLAUDE.md/x"}|no file' \
            '{"question": "Q?", "why": "w", "options": ["a", "b"], "open": ".gitignore"}|can'"'"'t be shown' \
+           '{"question": "Q?", "why": "w", "options": ["a", "b"], "open": ["The rules = CLAUDE.md", "docs/status.md"]}|write each as "name = file or link"' \
+           '{"question": "Q?", "why": "w", "options": ["a", "b"], "open": ["A = CLAUDE.md", "B = CLAUDE.md", "C = CLAUDE.md", "D = CLAUDE.md", "E = CLAUDE.md", "F = CLAUDE.md"]}|up to five' \
            '{"question": "Q?", "why": "w", "options": ["a", "b"], "colour": 1}|unknown field: colour' 'nonsense|not valid JSON'; do
   ask "${bad%|*}"; ok "ask refuses: ${bad##*|}"      '[ $RC = 2 ] && [[ $OUT == *"${bad##*|}"* ]]'
 done
@@ -122,6 +124,12 @@ ok "a question's picture is served"             '[[ $(http GET /pic/q3/0) == 200
 ok "nothing else on the disk is"                '[[ $(http GET /pic/q3/9) == 404* && $(http GET /../../../CLAUDE.md) == 404* && $(http GET /OFL.txt) == 404* ]]'
 OUT=$(http POST /open '{"ask": "q3"}'); ok "opens the file a question names"   '[[ $OUT == 200*true* ]] && grep -q "setup-checklist/mockups/index.html" "$T/opened"'
 OUT=$(http POST /open '{"ask": "q4"}'); ok "a link is not opened as a file"    '[[ $OUT == 200*false* ]]'
+ok "several links, each with its name"          '[ "$(json "[(o[\"name\"], o[\"link\"]) for a in v[\"asks\"] if a[\"id\"]==\"q1\" for o in a[\"open\"]]")" = "['"('The plan', ''), ('What support was asked', 'https://help.example.com/restore')"']" ]'
+OUT=$(http POST /open '{"ask": "q1", "n": 0}'); ok "opens the one you pick"      '[[ $OUT == 200*true* ]] && grep -q "restore-invoices/plan.md" "$T/opened"'
+for n in 1 2 -1 true '"0"'; do OUT=$(http POST /open "{\"ask\": \"q1\", \"n\": $n}"); ok "no file there: $n" '[[ $OUT == 200*false* ]]'; done
+# A question from before there could be several: one path, as text.
+python3 -c 'import json;p=".git/dev-team/board-page.json";d=json.load(open(p));[a.update(open=a["open"][0]["at"]) for a in d["asks"] if a["id"]=="q3"];json.dump(d,open(p,"w"))'
+OUT=$(http POST /open '{"ask": "q3"}'); ok "an older question still opens"  '[[ $OUT == 200*true* ]] && [ "$(json "[a[\"open\"] for a in v[\"asks\"] if a[\"id\"]==\"q3\"]")" = "[[{'"'name': 'Open index.html', 'link': ''"'}]]" ]'
 OUT=$(http POST /open '{"person": "dt-dev-1"}'); ok "shows a peer in Orca"     '[[ $OUT == 200*true* ]] && [[ $(calls switch) == *term_dt-dev-1* ]]'
 
 # --- a click, and the coordinator in an Orca chat -------------------------------------------------------------------
@@ -157,14 +165,39 @@ hook stop '{"session_id": "s-coord", "stop_hook_active": true}'; ok "stop: once 
 OUT=$("$REPO/bin/peer" watch 1)
 ok "a running watch wakes for it"               '[[ $OUT == *"BOARD | FROM THE OWNER"*"Is the bank import on track?"* ]]'
 run done m10
-hook stop '{"session_id": "s-coord", "last_assistant_message": "Done.\n\n**Waiting on you**\n\n1. The release\n2. The email question\n3. The phone test\n4. A new one"}'
-ok "a list the board doesn't show: sent back"   '[[ $OUT == *"lists 4 things waiting on the Owner, and the board shows 3"* ]]'
-hook stop '{"session_id": "s-coord", "last_assistant_message": "Three questions on the board.\n\n1. Not\n2. That\n3. List\n4. At all"}'
-ok "a reply without one is fine"                '[ -z "$OUT" ]'
+# What a reply asks, against what is on the board: q2 saved searches by email (APP-214), q4 the offline try-out (APP-226), q5 the 2.8
+# release. says <reply>: what the stop hook answers.
+says() { hook stop "$(python3 -c 'import json,sys;print(json.dumps({"session_id":"s-coord","last_assistant_message":sys.argv[1]}))' "$1")"; }
+says $'Done.\n\n**Waiting on you**\n\n1. The 2.8 release\n2. Email people about saved searches?\n3. Writing an invoice with no signal (APP-226)\n4. The new logo'
+ok "a list: only what the board lacks"          '[[ $OUT == *"\"decision\": \"block\""*"no question on the board matches"*"The new logo"*"board ask"* && $OUT != *"2.8 release"* && $OUT != *"saved searches"* && $OUT != *"no signal"* ]]'
+for r in $'The help drafts are ready. Nothing is live yet. Tell me what to change, or say go.' \
+         $'**Do you want the two labels changed to "Paid" and "Open"?** I recommend it.' \
+         $'**Still open for you, no rush:**\n- **Help drafts (APP-240):** say go to publish.' \
+         $'**Waiting on you:** the help drafts (APP-240), and the offline test (APP-226).' \
+         $'**Saved searches (APP-214):** can I rename the button to "Keep"?' $'Checks are green.\n\nCan I merge #77?' $'The color is ready for a look (APP-241). Is that OK?' \
+         $'**Waiting on you:**\n- **Saved searches (APP-214):** email people about new matches?\n- **Saved searches (APP-214):** rename the button to "Keep"?'; do
+  says "$r"; n=${r//$'\n'/ }; ok "sent back: ${n:0:60}" '[[ $OUT == *"\"decision\": \"block\""*"no question on the board matches"* ]]'
+done
+for r in $'Three questions on the board.\n\n1. Not\n2. That\n3. List\n4. At all' $'**Waiting on you:** 3 questions on the board.' \
+         $'Merged. Nothing is waiting for you.' $'**Waiting on you:** nothing right now.' \
+         $'**APP-214:** should we email people about saved searches? It is on the board too.' $'Can I release 2.8 to all customers? I recommend yes.' \
+         $'Did you hear the ring? Was it too loud, or too quiet?' $'**Why we need you:**\n- Only a real phone shows it.' \
+         $'She wrote:\n\n> Can we have it by Friday? Say go.\n\nI told her Friday works.' $'It asks “Can I use your location?”, so press Allow.' \
+         $'Run this:\n\n```\necho "Shall we go?" # say go\n```' $'Nothing ships until you say go.' $'Your call came through at 3:10.'; do
+  says "$r"; n=${r//$'\n'/ }; ok "left alone: ${n:0:60}" '[ -z "$OUT" ]'
+done
+fake 's["agent_send_fail"]=1'; act '{"kind": "message", "text": "How is the import?"}'; ID=$(json 'json.load(open(".git/dev-team/board-page.json"))["inbox"][-1]["id"]')
+says 'Shall I start on the logo?'
+ok "sent back once, for a click and a question" '[[ $OUT == *"How is the import?"*"Shall I start on the logo?"* ]]'
+run done "$ID"
+act '{"kind": "later", "ask": "q4"}'; TRY='Does the offline invoice look right on your phone (APP-226)?'
+says "$TRY"; ok "put off is on the board"       '[[ $OUT == *"FROM THE OWNER"* && $OUT != *"no question on the board"* ]]'
+run done q4; says "$TRY"
+ok "handled is not: asked again, sent back"     '[[ $OUT == *"no question on the board matches"*"offline invoice"* ]]'
 (unset ORCA_AGENT_SESSION_ID ORCA_STRUCTURED_SESSION; export ORCA_TERMINAL_HANDLE=term_7; "$BOARD" asks >/dev/null; "$BOARD" up > /dev/null)
 act '{"kind": "answer", "ask": "q2", "text": "Yes, but weekly"}'
 ok "a terminal gets it as mail that wakes it"   '[[ $OUT == *"\"how\": \"terminal\""* ]] && [[ $(calls "\"send\"") == *"\"--from\", \"term_7\", \"--to\", \"term_7\", \"--type\", \"handoff\""*"Yes, but weekly"* ]]'
-run done q2 q4 q5 --answer "Ship it"
+run done q2 q5 --answer "Ship it"
 ok "answered in the conversation: on the record" '[ "$(json "v[\"today\"][\"past\"][-1][\"text\"]")" = "You answered “Release 2.8 to all customers?”: Ship it" ]'
 
 # --- times ----------------------------------------------------------------------------------------------------------

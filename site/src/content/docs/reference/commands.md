@@ -94,6 +94,6 @@ The plugin installs these; there's nothing to set up.
 | Hook | What it does |
 |---|---|
 | SessionStart | tells Claude the plugin is active and where the workspace is, warns when a role's memory grows large, flags an old layout, starts the Owner board's page, and keeps the check-in scripts where Orca can find them |
-| UserPromptSubmit, Stop | the coordinator's guard: unanswered peer questions, unhandled reports, unwatched work, and the Owner board: what you sent from it, or a claude.ai one behind `status.md` |
+| UserPromptSubmit, Stop | the coordinator's guard: unanswered peer questions, unhandled reports, unwatched work, and the Owner board: what you sent from it, a reply that asks you for a decision the board doesn't show, or a claude.ai one behind `status.md` |
 | PostToolUse (Write, Edit) | tells the agent, once per session, when its edit takes a workspace document past the size limit, in the main checkout or a peer's worktree; logs and archives are left out |
 | Stop | commits an uncommitted workspace's own repository whenever it changed |

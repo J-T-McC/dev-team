@@ -61,6 +61,6 @@ The Owner fills each `⟨…⟩` in Team setup § Outside services. The plugin a
 
 These are plugin rules already, so the preset adds nothing:
 
-- Questions that stand alone, a numbered **Waiting on you** list, and sorting a real decision from a tooling gap from agent work: `workflow/communication.md` § Talking to the Owner. Gates the Owner parks go on hold, and nobody asks again: `workflow/board.md` § Questions. The coordinator hands hands-on work to peers: `workflow/orca.md` § Topology.
+- Messages that stand alone, a numbered **Waiting on you** list, and sorting a real decision from a tooling gap from agent work: `workflow/communication.md` § Talking to the Owner. Gates the Owner parks go on hold, and nobody asks again: `workflow/board.md` § Questions. The coordinator hands hands-on work to peers: `workflow/orca.md` § Topology.
 - The friction log, its counts, the `Friction:` line, fixing as maintenance, and changes to checked-in agent files going to the Owner first: `workflow/friction.md`.
 - Plain, short English, and claims that cite the file and line: `workflow/communication.md` § Plain language, `workflow/handoffs.md` § Evidence.

@@ -22,10 +22,11 @@ A question, as JSON:
    "holds": ["dt-dev-2"],            who can't go on until it is answered
    "pictures": ["The bar = docs/features/setup/mockups/bar.png"],    caption = file
    "steps": ["Open the preview on your phone."],    when the Owner tries something; then "recommend": false
-   "details": {"Build time": "About the same for all three."},
-   "open": "docs/features/setup/mockups/index.html"}    a file in the project, or a link
-Only question, why and options are needed. Keep each to a glance, in characters: question 160, short 90, gist 120, an
-answer 60 and its note 60, each "why" paragraph 400.
+   "details": {"Where it came from": "Support: 4 in 10 new customers never send an invoice."},    behind "More detail"
+   "open": ["The designs = docs/features/setup/mockups/index.html", "The brief = docs/features/setup/brief.md"]}
+                                     name = a file in the project, or a link; up to five
+Only question, why and options are needed; add whatever else the Owner would have to look up or remember. Keep each to a
+glance, in characters: question 160, short 90, gist 120, an answer 60 and its note 60, each "why" paragraph 400.
 
 The page listens on 127.0.0.1 only and opens with a key that is in its link. Its state is machine-local:
 <git common dir>/dev-team/board-page.json. Nothing here goes on the network.
@@ -164,6 +165,15 @@ def a_file(name, value, kinds):
     return str(f)
 
 
+def a_link(where):
+    return bool(re.match(r"https?://", where))
+
+
+def opens_of(a):
+    """What a question links to. One put on the board before it could have several has a single path or link."""
+    return [{"name": "", "at": a["open"]}] if isinstance(a["open"], str) and a["open"] else a["open"] or []
+
+
 def cmd_ask(argv):
     if argv or sys.stdin.isatty():
         die("board ask reads a question as JSON from stdin; `board` alone shows the fields")
@@ -202,8 +212,16 @@ def cmd_ask(argv):
         if not eq:
             die('"pictures" are written "caption = file"')
         a["pictures"].append({"caption": one_line(caption, "pictures", 40, True), "file": a_file("pictures", f.strip(), PICTURES)})
-    where = one_line(q.get("open"), "open", 500)
-    a["open"] = where if not where or re.match(r"https?://", where) else a_file("open", where, OPENS)
+    a["open"] = []
+    for o in listed("open"):
+        o = one_line(o, "open", 500, True)
+        named = re.match(r"(?!https?://)(.*?)\s*=\s*(.+)", o)
+        name, where = named.groups() if named else ("", o)
+        a["open"].append({"name": one_line(name, "open", 40), "at": where if a_link(where) else a_file("open", where, OPENS)})
+    if len(a["open"]) > 5:
+        die('"open" takes up to five: the ones the answer depends on')
+    if len(a["open"]) > 1 and not all(o["name"] for o in a["open"]):
+        die('more than one in "open": write each as "name = file or link", so the Owner can tell them apart')
     with change() as d:
         listen(d)
         same = next((x for x in d["asks"] if x["status"] == "open" and x["question"] == a["question"]), None)
@@ -308,6 +326,103 @@ def report(d):
     return lines
 
 
+# What a reply asks the Owner: each item under a "Waiting on you" line, and a question or a "say go" for a decision. A
+# question about what they just saw or heard ("Was it too loud?") is talk, and stays in the conversation.
+YOUR_YES = r"your (?:go|ok|okay|yes|answer|decision|approval)\b"
+WAITS = re.compile(r"^(?!(?:why|what|how|when|if)\b).*(?:\b(?:waiting|waits?|open|questions?|decisions?) (?:on|for) you\b|"
+                   r"\b(?:needs?|waiting on|waiting for) (?:you\b|" + YOUR_YES + "))", re.I)
+NOTHING = re.compile(r"\b(?:nothing|none|nobody|not|isn't|aren't|don't|doesn't|no (?:new |open )?(?:questions?|decisions?))\b", re.I)
+DECIDE = re.compile(r"\b(?:can|could|shall) (?:i|we|you)\b|\bmay \w|(?-i:\b[Cc]an [A-Z][a-z]+ )|\bshould\b|\bwhich way\b|"
+                    r"\bwant (?:me|us|to|it|this|that|a|the|those|these)\b|\byou (?:want|like|prefer|rather|approve|agree)\b|"
+                    r"\b(?:is|are)\b.*\bok(?:ay)?\b|\b(?:ok|okay|fine|ready|happy) (?:to|for|if|with)\b|\blooks? (?:right|good)\b|"
+                    r"(?:^|: )(?:go|merge|ship|publish|release)\b", re.I)
+GO = re.compile(r"(?<!you )(?<!you'd )\bsay [\"“*]*(?:go|yes|the word)\b|\btell me (?:what (?:else )?to change|whether to|yes or no)\b|"
+                r"\bI (?:still |only |just )?need (?:" + YOUR_YES + r"|(?:\w+ ){0,3}(?:things?|answers?) from you\b)|"
+                r"(?:^|\b(?:it|that)(?:'s| is) )(?:your (?:call|decision)|up to you)(?=[^\w\s]|$| (?:since|whether|on|if)\b)", re.I)
+IDS = re.compile(TICKET.pattern + r"|#\d+")
+COMMON = set("""about after again all also and any are ask back because been before board both but can change check could did does
+    done each first fix for from get give good had has have here how into its just know last let like look make may merg merge more
+    need new next not nothing now off okay one only open other our out over own owner part please put question ready recommend
+    right said same say second see should show some still take tell than that the their them then there these they thing this
+    those three ticket today two use very wait want was way were what when where whether which while who why will with work would
+    yes yet you your""".split())
+
+
+def words(text):
+    """The words that say what a text is about, without endings: calls, called and caller are one."""
+    text = re.sub(r"[a-z]+n't\b|'[a-z]+", " ", IDS.sub("", text).lower().replace("’", "'"))
+    bare = {(w, re.sub(r"(?:ings?|ers?|ed|s)$", "", w)) for w in re.findall(r"[a-z]{3,}|\d{2,}", text)}
+    return {stem[:5] for w, stem in bare if w not in COMMON and stem not in COMMON}
+
+
+def asked(text):
+    """Each thing a reply asks the Owner: its words, the text that says what it is about, and whether a list of what waits
+    has it."""
+    text = re.sub(r"```.*?(?:```|\Z)|`[^`\n]*`|(?<=\])\([^)\s]*\)|https?://[^\s)]+", "", text.replace("’", "'"), flags=re.S)
+    found, listing, before = [], False, []
+
+    def add(line, at, sentences, listed):
+        about = " ".join(sentences[max(0, at - 1):at + 2] + IDS.findall(line))
+        if len(words(about)) < 3 and not IDS.search(about):
+            about = " ".join(before[-2:] + [about])
+        found.append((sentences[at].strip(), about, listed))
+
+    for line in text.split("\n"):
+        bare = re.sub(r"\*\*|__|^\s*#+\s*", "", line).strip()
+        if not bare or bare.startswith((">", "|")):
+            continue
+        item = re.match(r"(?:[-*•]|\(?\d+[.)])\s+(.*)", bare)
+        body, waiting = item.group(1) if item else bare, []
+        if item and listing:
+            waiting = [body]
+        elif not item:
+            head, colon, rest = body.partition(":")
+            title = line.lstrip().startswith("#") or re.fullmatch(r"\*\*[^*]+\*\*", line.strip())
+            listing = bool((colon or title) and len(head) < 100 and WAITS.search(head) and not NOTHING.search(head))
+            if listing and (words(rest) or IDS.search(rest)):  # on the same line: one thing, or several
+                listing, named = False, [x for x in re.split(r"[,;:]\s(?![^(]*\))|\band\b", rest) if IDS.search(x)]
+                waiting = named if len(named) > 1 else [rest]
+        for x in waiting:
+            if not NOTHING.match(x.strip()):
+                add(x, 0, sentences_of(x), True)
+        if not waiting and not listing:
+            for at, s in enumerate(sentences_of(body)):
+                if ("?" in s and DECIDE.search(s)) or (GO.search(s) and not re.search(r"\b(?:until|unless)\b", s, re.I)):
+                    add(body, at, sentences_of(body), False)
+                    break
+        before.append(bare)
+    return found
+
+
+def sentences_of(line):
+    """A line's sentences. A question mark inside quotes is part of what is quoted."""
+    line = re.sub(r"[\"“][^\"”]*[\"”]", lambda m: m.group().replace("?", ""), line)
+    return re.split(r"(?<=[.!?])[*_\"”')]*\s+", line.strip())
+
+
+def not_on_board(text, asks):
+    """What a reply asks that no question on the board is about. One put off, or answered just now, is on it."""
+    on_it = {a["id"]: (a["work"], f"{a['short']} {a['question']}") for a in asks if a["status"] != "closed"}
+    found, pairs = asked(text), []
+    for n, (_, about, _) in enumerate(found):
+        mine, ids = words(about), set(IDS.findall(about))
+        for i, (work, q) in on_it.items():
+            theirs = words(q)
+            same, least = len(mine & theirs), min(len(mine), len(theirs)) or 1
+            pr = bool(ids & {x for x in IDS.findall(q) if x[0] == "#"})
+            # The same PR, or half the words of the shorter one. A ticket alone says little: it can have several questions.
+            if pr or (same and same * 2 >= least) or (not mine and ids & set(IDS.findall(work))):
+                pairs.append((pr, same / least, n, i))
+    # Two things in one list are two questions: each needs its own, however close their words are.
+    shown, taken = set(), set()
+    for pr, _, n, i in sorted(pairs, reverse=True):
+        listed = found[n][2]
+        if n not in shown and (pr or not listed or i not in taken):
+            shown.add(n)
+            taken |= {i} if listed else set()
+    return [ask for n, (ask, _, _) in enumerate(found) if n not in shown]
+
+
 def cmd_lines(argv):
     """For the guard hooks (bin/peer hook), whose input comes on stdin: what this session has to act on."""
     try:
@@ -331,17 +446,16 @@ def cmd_lines(argv):
         return
     # A chat gets each click as a message of its own, queued behind this turn.
     left = [x for x in d["inbox"] if x["how"] != "chat" or time.time() - x["at"] > 300]
-    if left:
-        return print("\n".join(report({**d, "inbox": left})[:1 + len(left)]))
-    # A Waiting on you list the board doesn't show: the Owner would have to find it in the conversation.
-    text = str(hook.get("last_assistant_message") or "")
-    head = re.search(r"^[#*\s]*Waiting (?:on|for) you\b[^\n]*\n(.*)", text, re.M | re.S | re.I)
-    listed = len(re.findall(r"^\s*(?:\*\*)?\d+[.)]\s", head.group(1), re.M)) if head else 0
-    shown = sum(a["status"] == "open" for a in d["asks"])
-    if listed > shown:
-        print(f"Your reply lists {listed} thing{'s' if listed > 1 else ''} waiting on the Owner, and the board shows {shown}. "
-              f"Put each on it with `{PLUGIN}/bin/board ask`, then end with one line saying how many wait there "
-              "(dev-team workflow/board.md § Questions).")
+    lines = report({**d, "inbox": left})[:1 + len(left)] if left else []
+    missing = not_on_board(str(hook.get("last_assistant_message") or ""), d["asks"])
+    if missing:
+        lines += ["Your reply asks the Owner something that no question on the board matches:"]
+        lines += [f"  “{x if len(x) < 160 else x[:157] + '…'}”" for x in missing]
+        lines += [f"Put each on it with `{PLUGIN}/bin/board ask`, then end with one line saying how many wait there (dev-team "
+                  "workflow/board.md § Questions). Already there in other words, or nothing the Owner has to answer: leave it, "
+                  "and end your turn."]
+    if lines:
+        print("\n".join(lines))
 
 
 def cmd_wait(argv):
@@ -665,8 +779,8 @@ def view(project=None):
                                            "details", "recommend")},
                       "who": p["id"], "holds": [h["id"] for h in holds],
                       "pictures": [{"caption": x["caption"], "url": f"/pic/{a['id']}/{i}"} for i, x in enumerate(a["pictures"])],
-                      "open": a["open"] if a["open"].startswith("http") else Path(a["open"]).name if a["open"] else "",
-                      "link": a["open"].startswith("http")})
+                      "open": [{"name": o["name"] or ("Open the link" if a_link(o["at"]) else f"Open {Path(o['at']).name}"),
+                                "link": o["at"] if a_link(o["at"]) else ""} for o in opens_of(a)]})
     shown.sort(key=lambda a: (not a["holds"], a["at"]))  # those who hold others up first
     work = work_of(P, people, asks, SLOW.get("repo", 600, repo_name))
     for w in work:  # what the Owner just said about it, until status.md says so
@@ -845,7 +959,9 @@ def show(b):
     """Open a question's file, or a teammate's terminal in Orca. Only what the coordinator put there."""
     if b.get("ask"):
         a = next((x for x in read()["asks"] if x["id"] == b["ask"]), None)
-        f = Path(a["open"]) if a and a["open"] and not a["open"].startswith("http") else None
+        n, all_of = b.get("n", 0), opens_of(a) if a else []
+        at = all_of[n]["at"] if type(n) is int and 0 <= n < len(all_of) else ""
+        f = Path(at) if at and not a_link(at) else None
         if not f or not f.is_file() or f.suffix.lower() not in OPENS:
             return False
         return subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", str(f)], capture_output=True).returncode == 0
