@@ -147,8 +147,12 @@ const at=()=>Math.max(0,asks.findIndex(a=>a.id==cur));
 
 // --- in and out ---
 async function load(force){const mine=++fresh;try{const r=await fetch('/state');if(!r.ok)throw r.status==500?await r.text():r.status;const t=await r.text();misses=0;$('down').className=document.body.className='';
-  if(mine!=fresh||pending||t==stamp||!force&&(busy()&&view!='test'||playing))return;stamp=t;S=JSON.parse(t);asks=S.asks;draw()}
+  if(mine!=fresh||pending||t==stamp)return;const s=JSON.parse(t);if(!force&&S&&(busy()&&view!='test'||playing))return titled(s,s.asks);stamp=t;S=s;asks=S.asks;draw()}
  catch(e){if(++misses<2&&S)return;$('down').textContent=typeof e=='string'?e:e==403?'This link has expired. Ask the team for the board, or run board open in the project.':'The board has stopped, so this page is out of date. It starts again with your next session in the project.';$('down').className='on';document.body.className='off'}}
+// The tab says how many things wait for you, whichever page is open, also in the background and while you type. During a round
+// you may be in the app under test, so it says what the teammate in it said last.
+function titled(s=S,open=asks){const t=view=='test'&&T&&s.tests.find(t=>t.id==T.id),on=t&&t.status=='running',L=on&&t.live,n=open.length+s.tests.filter(x=>x.status!='done'&&!(on&&x==t)).length;
+ document.title=(n?`(${n}) `:'')+(L&&L.state!='wait'?`${who(t.who).name}: ${L.text}`:(on?`Round ${t.rounds.indexOf(roundAt(t))+1} of ${t.rounds.length}, `:'')+s.project+' board')}
 // Never redraw under someone who is typing.
 const busy=()=>$('dlg').open||[...document.querySelectorAll('main textarea')].some(t=>t.value.trim()||t==document.activeElement);
 async function send(b){try{const r=await fetch('/act',{method:'POST',keepalive:true,headers:{'content-type':'application/json','x-board':'1'},body:JSON.stringify(b)});return await r.json()}catch(e){return{ok:false}}}
@@ -295,8 +299,8 @@ function allow(){const s=S.settings,set=(title,name,value,opts,note)=>el('div',{
   el('div',{class:'sw'},el('h2',{},'Always asks you'),el('p',{class:'soft'},/floor/.test(s.waives)?'Nothing: you handed these over in writing.':'Going live, spending money, deleting anything, security, and messages to people outside.'))]}
 
 addEventListener('pointermove',e=>{const f=document.querySelector('.big .face:has(.pup)');if(!f||!f.checkVisibility()||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const b=f.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,d=Math.hypot(x,y)||1;f.querySelector('.pup').style.transform=`translate(${x/d*4}px,${y/d*6}px)`});
-function draw(){if(!S)return;const v={ask:['Focus',ask],all:['Dashboard',all],test:['Testing',test],allow:['Allowed',allow]},t=view=='test'&&testAt(),on=t&&t.status=='running',split=t&&(t.status!='done'||t.rematch&&S.bugs.some(b=>b.id==t.rematch&&b.status=='beaten')),n=k=>k=='test'?todo():k=='ask'||k=='all'&&['test','allow'].includes(view)?asks.length:0,k=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.k;document.title=(on?`Round ${t.rounds.indexOf(roundAt(t))+1} of ${t.rounds.length}, `:asks.length+todo()?`(${asks.length+todo()}) `:'')+S.project+' board';
- $('nav').replaceChildren(...Object.entries(v).map(([k,[t]])=>el('button',{'data-k':'nav'+k,'aria-current':view==k?'page':null,on:()=>k=='test'&&view==k?show(null):go(k)},t,view!=k&&!on&&n(k)?` (${n(k)})`:'')));
+function draw(){if(!S)return;const v={ask:['Focus',ask],all:['Dashboard',all],test:['Testing',test],allow:['Allowed',allow]},t=view=='test'&&testAt(),split=t&&(t.status!='done'||t.rematch&&S.bugs.some(b=>b.id==t.rematch&&b.status=='beaten')),n={ask:asks.length,test:todo()},k=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.k;titled();
+ $('nav').replaceChildren(...Object.entries(v).map(([k,[t]])=>el('button',{'data-k':'nav'+k,'aria-current':view==k?'page':null,on:()=>k=='test'&&view==k?show(null):go(k)},t,n[k]?` (${n[k]})`:'')));
  const cursor=k&&document.activeElement.selectionStart;$('view').className=view=='all'?'wider'+(S.people.length>6?' dense':''):view=='ask'&&asks.length||split?'focus':view=='test'?'list':'';$('view').replaceChildren(...v[view][1]().flat().filter(Boolean));
  if(k){const n=document.querySelector(`[data-k="${CSS.escape(k)}"]`);if(n){n.focus({preventScroll:true});if(cursor!=null&&n.setSelectionRange)n.setSelectionRange(cursor,cursor)}}}
 $('tell').onclick=()=>{$('dlg').showModal();$('msg').focus()};
@@ -306,7 +310,8 @@ addEventListener('keydown',e=>{if(e.key=='Enter'&&(e.metaKey||e.ctrlKey)&&e.targ
  if(!S||e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA/.test(e.target.tagName)||$('dlg').open)return;const a=asks[at()],k=e.key.toLowerCase();if(k=='f')return go('ask');if(k=='d')return go('all');if(k=='t')return go('test');if(!a||view!='ask')return;
  if(k>='1'&&k<=String(a.options.length))answer(a,k-1);else if(k=='j'||k=='arrowright')step(1);else if(k=='k'||k=='arrowleft')step(-1);else if(k=='n')later(a)});
 try{if(['ask','all','test'].includes(localStorage.boardView))view=localStorage.boardView}catch(e){}
-// A round someone plays along with moves at their pace, so the page looks more often while one is on.
-load().then(()=>{const t=view=='test'&&S&&S.tests.find(t=>t.status=='running');if(t)openTest(t)});(function look(){setTimeout(()=>{if(!document.hidden)load();look()},view=='test'&&S&&(testAt()||{}).status=='running'?700:4000)})();document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+// A round someone plays along with moves at their pace, so the page looks more often while one is on. In the background it goes
+// on looking, for the tab's title. Browsers slow that down to once a minute after a while.
+load().then(()=>{const t=view=='test'&&S&&S.tests.find(t=>t.status=='running');if(t)openTest(t)});(function look(){const on=view=='test'&&S&&(testAt()||{}).status=='running';setTimeout(()=>{load();look()},document.hidden?on?3000:15000:on?700:4000)})();document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 setInterval(()=>{if(view=='all'&&!pending&&!busy()&&!document.hidden)draw()},60000);
 }</script></body></html>
