@@ -507,7 +507,7 @@ def work_of(P, people, asks, repo):
         n = task_count(folder)
         m = re.search(r"\b(\d+) of (\d+) tasks\b", phase)
         n = n or ([int(m.group(1)), int(m.group(2))] if m and int(m.group(2)) else None)
-        trouble = "" if re.match(r"(?:none|nothing|n/a)\b", plain(block), re.I) else plain(block)
+        trouble = "" if re.match(r"(?:none|nothing|n/a)\b(?! of)|no(?: blockers?)?$", plain(block), re.I) else plain(block)
         first = plain(phase).lower()
         if ask:
             group = "asked"

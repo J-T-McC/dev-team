@@ -64,6 +64,8 @@ cat >> docs/status.md <<'ROWS'
 | APP-306 Imports | Part 1: PR | reviewer | second look | the test server is down | — | — |
 | APP-307 Wes and the pilot | Pilot week, day 3 of 5 | senior-developer | read the numbers | — | — | — |
 | APP-308 Long one | Waits for the other team to finish | senior-developer | carry on | n/a | — | — |
+| APP-309 Answers no | Implementation | senior-developer | carry on | No | — | — |
+| APP-310 Two vendors | Implementation | senior-developer | carry on | none of the vendors replied | — | — |
 | [Old links](features/old-links/prd.md) | Implementation | senior-developer | fix [the redirect](https://example.com) | parked by Sam | — | — |
 ROWS
 git config user.name "Sam Reed"
@@ -75,7 +77,7 @@ ok "how far: planning, building, in review"      '[ "$(json "[w[k][\"step\"] for
 ok "a review with something to fix: fixing"     '[ "$(json "w[\"APP-304\"][\"step\"], w[\"APP-304\"][\"group\"]")" = "('"'Fixing', 'idle'"')" ]'
 ok "ready and not started need no step"         '[ "$(json "[w[k][\"step\"] for k in (\"APP-222\", \"APP-233\")]")" = "['"'', ''"']" ]'
 ok "blocked, and by what"                       '[ "$(json "[(w[k][\"group\"], w[k][\"step\"], w[k][\"note\"][:12]) for k in (\"APP-224\", \"APP-306\")]")" = "['"('blocked', 'Building', 'the card com'), ('blocked', 'In review', 'the test ser')"']" ]'
-ok "blockers that say none block nothing"       '[ "$(json "w[\"APP-305\"][\"group\"], w[\"APP-305\"][\"blockers\"], w[\"APP-308\"][\"group\"]")" = "('"'idle', '', 'idle'"')" ]'
+ok "blockers that say none block nothing"       '[ "$(json "w[\"APP-305\"][\"group\"], w[\"APP-305\"][\"blockers\"], [w[k][\"group\"] for k in (\"APP-308\", \"APP-309\", \"APP-310\")]")" = "('"'idle', '', ['idle', 'idle', 'blocked']"')" ]'
 ok "other phases: their own words, if short"    '[ "$(json "[w[k][\"step\"] for k in (\"APP-226\", \"APP-307\", \"APP-308\")]")" = "['"'Owner testing', 'Pilot week', ''"']" ]'
 mv "$T/status.md" docs/status.md
 printf -- '- **Autonomy: autonomous; Owner keeps: PRD, release.** Hold gates with `; Owner keeps: <gates>`.\n- **Next work:** steered\n' > CLAUDE.local.md
