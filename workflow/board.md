@@ -12,10 +12,15 @@ The coordinator writes three things: questions (§ Questions), tests (§ Testing
 |---|---|
 | The team, and what each one is doing | the Orca homes and what Orca says of each; without Orca, the roles whose work is moving |
 | Work in flight, and how far each piece is | `<ws>/status.md`'s rows, and the task counts in each `tasks/index.md` |
+| Each PR a row names (`#20`, `mobile#7`): draft, checks running, passed or failed, conflict, merged | GitHub, through `gh`, at most once a minute |
+| Who is on a row, and since when | the task title of each home (`peer retitle` when it has moved on), and Orca |
+| When a row last changed | the board notes it as the row changes |
 | Today | the Owner's answers, the team's reports, and what merged |
 | What the team may do without asking | the Autonomy, Next work and Hours lines |
 
-A wrong or stale row is a wrong `<ws>/status.md` row: fix it there. A row sits under **Waiting for you** while it has an open question or its Phase or Blockers name the Owner, under **On hold** when they say `held by the Owner: <what for>`, and under **Blocked** when Blockers name anything else. Its step (Planning, Building, In review, Fixing) comes from the Phase; Review with a Next that starts with `fix` is Fixing.
+**A row says what happens next, and nothing that changes by itself.** "Checks are running" and "Jonah is looking at it" are wrong within minutes, and the page shows both already. Write the next step and who takes it, naming each PR.
+
+A wrong or stale row is a wrong `<ws>/status.md` row: fix it there. A row sits under **Waiting for you** while it has an open question or its Phase or Blockers name the Owner, under **On hold** when they say `held by the Owner: <what for>`, and under **Blocked** when Blockers name anything else. Work that can't go on before a certain time has `waits until <YYYY-MM-DD HH:MM>: <what for>` in Blockers, and Next starts with who carries on: it sits under **Waiting until a set time**, and at that time the coordinator gets a message, once, within working hours. Its step (Planning, Building, In review, Fixing) comes from the Phase; Review with a Next that starts with `fix` is Fixing.
 
 ## Questions
 

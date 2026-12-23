@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""A stand-in for gh, for tests/peer.sh and the board's tests: PRs from $FAKE_GH_PRS (else $FAKE_ORCA_DIR/prs.json),
+{"owner/repo#n": {state, isDraft, mergeable, mergedAt, statusCheckRollup: [checks]}, "mine": [n, ...]}. "down": GitHub
+does not answer. $FAKE_GH_LOG gets a line for each call."""
+import json, os, re, sys
+
+a = sys.argv[1:]
+f = os.environ.get("FAKE_GH_PRS") or os.path.join(os.environ.get("FAKE_ORCA_DIR", "."), "prs.json")
+prs = json.load(open(f)) if os.path.exists(f) else {}
+if os.environ.get("FAKE_GH_LOG"):
+    open(os.environ["FAKE_GH_LOG"], "a").write(" ".join(a[:2]) + "\n")
+if prs.get("down"):
+    sys.exit(1)
+if a[:2] == ["repo", "view"]:
+    print("acme/app")
+elif a[:2] == ["pr", "view"]:
+    p = prs.get(a[a.index("-R") + 1] + "#" + a[2])
+    print(json.dumps(p)) if p else sys.exit(1)
+elif a[:2] == ["pr", "list"]:
+    print("\n".join(str(n) for n in prs.get("mine", [])))
+elif a[:2] == ["api", "graphql"]:
+    data, missing = {}, False
+    for part in re.split(r"(?=\br\d+:repository)", a[-1])[1:]:
+        alias, owner, name = re.match(r'(r\d+):repository\(owner:"([^"]+)",name:"([^"]+)"\)', part).groups()
+        data[alias] = {}
+        for n in re.findall(r"pullRequest\(number:(\d+)\)", part):
+            p = prs.get(f"{owner}/{name}#{n}")
+            missing |= not p
+            data[alias]["p" + n] = p and {"mergeable": "MERGEABLE", "isDraft": False, "mergedAt": None, "closedAt": None, **p, "commits": {
+                "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": p.get("statusCheckRollup") or []}}}}]}}
+    print(json.dumps({"data": data}))
+    sys.exit(1 if missing else 0)  # as gh does when one of them doesn't exist

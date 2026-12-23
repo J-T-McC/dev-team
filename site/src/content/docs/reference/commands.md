@@ -30,6 +30,7 @@ The coordinator's helper under the [Orca runtime](/dev-team/orca/). It keeps the
 |---|---|
 | `peer dispatch [--keep] <home> <role> <spec>` | starts a task in a fresh session (or the same one, with `--keep`). Options: `--model` and `--effort` for this task only; `--worktree <selector>` with `--name` and `--base-branch` for a new worktree; `--on <environment>` (and `--repo`) for a remote server; `--title`; `--owner` for a task you asked for, which runs outside working hours too |
 | `peer tell <home> <subject> <body> [--reply <id>]` | sends a message, which Orca wakes the peer to read; `--reply` answers its question |
+| `peer retitle <home> "<title>"` | renames a running task, so the team list and the board say what it is doing now |
 | `peer switch [<home>...]` | gives live peers the Runtime line's current model and effort now |
 | `peer sleep <home>... \| --idle` | closes idle peers' sessions and keeps their worktrees (`peer release` is the old name) |
 | `peer adopt <home> <role> <terminal> [--on <environment>]` | makes a home of a terminal started outside `peer` |

@@ -104,7 +104,7 @@ play "$ID" stop; ok "stopped before a round: it waits"   '[ "$(in_test "$ID" "t[
 play "$ID" skip; ok "skipped: not offered again"         '[[ $(calls "\"agent\", \"send\"") == *"Testing “The call”: they skip it. Don'"'"'t offer it again."* ]] && [ "$(json "[t for t in v[\"tests\"] if t[\"id\"]==\"$ID\"]")" = "[]" ]'
 try "$ONE"; ID=${OUT%% *}; play "$ID" start; play "$ID" seen Listen '{"answers": [0]}'
 edit "[t.update(moved=t['moved']-200) for t in d['tests'] if t['id']=='$ID']"
-for _ in $(seq 80); do [ "$(in_test "$ID" 't["status"]')" = done ] && break; sleep 0.1; done
+for _ in $(seq 80); do [[ $(calls '"agent", "send"') == *"The new sound” is over"* ]] && break; sleep 0.1; done
 ok "the page closed before the score: it still counts"   '[[ $(calls "\"agent\", \"send\"") == *"Testing “The new sound” is over: they caught 0, and 1 held up."* ]]'
 edit "[t.update(ended=t['ended']-8*86400) for t in d['tests'] if t['status']=='done']; [b.update(at=b['at']-30*86400) for b in d['bugs']]"
 N=$(state 'len(d["bugs"])'); run done m1
