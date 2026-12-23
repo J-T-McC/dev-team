@@ -14,8 +14,10 @@ python3 - "$P" "$W" "$T/claude" >"$T/at" <<'PY'
 import json, os, re, sys
 from datetime import datetime, timedelta, timezone
 P, W, C = sys.argv[1:]
-now = datetime.now(timezone.utc)
-ts = lambda days, minutes=0: (now - timedelta(days=days) + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+now = datetime.now()
+if (now + timedelta(minutes=10)).date() != now.date():  # just before midnight, a reply minutes later would be the next day
+    now -= timedelta(minutes=10)
+ts = lambda days, minutes=0: (now - timedelta(days=days) + timedelta(minutes=minutes)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 day = lambda n, f="%Y-%m-%d": (datetime.now() - timedelta(days=n)).strftime(f)
 def owner(text, days, minutes=0, **extra):
     return {"type": "user", "timestamp": ts(days, minutes), "promptSource": "typed", "origin": {"kind": "human"},
@@ -61,7 +63,7 @@ write(P, "s1", chat)
 write(P, "s2", [chat[1], team("Resumed.", 1, 9)])  # a resumed session repeats its messages
 write(W, "w1", [owner("Please carry out this task from my Orca coordinator by following the brief", 1),
                 team("Working.", 1, 1), owner("try the other button", 1, 2)])
-at = datetime.now() - timedelta(days=1) + timedelta(minutes=5)
+at = now - timedelta(days=1) + timedelta(minutes=5)
 print(f"{at:%m-%d %H:%M}")
 PY
 AT=$(cat "$T/at")
