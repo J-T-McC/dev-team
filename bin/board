@@ -1694,6 +1694,14 @@ def code():
     return f"{PLUGIN} " + " ".join(str(int(f.stat().st_mtime)) for f in files)
 
 
+def outdated(running_code):
+    """Whether the page runs a version installed after this one. A session keeps the version it began with until its plugins
+    are reloaded, and its hooks must not put the older page back. A version's files carry the time it was installed."""
+    theirs, mine = (re.fullmatch(r"(.+?)((?: \d+)+)", c or "") for c in (running_code, code()))
+    return bool(theirs and mine and theirs[1] != mine[1] and (Path(theirs[1]) / "bin" / "board").is_file()
+                and int(theirs[2].split()[0]) > int(mine[2].split()[0]))
+
+
 def answers(info):
     try:
         with socket.create_connection(("127.0.0.1", info.get("port") or 0), timeout=1):
@@ -1712,7 +1720,7 @@ def up(from_hook=False):
         if from_hook and (here != info.get("root", here if main else "") or a_peer()):
             return ""  # the coordinator's checkout and sessions hold the board
         root = here if not from_hook else info.get("root") or here
-        if answers(info) and info.get("root") == root and info.get("code") == code():
+        if answers(info) and info.get("root") == root and (info.get("code") == code() or outdated(info.get("code"))):
             return link(info)
         stop(info)
         port = info.get("port") or 8800 + zlib.crc32(root.encode()) % 180
@@ -1756,6 +1764,9 @@ def cmd_up(argv):
         if up(True):
             print(f"The Owner board is on: put what waits on the Owner there with `{PLUGIN}/bin/board ask`, and what they can try "
                   "with `board test`, not in the conversation (dev-team workflow/board.md).")
+            if outdated(read(SERVER).get("code")):
+                print("This session still has an older dev-team version than the Owner board's page. Tell the user once: run /reload-plugins "
+                      "here, so that the hooks and commands are the new ones too.")
         return
     where = up()
     with change() as d:

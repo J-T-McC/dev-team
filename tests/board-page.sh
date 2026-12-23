@@ -206,6 +206,16 @@ ok "a session starts the page, and says how"    '[[ $OUT == *"The Owner board is
 run up; URL=$OUT; "$BOARD" wait 1 > "$T/wait" & sleep 1.2
 act '{"kind": "answer", "ask": "q1", "choice": 1}'; wait
 ok "board wait ends at the click"               'grep -q "q1 | “Should saved searches.*→ Include it" "$T/wait" && grep -q "board wait. in the background" "$T/wait"'
+# Two versions side by side: a session that began before an update must not put its own page back.
+pid() { python3 -c 'import json;print(json.load(open(".git/dev-team/board-page-server.json"))["pid"])'; }
+for v in older newer; do mkdir -p "$T/$v/templates"; cp -R "$REPO/bin" "$REPO/hooks" "$T/$v/"; cp -R "$REPO/templates/board-page" "$T/$v/templates/"; done
+touch -t 202001010000 "$T/older/bin/board"; touch -t 203001010000 "$T/newer/bin/board"; P=$(pid)
+OUT=$(CLAUDE_PLUGIN_ROOT="$T/older" CLAUDE_PROJECT_DIR=$PWD "$T/older/hooks/session-start.sh")
+ok "an older version leaves a newer page up"    '[ "$(pid)" = "$P" ] && [[ $OUT == *"The Owner board is on"*"run /reload-plugins"* ]]'
+OUT=$("$T/older/bin/board" up); ok "also when asked for"  '[ "$(pid)" = "$P" ] && [ "$OUT" = "$URL" ]'
+OUT=$(CLAUDE_PLUGIN_ROOT="$T/newer" CLAUDE_PROJECT_DIR=$PWD "$T/newer/hooks/session-start.sh")
+ok "a newer one takes over"                     '[ "$(pid)" != "$P" ] && [[ $OUT == *"The Owner board is on"* && $OUT != *"/reload-plugins"* ]]'
+rm -rf "$T/newer"; run up; ok "one that was removed is replaced" '[ "$OUT" = "$URL" ] && grep -q "$REPO " .git/dev-team/board-page-server.json'
 git worktree add -q "$T/peer" 2>/dev/null
 OUT=$(cd "$T/peer" && CLAUDE_PROJECT_DIR=$PWD "$REPO/hooks/session-start.sh"); ok "another worktree leaves it alone" '[[ $OUT != *"Owner board"* ]]'
 "$BOARD" open > /dev/null; ok "open: in the browser"  'grep -q "http://127.0.0.1:.*k=" "$T/opened"'
