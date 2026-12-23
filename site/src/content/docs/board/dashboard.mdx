@@ -29,8 +29,9 @@ Work is grouped by what happens next.
 | **Waiting for you** | it has a question for you, or the next step is yours |
 | **Blocked** | something else is in the way, and the row says what |
 | **Moving** | someone is working on it |
+| **Waiting until a set time** | nothing to do before then. The row says when, and who carries on |
 | **Ready** | reviewed, and about to be merged or released |
-| **Nobody on it** | started, but nobody is working on it now |
+| **Nobody working on it** | started, but its people are resting |
 | **Not started** | its turn hasn't come |
 | **On hold** | you said to wait, and nobody will ask again |
 
@@ -45,6 +46,10 @@ Each row also shows the current step and how many tasks are done.
 
 If your project has its own names for these phases, you'll see those. Finished work leaves the board.
 
-Open a piece of work to put it first, put it on hold, resume it, or have it merged once its checks pass. You'll also see what's blocking it, its pull requests and, in Orca, a link to that teammate's session.
+The board asks GitHub about each pull request once a minute, using your `gh` login. While a pull request needs attention, the step says so: **Checks running**, **Checks failed** or **Merge conflict**, then **Merged**. Without `gh`, you only get the links.
+
+Under each row is the time the coordinator last changed it.
+
+Open a piece of work to put it first, put it on hold, resume it, or have it merged once its checks pass. You'll also see what's blocking it, who is on it and since when, the state of its pull requests and, in Orca, a link to that teammate's session.
 
 **Ask for a report** and **Stop for now**, at the bottom, send the team a ready-made message.

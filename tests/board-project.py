@@ -3,7 +3,7 @@
 
 Usage: tests/board-project.py <new dir> [small]
 Makes a git repository with a status table, task indexes, Orca homes and mockups, puts questions on its board, and writes
-<dir>/.orca/state.json for tests/fake-orca. `small` is a team that runs in the conversation: no homes, no Orca.
+<dir>/.orca/state.json for tests/fake-orca, and prs.json beside it for tests/fake-gh. `small` is a team that runs in the conversation: no homes, no Orca.
 """
 import json, os, subprocess, sys, time
 from pathlib import Path
@@ -26,7 +26,7 @@ def git(*a, **env):
 
 ROWS = [  # feature, phase, role, next, blockers, tasks done, of
     ("voice-notes (APP-231)", "Implementation", "senior-developer", "the last task: a call that comes in halfway", "—", 4, 5),
-    ("rate-limits (APP-228)", "Review", "reviewer", "one more case: two keys on one account at once", "—", 6, 6),
+    ("rate-limits (APP-228)", "Review", "reviewer", "one more case: two keys on one account at once (#409)", "—", 6, 6),
     ("bank-import (APP-235)", "Implementation", "senior-developer", "the third bank sends dates in another format", "—", 2, 7),
     ("offline-drafts (APP-226)", "Owner testing", "senior-developer", "Owner tries it on a phone", "—", 4, 4),
     ("saved-searches (APP-214)", "Requirements", "product-manager", "PRD approval", "the Owner's answer about email", 0, 0),
@@ -37,12 +37,15 @@ ROWS = [  # feature, phase, role, next, blockers, tasks done, of
     ("audit-log (APP-233)", "Not started", "reviewer", "starts when a developer is free", "—", 0, 3),
     ("invoices-by-post (APP-180)", "Implementation", "senior-developer", "—", "held by the Owner: after the launch", 0, 4),
     ("team-roles (APP-192)", "Technical Design", "principal-engineer", "—", "held by the Owner: after the launch", 1, 4),
+    ("invoice-reminders (APP-241)", "Implementation", "senior-developer", "Juno reads the first night's emails, then turns them on for everyone",
+     time.strftime("waits until %Y-%m-%d 08:00: one full night of emails", time.localtime(now + 86400)), 3, 4),
     ("card-payments (APP-224)", "Implementation", "senior-developer", "refunds", "the card company has not opened the test account", 3, 6)]
 if small:
     ROWS = [ROWS[0], ROWS[4], ROWS[7], ROWS[9]]
 
 root.mkdir(parents=True)
 git("init", "-q", "-b", "main")
+git("remote", "add", "origin", "https://github.com/acme/app.git")
 put("CLAUDE.md", "# Acme app\n\n- **Workspace:** `docs` · features `docs/features` · folders `slug` · committed\n"
     + ("" if small else "- **Runtime: Orca.** Roles run as Orca peers. Worktree cards: off.\n")
     + "- **Autonomy: standard.**\n- **Next work: owner.**\n- **Hours: any.**\n- **Owner board:** on\n")
@@ -84,6 +87,8 @@ for hours, subject in ((2.4, "feat(invoices): CSV export (#402)"), (1.1, "fix(ra
 state, orca = root / ".git" / "dev-team", root / ".orca"
 state.mkdir()
 orca.mkdir()
+for name in ("orca", "gh"):  # so that making the project asks the stand-ins, never the real ones
+    (orca / name).symlink_to(REPO / "tests" / f"fake-{name}")
 HOMES = [  # home, name, role, task, what Orca says
     ("dt-product", "Ada", "product-manager", "APP-214, saved searches: the PRD", "done"),
     ("dt-designer", "Cleo", "designer", "APP-219, setup checklist: three designs", "done"),
@@ -106,6 +111,13 @@ MAIL = [("dt-reviewer-2", 1.7, "Offline drafts: two problems found"), ("dt-dev-1
 (orca / "state.json").write_text(json.dumps({"runs": ["run_demo"], "agents": agents, "mail": [
     {"id": f"m{i}", "sequence": i, "type": "worker_done", "from_handle": f"term_{h}", "subject": s, "read": 1, "created_at": ago(t)}
     for i, (h, t, s) in enumerate(MAIL)]}))
+
+check = lambda name, went="SUCCESS", ago_=0.3: {"name": name, "status": "COMPLETED" if went else "IN_PROGRESS", "conclusion": went,
+                                               "startedAt": ago(ago_ + 0.1), "completedAt": ago(ago_) if went else None}
+(orca / "prs.json").write_text(json.dumps({
+    "acme/app#405": {"state": "OPEN", "statusCheckRollup": [check("tests"), check("lint")]},
+    "acme/app#398": {"state": "OPEN", "statusCheckRollup": [check("tests"), check("lint")]},
+    "acme/app#409": {"state": "OPEN", "statusCheckRollup": [check("tests", None), check("lint")]}}))
 
 ASKS = [
     {"from": "dt-architect", "work": "APP-237", "holds": ["dt-dev-2"], "question": "How long should we keep a deleted invoice?",
@@ -171,3 +183,12 @@ for a, minutes in zip(d["asks"], (35, 132, 48, 6)):
     a["at"] = now - minutes * 60
 d["due"] = [{"id": "d90", "at": now - 300, "was": now - 1500, "what": "Rate limits, reviewed"}, {"id": "d91", "at": now + 38 * 60, "what": "Voice notes, ready for you to try"}]
 f.write_text(json.dumps(d))
+# When each row last changed: the page notes it as it reads the table, and this table is new.
+rows = state / "board-rows.json"
+rows.write_text('{"rows": {}}')
+subprocess.run([sys.executable, str(REPO / "bin" / "board"), "json"], check=True, cwd=root, stdout=subprocess.DEVNULL,
+               env={**env, "FAKE_ORCA_DIR": str(orca), "PATH": f"{orca}{os.pathsep}{env['PATH']}"})
+d = json.loads(rows.read_text())
+for n, r in enumerate(d["rows"].values()):
+    r["at"] = now - (25, 12, 48, 70, 130, 50, 36, 95, 200, 1600, 30000, 30000, 240, 500)[n % 14] * 60
+rows.write_text(json.dumps(d))

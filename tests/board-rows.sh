@@ -1,0 +1,94 @@
+#!/bin/bash
+# Tests for the Owner board's work rows: what comes from GitHub (tests/fake-gh) and Orca instead of the status table, when a
+# row last changed, and a row that waits for a time. Run: tests/board-rows.sh
+cd "$(dirname "$0")/.." || exit 1
+. tests/board-helpers.bash
+
+python3 tests/board-project.py "$T/acme" || exit 1
+cd "$T/acme" || exit 1
+export FAKE_ORCA_DIR="$T/acme/.orca" FAKE_GH_LOG="$T/gh.log"
+ROWS=.git/dev-team/board-rows.json
+row()  { python3 - "$@" <<'PY'
+import re, sys  # row <feature> <column>=<text>...: change cells of that row, or add the row
+p, (key, *sets) = "docs/status.md", sys.argv[1:]
+cols = ["Feature", "Phase", "Current Role", "Next", "Blockers", "Approvals", "Path"]
+lines = open(p).read().splitlines()
+n = next((i for i, l in enumerate(lines) if l.startswith("| ") and key in l), None)
+cells = [c.strip() for c in lines[n].strip("|").split(" | ")] if n is not None else [key, "Implementation", "senior-developer", "—", "—", "—", "—"]
+for s in sets:
+    k, v = s.split("=", 1)
+    cells[cols.index(k)] = v
+line = "| " + " | ".join(cells) + " |"
+if n is None: lines.append(line)
+else: lines[n] = line
+open(p, "w").write("\n".join(lines) + "\n")
+PY
+}
+gh_says() { python3 -c 'import json,sys;p=".orca/prs.json";s=json.load(open(p));exec(sys.argv[1]);json.dump(s,open(p,"w"))' "$1"; rows 'd["asked"]=0'; }
+rows() { python3 -c 'import json,sys,time;p=sys.argv[1];d=json.load(open(p));w=d["rows"];exec(sys.argv[2]);json.dump(d,open(p,"w"))' "$ROWS" "$1"; }
+say()  { json "$1" | tr -d "'\""; }  # without its quotes, so that a test can be read
+pr()   { say "[(x[\"name\"], x[\"is\"], x.get(\"failed\")) for x in w[\"$1\"][\"prs\"]], w[\"$1\"][\"step\"]"; }
+
+# --- each PR's state, from GitHub -----------------------------------------------------------------------------------
+ok "checks running, whatever the row says"     '[ "$(pr APP-228)" = "([(#409, running, [])], Checks running)" ]'
+gh_says 's["acme/app#409"]["statusCheckRollup"][0].update(status="COMPLETED",conclusion="FAILURE",completedAt="2026-01-02T03:04:05Z")'
+ok "failed, and which check"                   '[ "$(pr APP-228)" = "([(#409, failed, [tests])], Checks failed)" ]'
+gh_says 's["acme/app#409"]["statusCheckRollup"].append({"name":"tests","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2099-01-01T00:00:00Z","completedAt":"2099-01-01T00:01:00Z"})'
+ok "a check that ran again counts once"        '[ "$(pr APP-228)" = "([(#409, passed, [])], In review)" ]'
+gh_says 's["acme/app#409"]["mergeable"]="CONFLICTING"'
+ok "a conflict comes before its checks"        '[ "$(pr APP-228)" = "([(#409, conflict, [])], Merge conflict)" ]'
+gh_says 's["acme/app#409"].update(isDraft=True,mergeable="UNKNOWN",statusCheckRollup=[{"name":"tests","status":"IN_PROGRESS"}])'
+ok "a draft's checks are its developer's"      '[ "$(pr APP-228)" = "([(#409, running, [])], In review)" ]'
+gh_says 's["acme/app#409"].update(state="MERGED",mergedAt="2026-01-02T03:04:05Z")'
+ok "merged: the step says so"                  '[ "$(pr APP-228)" = "([(#409, merged, [])], Merged)" ]'
+: > "$T/gh.log"; json 1 > /dev/null
+ok "asked at most once a minute"               '[ ! -s "$T/gh.log" ]'
+row APP-228 "Next=now #409, mobile#7 and acme/api#8 (notes.md#3, #999)"
+gh_says 's["acme/mobile#7"]={"state":"OPEN"};s["acme/api#8"]={"state":"OPEN","isDraft":True}'
+ok "other repositories' PRs; one that isn't"   '[ "$(pr APP-228)" = "([(#409, merged, []), (mobile#7, open, []), (api#8, draft, []), (#999, , None)], In review)" ]'
+ok "one question for all of them"              '[ "$(grep -c "api graphql" "$T/gh.log")" = 1 ]'
+ok "each links to its own repository"          '[ "$(json "w[\"APP-228\"][\"prs\"][1][\"url\"]")" = https://github.com/acme/mobile/pull/7 ]'
+gh_says 's["down"]=True'
+ok "GitHub is down: what it last said"         '[[ $(pr APP-228) == *"mobile#7, open"* ]]'
+rows 'd.update(asked=0,answered=time.time()-3600)'
+ok "down for long: only what can't change"     '[[ $(pr APP-228) == *"#409, merged"* && $(pr APP-228) != *open* ]]'
+gh_says 'del s["down"]'
+
+# --- who is on it, and since when -----------------------------------------------------------------------------------
+python3 -c 'import json;p=".git/dev-team/peers.json";d=json.load(open(p));d["homes"]["dt-dev-1"].update(since="2026-01-02 03:04",dispatch="d1");json.dump(d,open(p,"w"))'
+ok "who works, and since when"                 '[ "$(json "__import__(\"time\").strftime(\"%F %R\", __import__(\"time\").localtime(p[\"dt-dev-1\"][\"since\"]))")" = "2026-01-02 03:04" ]'
+
+# --- when a row last changed ----------------------------------------------------------------------------------------
+rows '[r.update(at=time.time()-7200) for r in w.values()]'
+row APP-231 "Next=something else"
+ok "a changed row is new, the others keep theirs" '[ "$(json "[round((__import__(\"time\").time()-w[k][\"changed\"][\"at\"])/3600) for k in (\"APP-231\", \"APP-235\")]")" = "[0, 2]" ]'
+cp docs/status.md "$T/status.md"; : > docs/status.md; json 1 > /dev/null; head -12 "$T/status.md" > docs/status.md; json 1 > /dev/null; cp "$T/status.md" docs/status.md
+ok "a table read while it is written changes nothing" '[ "$(json "round((__import__(\"time\").time()-w[\"APP-224\"][\"changed\"][\"at\"])/3600)")" = 2 ]'
+rm "$ROWS"
+ok "seen for the first time: its age is unknown" '[ "$(json "w[\"APP-231\"][\"changed\"][\"first\"]")" = True ]'
+row "APP-400 A new one"
+ok "a row added later has one"                 '[ "$(json "w[\"APP-400\"][\"changed\"][\"first\"]")" = False ]'
+
+# --- waiting until a time -------------------------------------------------------------------------------------------
+day() { python3 -c 'import sys,time;print(time.strftime("%Y-%m-%d %H:%M",time.localtime(time.time()+float(sys.argv[1])*3600)))' "$1"; }
+waits() { say "w[\"$1\"][\"group\"], bool(w[\"$1\"][\"until\"]), w[\"$1\"][\"note\"], w[\"$1\"][\"people\"]"; }
+ok "a row that waits for a time, and who takes it" '[ "$(waits APP-241)" = "(until, True, Juno reads the first nights emails, then turns them on for everyone, [dt-dev-3])" ]'
+ok "what it waits for, without the time again"  '[ "$(json "w[\"APP-241\"][\"blockers\"]")" = "one full night of emails" ]'
+row APP-241 "Blockers=—" "Next=On hold until tomorrow, $(day 24 | sed 's/ / after /'): Theo reads the first emails"
+ok "in the words people use"                   '[ "$(waits APP-241)" = "(until, True, Theo reads the first emails, [dt-dev-2])" ]'
+row APP-241 "Blockers=held by the Owner: not until $(day 48)"
+ok "the Owner's hold is not a time"            '[[ $(waits APP-241) == "(hold, "* ]]'
+row APP-241 "Blockers=waits until $(day 24): more emails" "Current Role=senior-developer (Wes)" "Next=he reads them"
+ok "someone works on it meanwhile: moving"     '[[ $(waits APP-241) == "(moving, "* ]]'
+row APP-241 "Blockers=waits until $(day -2): more emails" "Current Role=senior-developer" "Next=Juno reads them"
+ok "past its time: nobody works on it"         '[[ $(waits APP-241) == "(idle, False"* ]] && [ "$(json "w[\"APP-241\"][\"blockers\"]")" = "" ]'
+run up
+export ORCA_AGENT_SESSION_ID=chat-1 ORCA_STRUCTURED_SESSION=1 CLAUDE_CODE_SESSION_ID=s-coord
+sleep 1; run asks
+ok "written after its time: nobody is told"    '[[ $OUT != *"it is time"* ]]'
+rows 'w["APP-241"]["at"]=time.time()-9000'
+for _ in $(seq 80); do grep -q "it is time" "$FAKE_ORCA_DIR/calls.log" && break; sleep 0.1; done
+ok "its time comes: the coordinator is told"   '[[ $(calls "\"agent\", \"send\"") == *"APP-241 waited until"*"This is the board, not the Owner. Next in its row: Juno reads them"* ]]'
+sleep 1
+ok "once"                                      '[ "$(grep -c "it is time" "$FAKE_ORCA_DIR/calls.log")" = 1 ]'
+exit $fail

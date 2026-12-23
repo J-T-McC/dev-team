@@ -6,21 +6,7 @@ REPO=$PWD PEER=$PWD/bin/peer
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/bin" "$T/orca" "$T/claude" "$T/proj"
 ln -s "$REPO/tests/fake-orca" "$T/bin/orca"
-cat > "$T/bin/gh" <<'EOF'
-#!/usr/bin/env python3
-# A stand-in for gh: PRs from $FAKE_GH_PRS ({"owner/repo#n": {...}, "mine": [n, ...]}).
-import json, os, sys
-a = sys.argv[1:]
-prs = json.load(open(os.environ["FAKE_GH_PRS"])) if os.path.exists(os.environ["FAKE_GH_PRS"]) else {}
-if a[:2] == ["repo", "view"]:
-    print("acme/app")
-elif a[:2] == ["pr", "view"]:
-    p = prs.get(a[a.index("-R") + 1] + "#" + a[2])
-    print(json.dumps(p)) if p else sys.exit(1)
-elif a[:2] == ["pr", "list"]:
-    print("\n".join(str(n) for n in prs.get("mine", [])))
-EOF
-chmod +x "$T/bin/gh"
+ln -s "$PWD/tests/fake-gh" "$T/bin/gh"
 unset CLAUDE_CODE_SESSION_ID DEV_TEAM_CLAUDE CLAUDE_CODE_ARTIFACT  # an Orca chat sets the last one
 export PATH="$T/bin:$PATH" FAKE_ORCA_DIR="$T/orca" CLAUDE_CONFIG_DIR="$T/claude" DEV_TEAM_WATCH_POLL=0 DEV_TEAM_STEP_SEC=0 \
        DEV_TEAM_RECHECK_SEC=0 FAKE_GH_PRS="$T/prs.json"
@@ -161,6 +147,10 @@ state stage '"running"'
 run tell dt-dev-1 "Install" "Yes, install the build"
 ok "tell mails the dispatch; Orca wakes it" '[ $RC = 0 ] && called "\"--to\", \"dispatch:$(home dt-dev-1 dispatch)\"" && [[ $OUT == "sent; Orca wakes dt-dev-1 to read it" ]]'
 ok "and types nothing into its terminal"   '! called "\"terminal\", \"send\""'
+run retitle dt-dev-1 "APP-9:  the last review fixes"
+ok "retitle: what it is doing now"         '[ $RC = 0 ] && [ "$(home dt-dev-1 title)" = "APP-9: the last review fixes" ]'
+run retitle dt-reviewer "APP-9: review"
+ok "retitle refuses a sleeping peer"       '[ $RC = 2 ] && [[ $OUT == *"asleep"* ]]'
 state held '"Queued. dt-dev-1 is at a prompt that needs a person; delivery is held while it stays open."'
 run tell dt-dev-1 "Install" "Yes"
 ok "a message Orca is holding says why"    '[ $RC = 0 ] && [[ $OUT == "sent, but Orca has not woken dt-dev-1 yet: Queued."*"needs a person"* ]]'

@@ -1,10 +1,10 @@
-# Shared by tests/board-page.sh and tests/board-testing.sh: a temporary place, the stand-in Orca, and ways to use the board.
+# Shared by tests/board-page.sh and tests/board-testing.sh: a temporary place, the stand-ins for Orca and GitHub, and ways to use the board.
 # Sourced from the repository's root.
 REPO=$PWD BOARD=$PWD/bin/board
 T=$(mktemp -d); T=$(cd "$T" && pwd -P)
 trap 'for p in "$T"/*/; do [ -d "$p/.git" ] && (cd "$p" && "$BOARD" down); done >/dev/null 2>&1; rm -rf "$T"' EXIT
 unset $(env | grep -oE '^(ORCA_|CLAUDE|DEV_TEAM_)[A-Z_]*')
-mkdir "$T/bin"; ln -s "$REPO/tests/fake-orca" "$T/bin/orca"
+mkdir "$T/bin"; ln -s "$REPO/tests/fake-orca" "$T/bin/orca"; ln -s "$REPO/tests/fake-gh" "$T/bin/gh"
 for b in open xdg-open; do printf '#!/bin/bash\necho "$1" >> "%s/opened"\n' "$T" > "$T/bin/$b"; chmod +x "$T/bin/$b"; done
 export PATH="$T/bin:$PATH" DEV_TEAM_WATCH_POLL=0 CLAUDE_PLUGIN_ROOT="$REPO"
 fail=0

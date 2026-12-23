@@ -38,7 +38,7 @@ ok "a count in the phase, a name in the role"   '[ "$(json "w[\"APP-300\"][\"tit
 ok "the Owner's turn, without a question"       '[ "$(json "w[\"APP-301\"][\"group\"], w[\"APP-301\"][\"role\"]")" = "('"'you', 'owner'"')" ]'
 ok "reviewed and about to merge: ready"         '[ "$(json "w[\"app-tidy\"][\"group\"], w[\"app-tidy\"][\"title\"]")" = "('"'ready', 'App tidy'"')" ]'
 ok "two tickets on a row; a link in a cell"     '[ "$(json "w[\"APP-302\"][\"title\"], w[\"APP-302\"][\"group\"], [x[\"note\"] for x in v[\"work\"] if x[\"title\"]==\"Old links\"]")" = "('"'Two tickets at once', 'idle', ['parked by Sam']"')" ]'
-ok "how far: planning, building, in review"      '[ "$(json "[w[k][\"step\"] for k in (\"APP-237\", \"APP-235\", \"APP-228\", \"APP-302\")]")" = "['"'Planning', 'Building', 'In review', 'In review'"']" ]'
+ok "how far: planning, building, in review"      '[ "$(json "[w[k][\"step\"] for k in (\"APP-237\", \"APP-235\", \"APP-228\", \"APP-302\")]")" = "['"'Planning', 'Building', 'Checks running', 'In review'"']" ]'
 ok "a review with something to fix: fixing"     '[ "$(json "w[\"APP-304\"][\"step\"], w[\"APP-304\"][\"group\"]")" = "('"'Fixing', 'idle'"')" ]'
 ok "ready and not started need no step"         '[ "$(json "[w[k][\"step\"] for k in (\"APP-222\", \"APP-233\")]")" = "['"'', ''"']" ]'
 ok "blocked, and by what"                       '[ "$(json "[(w[k][\"group\"], w[k][\"step\"], w[k][\"note\"][:12]) for k in (\"APP-224\", \"APP-306\")]")" = "['"('blocked', 'Building', 'the card com'), ('blocked', 'In review', 'the test ser')"']" ]'

@@ -93,6 +93,7 @@ def git(*a):
 
 STATE = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir") or ".git") / "dev-team"
 FILE, SERVER = STATE / "board-page.json", STATE / "board-page-server.json"
+ROWS = STATE / "board-rows.json"  # when each row of the status table last changed, and what GitHub says of its PRs
 
 
 # --- state ----------------------------------------------------------------------------------------------------------
@@ -116,11 +117,17 @@ def read(path=None):
 
 
 @contextmanager
-def change():
-    """The state, read, changed and written back under a lock: the page and the coordinator write side by side."""
+def locked():
     STATE.mkdir(parents=True, exist_ok=True)
     with open(STATE / "board-page.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+@contextmanager
+def change():
+    """The state, read, changed and written back under a lock: the page and the coordinator write side by side."""
+    with locked():
         d = read()
         yield d
         d["log"] = d["log"][-200:]
@@ -802,6 +809,29 @@ def finish_left():
             act({"kind": "finish", "test": t["id"]})
 
 
+def times_up():
+    """A row's time has come ("waits until 08:00"): the coordinator hears it once, as it hears a click, in working hours."""
+    P = peer()
+    table = status_rows(P)
+    known = track(table)
+    for r in table:
+        k = known.get(r["id"])
+        # One already past when the row was written, or when we first saw it, was never waited for.
+        if r["until"] and k and k["at"] < r["until"] <= time.time() and not k.get("told") and P.hours_now()[0]:
+            with locked():
+                d = read(ROWS)
+                if d["rows"].get(r["id"], {}).get("text") != k["text"] or d["rows"][r["id"]].get("told"):
+                    continue
+                d["rows"][r["id"]]["told"] = True
+                private(ROWS, d)
+            with change() as d:
+                item = {"id": new_id(d, "m"), "at": time.time(), "work": r["id"],
+                        "text": f"{r['id']} waited until {clock(r['until'])}, and it is time. This is the board, not the Owner. Next in its "
+                                f"row: {plain(r.get('Next')) or 'nothing yet'}"}
+                line, me = keep(d, item)
+            pass_on(item, line, me)
+
+
 def cmd_wait(argv):
     end = time.time() + (float(argv[0]) * 60 if argv else LONGEST)
     with change() as d:
@@ -834,6 +864,14 @@ def role_in(text):
     return next((r for r, pat in ROLE_RE if re.search(pat, text or "", re.I)), None)
 
 
+def since_of(h):
+    """When its task started, as `peer` wrote it down."""
+    try:
+        return datetime.strptime(h.get("since") or "", "%Y-%m-%d %H:%M").timestamp()
+    except ValueError:
+        return 0
+
+
 def people_of(reg, agents):
     """The team: each Orca home by its name, with what Orca says it is doing; without homes, filled in from the work."""
     P, seen, out = peer(), {}, []
@@ -846,7 +884,7 @@ def people_of(reg, agents):
         state = "rest" if h.get("asleep") or not live else "work" if live["state"] == "working" else "stuck"
         task = re.sub(r"^\W*(?:spec|task)\s*:\s*", "", h.get("title") or "", flags=re.I)
         out.append({"id": home, "name": name, "role": role, "word": WORDS.get(role, role), "variant": seen.get(role, 0),
-                    "state": state, "doing": "" if task == "(adopted)" else task,
+                    "state": state, "doing": "" if task == "(adopted)" else task, "since": since_of(h) if state == "work" else 0,
                     "terminal": bool(h.get("terminal") and not h.get("asleep") and not h.get("env"))})
         seen[role] = seen.get(role, 0) + 1
     out.append({"id": "orchestrator", "name": "Coordinator", "role": "orchestrator", "word": WORDS["orchestrator"],
@@ -933,14 +971,19 @@ def step_of(phase, nxt, roles):
     return parts[0][:1].upper() + parts[0][1:] if len(parts[0]) <= 18 else ""
 
 
-def work_of(P, people, asks, repo):
-    """<ws>/status.md's rows, each with who has it, how far it is, and which group it belongs in."""
+PR = re.compile(r"(?<![\w/#.-])(?:([\w.-]+(?:/[\w.-]+)?))?#(\d+)\b")
+UNTIL = re.compile(r"\b(?:(?:waits?|waiting|on hold|paused|parked)\s+)?until\b[^|.;:]{0,20}?\b(\d{4}-\d\d-\d\d)\b"
+                   r"(?:[ ,T]*(?:at |after |from )?(\d{1,2}:\d\d)\b)?", re.I)
+
+
+def status_rows(P):
+    """<ws>/status.md's rows: each one's cells by column, the tickets and folder it is about, and an id that stays the
+    same while the row's other cells change."""
     try:
         text = (P.ws_root() / "status.md").read_text()
     except (OSError, UnicodeDecodeError):
         return []
-    homes = any(p["id"] not in WORDS for p in people)
-    owner, rows, header, used = owner_words(), [], [], set()
+    rows, header, used = [], [], {}
     for line in text.splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if not line.lstrip().startswith("|"):
@@ -951,12 +994,136 @@ def work_of(P, people, asks, repo):
         if not header or len(cells) < 2 or set(cells[0]) <= set("-: "):
             continue
         r = dict(zip(header, cells))
+        tickets, folder = TICKET.findall(cells[0]), folder_of(P, cells[0])
+        base = tickets[0] if tickets else folder.name
+        used[base] = used.get(base, 0) + 1
+        rows.append({"id": base if used[base] == 1 else f"{base}~{used[base]}", "tickets": tickets, "folder": folder,
+                     "text": " | ".join(cells), "until": until_of(r), **r})
+    return rows
+
+
+def until_of(r):
+    """The time a row waits for, from its Blockers, Next or Phase ("waits until 2026-12-24 08:00: <what for>"), or None."""
+    for k in ("Blockers", "Next", "Phase"):
+        m = UNTIL.search(r.get(k) or "")
+        if m and not re.search(r"\bheld by\b", r[k], re.I):  # the Owner's hold lasts until they lift it
+            try:
+                return datetime.strptime(f"{m.group(1)} {m.group(2) or '00:00'}", "%Y-%m-%d %H:%M").timestamp()
+            except ValueError:
+                return None
+    return None
+
+
+def track(rows):
+    """Notes when each row last changed: {id: {"text", "at", "first"}}. One already there the first time we look is at least
+    that old ("first"), and nothing says how much older."""
+    known, at = read(ROWS).get("rows"), time.time()
+    found = {r["id"]: zlib.crc32(r["text"].encode()) for r in rows}
+    if not found or known is not None and all(known.get(i, {}).get("text") == text for i, text in found.items()):
+        return known or {}  # an empty table is one that is being written
+    with locked():
+        d = read(ROWS)
+        old = d.get("rows")
+        # A row that is gone is kept for a day: reading while the file is written must not make every row look new.
+        d["rows"] = {i: v for i, v in (old or {}).items() if i in found or at - v.get("seen", 0) < DAY}
+        for i, text in found.items():
+            same = d["rows"].get(i, {}).get("text") == text
+            d["rows"][i] = {**(d["rows"][i] if same else {"text": text, "at": at, "first": old is None}), "seen": at}
+        private(ROWS, d)
+        return d["rows"]
+
+
+def pr_refs(text, repo):
+    """The PRs a row names, as (owner/name, number): #12 is this repository's, mobile#7 another one of the same owner's.
+    The first is empty in a repository that isn't on GitHub."""
+    owner = repo.split("/")[0]
+    return list(dict.fromkeys((repo and (repo if not name else name if "/" in name else f"{owner}/{name}"), int(n))
+                              for name, n in PR.findall(text)))[:8]
+
+
+PR_FIELDS = """state isDraft mergeable mergedAt closedAt commits(last:1){nodes{commit{statusCheckRollup{state
+contexts(first:100){nodes{...on CheckRun{name status conclusion startedAt completedAt checkSuite{workflowRun{event
+workflow{name}}}}...on StatusContext{context state createdAt}}}}}}}"""
+
+
+def ask_github(refs):
+    """What GitHub says of these PRs, in one question: {"owner/name#12": {...}}, or None when it didn't answer."""
+    by = {}
+    for repo, n in refs:
+        by.setdefault(repo, []).append(n)
+    q = "query{" + " ".join(
+        f"r{i}:repository(owner:{json.dumps(repo.split('/')[0])},name:{json.dumps(repo.split('/')[1])}){{"
+        + " ".join(f"p{n}:pullRequest(number:{n}){{{PR_FIELDS}}}" for n in ns) + "}" for i, (repo, ns) in enumerate(by.items())) + "}"
+    try:
+        # It exits with an error when one of them doesn't exist, and still answers for the others.
+        data = json.loads(subprocess.run(["gh", "api", "graphql", "-f", "query=" + q], capture_output=True, text=True,
+                                         timeout=6).stdout).get("data")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    return {f"{repo}#{n}": pr_state(p) for i, (repo, ns) in enumerate(by.items()) for n in ns
+            for p in [(data.get(f"r{i}") or {}).get(f"p{n}")] if p}
+
+
+def pr_state(p):
+    """One PR in the page's words: its state (merged, closed, conflict, failed, running, passed, draft or open), since when,
+    and which checks failed."""
+    when = lambda t: datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp() if t else 0
+    if p["state"] in ("MERGED", "CLOSED"):
+        return {"is": p["state"].lower(), "at": when(p["mergedAt"] or p["closedAt"]), "draft": False, "failed": []}
+    commit = (((p.get("commits") or {}).get("nodes") or [{}])[0] or {}).get("commit") or {}
+    roll, last = commit.get("statusCheckRollup") or {}, {}
+    for c in (roll.get("contexts") or {}).get("nodes") or []:  # a check that ran again counts once, as it last went
+        run = (c.get("checkSuite") or {}).get("workflowRun") or {}
+        key = (c.get("name") or c.get("context"), (run.get("workflow") or {}).get("name"), run.get("event"))
+        c["at"] = when(c.get("startedAt") or c.get("createdAt"))
+        if key not in last or c["at"] >= last[key]["at"]:
+            last[key] = c
+    bad = peer().FAIL
+    failed = sorted({k[0] or "a check" for k, c in last.items() if (c.get("conclusion") or c.get("state") or "").upper() in bad})
+    going = any(c.get("status", "COMPLETED") != "COMPLETED" or c.get("state") in ("PENDING", "EXPECTED") for c in last.values())
+    is_ = "conflict" if p.get("mergeable") == "CONFLICTING" else "failed" if failed or roll.get("state") in bad else \
+        "running" if going else "draft" if p.get("isDraft") else "passed" if last else "open"
+    return {"is": is_, "at": 0 if going else max((when(c.get("completedAt") or c.get("createdAt")) for c in last.values()), default=0),
+            "draft": bool(p.get("isDraft")), "failed": failed}
+
+
+def prs_now(refs, seconds):
+    """{"owner/name#12": its state}, asked again when the last answer is older than this. A PR that merged or closed is
+    settled. Half an hour without an answer, and what the others were is no longer known."""
+    refs = [r for r in refs if r[0]]
+    d, keys, settled = read(ROWS), [f"{repo}#{n}" for repo, n in refs], ("merged", "closed")
+    kept = d.get("prs") or {}
+    ask = [r for r, k in zip(refs, keys) if kept.get(k, {}).get("is") not in settled]
+    if ask and time.time() - (d.get("asked") or 0) > (seconds if all(k in kept for k in keys) else min(seconds, 10)):
+        answer = ask_github(ask[:60])
+        with locked():
+            d = read(ROWS)
+            d["asked"] = time.time()
+            if answer is not None:  # a number GitHub doesn't know is kept too, as nothing
+                old = d.get("prs") or {}
+                d.update(answered=time.time(), prs={k: answer.get(k) or (old.get(k) if old.get(k, {}).get("is") in settled else {})
+                                                    for k in keys})
+            private(ROWS, d)
+        kept = d.get("prs") or {}
+    fresh = time.time() - (d.get("answered") or 0) < 1800
+    return {k: kept[k] for k in keys if kept.get(k) and (fresh or kept[k]["is"] in settled)}
+
+
+PR_STEPS = (("conflict", "Merge conflict"), ("failed", "Checks failed"), ("running", "Checks running"))
+
+
+def work_of(P, people, asks, repo, github=lambda refs: {}):
+    """<ws>/status.md's rows, each with who has it, how far it is, and which group it belongs in. What changes by itself comes
+    from where it changes: who is working from Orca, and each PR's state from GitHub."""
+    homes = any(p["id"] not in WORDS for p in people)
+    owner, rows, table = owner_words(), [], status_rows(P)
+    changed, states = track(table), github([x for r in table for x in pr_refs(r["text"], repo)]) or {}
+    for r in table:
         cell, phase, role, nxt, block = (r.get(k, "") for k in ("Feature", "Phase", "Current Role", "Next", "Blockers"))
-        tickets, folder = TICKET.findall(cell), folder_of(P, cell)
-        wid = base = tickets[0] if tickets else folder.name
-        while wid in used:
-            wid = f"{base}~{len(used)}"
-        used.add(wid)
+        tickets, folder, wid, until = r["tickets"], r["folder"], r["id"], r["until"]
+        wait = until and until > time.time()
         keys = {k for k in tickets + [folder.name] if len(k) > 3}
         named = lambda p, t: p["id"] not in WORDS and re.search(rf"\b{re.escape(p['name'])}\b", t)
         on = [p for p in people if any(re.search(rf"\b{re.escape(k)}\b", p["doing"]) for k in keys)]
@@ -968,9 +1135,14 @@ def work_of(P, people, asks, repo):
         n = n or ([int(m.group(1)), int(m.group(2))] if m and int(m.group(2)) else None)
         trouble = "" if re.match(r"(?:none|nothing|n/a)\b(?! of)|no(?: blockers?)?\W*$", plain(block), re.I) else plain(block)
         first = plain(phase).lower()
+        if until and UNTIL.search(block) and (live or not wait):
+            trouble = ""  # its time has come, or someone went ahead
+        rest = UNTIL.sub("", f"{phase} {trouble} {nxt}")
         if ask:
             group = "asked"
-        elif re.search(r"\bheld by\b|\bon hold\b|\bparked\b|\bpaused\b", f"{phase} {trouble} {nxt}", re.I):
+        elif wait and not live and not re.search(r"\bheld by\b", block, re.I):
+            group = "until"
+        elif re.search(r"\bheld by\b|\bon hold\b|\bparked\b|\bpaused\b", rest, re.I):
             group = "hold"
         elif re.search(rf"\b(?:{owner})\b", f"{phase} {trouble}", re.I) or re.fullmatch(rf"(?:{owner})", plain(role), re.I):
             group = "you"
@@ -983,17 +1155,28 @@ def work_of(P, people, asks, repo):
             group = "new"
         else:
             group = "moving" if live or not homes else "idle"
-        who = live or on[:1]
+        who = live or [p for p in on if named(p, nxt)][:1] or on[:1]
         if ask:  # the one who asked, then who waits for the answer
             who = list({p["id"]: p for p in (find_person(people, x) for x in [ask["from"], *ask["holds"]])}.values())
         fallback = role_in(role) or ("owner" if re.search(rf"\b(?:{owner})\b", role, re.I) else "orchestrator")
-        prs = list(dict.fromkeys(re.findall(r"(?<![\w/#])#(\d+)\b", " ".join(cells))))[:4]
-        note = plain(nxt) if group not in ("hold", "you", "blocked") or not trouble else trouble
+        prs = [{"n": n_, "name": f"#{n_}" if at == repo else f"{at.split('/')[-1]}#{n_}", "url": f"https://github.com/{at}/pull/{n_}" if at else "",
+                **states.get(f"{at}#{n_}", {"is": ""})} for at, n_ in pr_refs(r["text"], repo)
+               if at == repo or f"{at}#{n_}" in states]  # "notes.md#3" looks like another repository's PR, and isn't one
+        step = "" if group in ("ready", "new") else step_of(phase, nxt, {p["role"] for p in live})
+        known = {x["is"] for x in prs if x["is"]}
+        if group != "hold":  # a draft's checks are its developer's business; anyone else is waiting for the PR
+            step = next((word for is_, word in PR_STEPS if any(x["is"] == is_ and not x["draft"] for x in prs)), step)
+        if step in ("In review", "Fixing") and known and known <= {"merged", "closed"}:
+            step = "Merged" if "merged" in known else "Closed"
+        after = UNTIL.sub("", nxt).lstrip(" :,;.–—-") if until else nxt
+        note = plain(after) if group not in ("hold", "you", "blocked") or not trouble else trouble
         rows.append({"id": wid, "ticket": tickets[0] if tickets else "", "title": title_of(cell), "group": group,
-                     "step": "" if group in ("ready", "new") else step_of(phase, nxt, {p["role"] for p in live}),
-                     "note": ask["short"] if ask else note or plain(phase), "phase": plain(phase), "blockers": trouble, "next": plain(nxt),
+                     "step": step, "until": until if group == "until" else 0,
+                     "changed": {k: changed[wid][k] for k in ("at", "first")} if wid in changed else None,
+                     "note": ask["short"] if ask else note or plain(phase), "phase": plain(phase), "next": plain(nxt),
+                     "blockers": plain(UNTIL.sub("", block).lstrip(" :,;.")) if group == "until" else trouble,
                      "people": [p["id"] for p in who], "role": fallback, "of": n,
-                     "prs": [{"n": int(p), "url": f"https://github.com/{repo}/pull/{p}" if repo else ""} for p in prs]})
+                     "prs": prs})
     return rows
 
 
@@ -1142,14 +1325,15 @@ def view(project=None):
                       "pictures": [{"caption": x["caption"], "url": f"/pic/{a['id']}/{i}"} for i, x in enumerate(a["pictures"])],
                       "open": opens_shown(opens_of(a))})
     shown.sort(key=lambda a: (not a["holds"], a["at"]))  # those who hold others up first
-    work = work_of(P, people, asks, SLOW.get("repo", 600, repo_name))
+    work = work_of(P, people, asks, SLOW.get("repo", 600, repo_name) or "",
+                   lambda refs: SLOW.get("prs", 10, lambda: prs_now(refs, 60)))
     for w in work:  # what the Owner just said about it, until status.md says so
         names = (w["id"], w["ticket"] or w["id"])
         told = next((x["note"] for x in reversed(d["inbox"]) if x.get("note") and x.get("work") == w["id"]), None)
         a = next((a for a in d["asks"] if a["work"] in names and a["status"] in ("answered", "held")), None)
         if told:
             w["note"] = told
-        elif a and w["group"] in ("you", "blocked", "idle", "moving"):
+        elif a and w["group"] in ("you", "blocked", "idle", "moving", "until"):
             w.update(group="moving" if a["status"] == "answered" else "hold",
                      note="Has your answer" if a["status"] == "answered" else "On hold until you bring it up")
     tests = [t for t in d["tests"] if t["status"] in GOING or t["status"] == "done" and time.time() - t["ended"] < DAY]
@@ -1221,15 +1405,26 @@ def act(b, state=None):
                     "work": str(b.get("work") or "")[:120], "note": str(b.get("note") or "")[:80]}
         else:
             return {"ok": False, "why": "The board didn't understand that."}, 400
-        line, me = said(item, d), dict(d["listener"])
-        item["how"] = "chat" if me.get("chat") else "saved"  # until Orca says otherwise: a hook may look before it does
-        d["inbox"].append(item)
+        line, me = keep(d, item)
+    return {"ok": True, "how": pass_on(item, line, me) or listening(read(), [])}, 200
+
+
+def keep(d, item):
+    """Into the coordinator's inbox. What pass_on needs, once this is saved."""
+    me = dict(d["listener"])
+    item["how"] = "chat" if me.get("chat") else "saved"  # until Orca says otherwise: a hook may look before it does
+    d["inbox"].append(item)
+    return said(item, d), me
+
+
+def pass_on(item, line, me):
+    """To the coordinator's chat or terminal: how it got there, or nothing."""
     how = wake(line, me)
     with change() as d:
         for x in d["inbox"]:
             if x["id"] == item["id"]:
                 x["how"] = how or "saved"
-    return {"ok": True, "how": how or listening(read(), [])}, 200
+    return how
 
 
 CLICK = re.compile(r"\s*From the Owner board: .*\(Then: board done (\w+)\)\s*$", re.S)  # what wake() sends a chat
@@ -1359,15 +1554,19 @@ def cmd_serve(argv):
     except OSError as e:
         die(f"the board's port {info['port']} is taken: {e}")
     server.daemon_threads, server.info = True, info
-    peer()
+    P = peer()
     signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     private(SERVER, {**info, "pid": os.getpid()})
     while True:  # ends with the project, or when another took its place
-        time.sleep(5)
+        time.sleep(5 if P.POLL_SEC else 0.3)  # the tests don't wait
         if read(SERVER).get("pid") != os.getpid() or not Path(info["root"]).is_dir():
             return
         finish_left()
+        try:
+            times_up()
+        except (OSError, ValueError, KeyError):  # a table that can't be read now can be in five seconds
+            traceback.print_exc()
 
 
 def code():

@@ -6,6 +6,7 @@
                 [--title <text>] [--owner]   --owner: the Owner asked for it, so it runs outside working hours too
   peer wrap-up           working hours are over: tell every working peer to finish at its next clean point
   peer tell <home> <subject> <body> [--reply <message-id>]   send a message (--reply: answer an ask); Orca wakes the peer
+  peer retitle <home> "<title>"    its task has moved on: what the team list and the Owner board say it is doing
   peer switch [<home>...]          give live peers the project's current model and effort now (default: all)
   peer sleep <home>... | --idle    close idle peers' sessions to free the machine; the next dispatch wakes them
   peer adopt <home> <role> <terminal> [--on <environment>]   make a terminal started outside peer a home
@@ -1116,6 +1117,21 @@ def cmd_tell(argv):
     print(f"sent, but Orca has not woken {home} yet: {' '.join(held)}" if held else f"sent; Orca wakes {home} to read it")
 
 
+def cmd_retitle(argv):
+    """The task keeps its Orca record: Orca can't rename one, and only the team list and the board read this."""
+    if len(argv) != 2 or not argv[1].strip():
+        die('peer retitle <home> "<title>": the ticket, then what it is doing now')
+    home, title = argv[0], " ".join(argv[1].split())
+    reg = load()
+    if not home_or_die(reg, home).get("dispatch"):
+        die(f"{home} has no task to rename; see `peer list`")
+    if len(title) > 120:
+        die(f"that is {len(title)} characters: a title has up to 120")
+    reg["homes"][home]["title"] = title
+    save(reg)
+    print(f"{home}: {title}")
+
+
 # --- pending and watch ----------------------------------------------------------------------------------------------
 
 def names(reg):
@@ -1891,7 +1907,7 @@ def cmd_team(argv):
     save(reg)
 
 
-CMDS = {"dispatch": cmd_dispatch, "tell": cmd_tell, "switch": cmd_switch, "sleep": cmd_sleep, "release": cmd_sleep,
+CMDS = {"dispatch": cmd_dispatch, "tell": cmd_tell, "retitle": cmd_retitle, "switch": cmd_switch, "sleep": cmd_sleep, "release": cmd_sleep,
         "adopt": cmd_adopt, "watch": cmd_watch, "pending": cmd_pending, "ack": cmd_ack, "pr": cmd_pr, "prs": cmd_prs,
         "sizes": cmd_sizes, "limits": cmd_limits, "list": cmd_list, "team": cmd_team, "board-stamp": cmd_board_stamp,
         "hook": cmd_hook, "wrap-up": cmd_wrap_up}
@@ -1899,7 +1915,7 @@ CMDS = {"dispatch": cmd_dispatch, "tell": cmd_tell, "switch": cmd_switch, "sleep
 # What a peer may run itself: reading the team's state, and the hooks every session runs. The rest act for the coordinator.
 PEER_OK = {"sizes", "limits", "list", "prs", "hook"}
 # What works on any Orca: these read no worker or mail record. The hook says it itself, without failing the prompt.
-ANY_ORCA = {"sizes", "limits", "pr", "board-stamp", "hook"}
+ANY_ORCA = {"sizes", "limits", "pr", "retitle", "board-stamp", "hook"}
 
 
 def peer_home():
