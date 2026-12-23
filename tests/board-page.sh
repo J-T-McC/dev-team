@@ -214,8 +214,16 @@ OUT=$(CLAUDE_PLUGIN_ROOT="$T/older" CLAUDE_PROJECT_DIR=$PWD "$T/older/hooks/sess
 ok "an older version leaves a newer page up"    '[ "$(pid)" = "$P" ] && [[ $OUT == *"The Owner board is on"*"run /reload-plugins"* ]]'
 OUT=$("$T/older/bin/board" up); ok "also when asked for"  '[ "$(pid)" = "$P" ] && [ "$OUT" = "$URL" ]'
 OUT=$(CLAUDE_PLUGIN_ROOT="$T/newer" CLAUDE_PROJECT_DIR=$PWD "$T/newer/hooks/session-start.sh")
-ok "a newer one takes over"                     '[ "$(pid)" != "$P" ] && [[ $OUT == *"The Owner board is on"* && $OUT != *"/reload-plugins"* ]]'
+ok "a newer one takes over"                     '[ "$(pid)" != "$P" ] && [[ $OUT == *"The Owner board is on"* && $OUT != *"/reload-plugins"* && $OUT != *"moved"* ]]'
 rm -rf "$T/newer"; run up; ok "one that was removed is replaced" '[ "$OUT" = "$URL" ] && grep -q "$REPO " .git/dev-team/board-page-server.json'
+# The Owner keeps the page open, so a restart keeps its address: also when the old page is stuck, as on a busy machine.
+P=$(pid); kill -STOP "$P"; touch "$T/older/bin/board"; OUT=$("$T/older/bin/board" up)
+ok "a stuck page is ended, not left its address" '[ "$OUT" = "$URL" ] && [ "$(pid)" != "$P" ] && ! kill -0 "$P" 2>/dev/null'
+"$BOARD" down > /dev/null; PORT=${URL#http://127.0.0.1:}; PORT=${PORT%%/*}
+python3 -c 'import socket,sys,time;s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(("127.0.0.1",int(sys.argv[1])));s.listen();time.sleep(60)' "$PORT" & TAKEN=$!; sleep 0.5
+OUT=$(CLAUDE_PROJECT_DIR=$PWD "$REPO/hooks/session-start.sh"); kill "$TAKEN"
+ok "another program has it: moves, and says so" '[[ $OUT == *"page moved from port $PORT to "*"bin/board open"* ]]'
+run up; URL=$OUT; ok "and says so once"          '[[ $URL =~ ^http://[^[:space:]]+$ && $URL != *":$PORT/"* ]]'
 git worktree add -q "$T/peer" 2>/dev/null
 OUT=$(cd "$T/peer" && CLAUDE_PROJECT_DIR=$PWD "$REPO/hooks/session-start.sh"); ok "another worktree leaves it alone" '[[ $OUT != *"Owner board"* ]]'
 "$BOARD" open > /dev/null; ok "open: in the browser"  'grep -q "http://127.0.0.1:.*k=" "$T/opened"'

@@ -1812,15 +1812,18 @@ def up(from_hook=False):
         if answers(info) and info.get("root") == root and (info.get("code") == code() or outdated(info.get("code"))):
             return link(info)
         stop(info)
-        port = info.get("port") or 8800 + zlib.crc32(root.encode()) % 180
-        for _ in range(40):
+        port, patience = info.get("port") or 8800 + zlib.crc32(root.encode()) % 180, time.time() + 6 * bool(info.get("port"))
+        for _ in range(100):
             with socket.socket() as s:
                 s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 try:
                     s.bind(("127.0.0.1", port))
                     break
-                except OSError:
-                    port += 1
+                except OSError:  # the Owner has the page open at its old address: leave it only when something else keeps it
+                    if time.time() < patience:
+                        time.sleep(0.1)
+                    else:
+                        port += 1
         info = {"port": port, "key": info.get("key") or secrets.token_urlsafe(18), "root": root, "project": Path(root).name,
                 "code": code(), "pid": 0}
         private(SERVER, info)
@@ -1840,15 +1843,29 @@ def link(info):
 
 
 def stop(info):
-    if running(info.get("pid"), "board", "serve"):
-        os.kill(info["pid"], signal.SIGTERM)
-        for _ in range(30):
-            if not answers(info):
-                break
+    """Ends the page, and returns when it is gone: until then it keeps its address."""
+    for how in (signal.SIGTERM, signal.SIGKILL):
+        for n in range(30):
+            if not running(info.get("pid"), "board", "serve"):
+                return
+            if not n:
+                try:
+                    os.kill(info["pid"], how)
+                except ProcessLookupError:  # it ended by itself just now
+                    return
             time.sleep(0.1)
 
 
+def moved(before):
+    """What to say when the page has another address than before: the Owner's open tab then looks like a board that stopped."""
+    now = read(SERVER).get("port")
+    return f"The Owner board's page moved from port {before} to {now}: something else uses the old one. A tab the Owner has open " \
+           f"shows a board that stopped. Tell them once, and open the new one for them: `{PLUGIN}/bin/board open`." \
+        if before and now != before else ""
+
+
 def cmd_up(argv):
+    before = read(SERVER).get("port")
     if "--hook" in argv:
         if up(True):
             print(f"The Owner board is on: put what waits on the Owner there with `{PLUGIN}/bin/board ask`, and what they can try "
@@ -1856,11 +1873,13 @@ def cmd_up(argv):
             if outdated(read(SERVER).get("code")):
                 print("This session still has an older dev-team version than the Owner board's page. Tell the user once: run /reload-plugins "
                       "here, so that the hooks and commands are the new ones too.")
+            if moved(before):
+                print(moved(before))
         return
     where = up()
     with change() as d:
         listen(d)
-    print(where)
+    print("\n".join(filter(None, (where, moved(before)))))
 
 
 def cmd_open(argv):
