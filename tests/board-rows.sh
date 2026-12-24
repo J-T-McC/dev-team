@@ -130,7 +130,7 @@ finished dt-reviewer-1 "APP-228: second look"; stop
 ok "finished by someone the row doesn't name"  '[ -z "$OUT" ]'
 fresh; finished dt-dev-4 "Bank import: the third bank works"; stop
 ok "no name in the row: its role counts, and the task's title says which row" '[[ $OUT == *"APP-235: Wes finished"* ]]'
-fresh; ask '{"work": "APP-235", "question": "Which bank next?", "why": "Two are left.", "options": ["North", "South"]}'; stop
+fresh; ask '{"work": "APP-235", "question": "Which bank next?", "situation": "Two banks are left to import from.", "why": "Two are left.", "options": ["North", "South"]}'; stop
 ok "the Owner was asked about it: it waits for them" '[[ $OUT != *APP-235* ]]'; run done "$(run asks; grep -oE 'q[0-9]+ \| [^|]*Which bank' <<< "$OUT" | cut -d' ' -f1)" --drop
 finished_all() { python3 -c 'import json;p=".git/dev-team/peers.json";d=json.load(open(p));d["reports"]=[];json.dump(d,open(p,"w"))'; }
 finished_all; fresh

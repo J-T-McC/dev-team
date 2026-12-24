@@ -32,7 +32,7 @@ main{max-width:660px;margin:0 auto;padding:clamp(16px,4.5vh,44px) 20px 110px}mai
 .by{display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--soft);font-size:15px}.by .face{display:none}
 .big{margin-top:auto;padding-top:28px;margin-bottom:-6%;margin-left:-5%}.big .face{width:min(62%,46vh);height:auto}
 .right{padding:clamp(26px,6vh,64px) clamp(20px,4vw,64px) 90px;max-width:680px}
-.say{margin-top:16px;max-width:60ch}.say+.say{margin-top:12px}.right .say:first-child{margin-top:0}
+.say{margin-top:16px;max-width:60ch}.say+.say{margin-top:12px}.right .say:first-child{margin-top:0}.say.first{font-size:1.2em;line-height:1.4;font-weight:500;max-width:50ch}
 .pics{display:flex;gap:14px;margin-top:22px}.pics figure{margin:0;flex:1}.pics a{display:block}.pics img{display:block;width:100%;height:auto;max-height:46vh;object-fit:contain;background:light-dark(#fff,#eee);border:1px solid var(--line);border-radius:6px}.pics figcaption{font-size:15px;color:var(--soft);margin-top:6px}
 .ans{display:grid;gap:8px;margin-top:24px}
 .ans button{display:flex;gap:4px 14px;align-items:baseline;flex-wrap:wrap;min-height:52px;padding:13px 18px;border:1px solid var(--line);border-radius:8px}.ans button:hover{background:var(--hover)}
@@ -188,7 +188,7 @@ function ask(){const a=asks[at()];
     el('button',{class:'link',title:'Put it on hold until you bring it up',on:()=>later(a)},'Not now')),
    list&&el('div',{class:'jump'},asks.map(q=>el('button',{'aria-current':q==a,on:()=>focusOn(q)},faceOf(who(q.who),'you'),el('span',{},q.short),el('span',{class:'soft s'},age(q.at))))),
    el('h1',{class:a.question.length>90?'long':''},a.question),el('p',{class:'by'},faceOf(p,'you'),(p.name.toLowerCase()==p.word?p.name:`${p.name}, ${p.word}`)+', '+age(a.at)),el('div',{class:'big'},faceOf(p,'you'))),
-  el('div',{class:'right'},a.why.map(t=>el('p',{class:'say'},t)),
+  el('div',{class:'right'},a.gist&&el('p',{class:'say first'},a.gist),a.why.map(t=>el('p',{class:'say'},t)),
    a.steps.length>0&&el('ol',{},a.steps.map(x=>el('li',{},x))),
    a.pictures.length>0&&el('div',{class:'pics'+(a.pictures.length>2?' three':'')},a.pictures.map(x=>el('figure',{},el('a',{href:x.url,target:'_blank',rel:'noopener'},el('img',{src:x.url,alt:x.caption})),el('figcaption',{},x.caption)))),
    a.open.length>0&&el('div',{class:'foot reads'},a.open.map((o,n)=>linkTo(o,()=>opens({ask:a.id,n})))),

@@ -7,20 +7,22 @@ import { Image } from 'astro:assets';
 import focusLight from '../../../../../examples/board/focus-light.png';
 import focusDark from '../../../../../examples/board/focus-dark.png';
 
-Focus shows the team's questions one at a time, with who is asking, why it matters and what they recommend.
+Focus shows the team's questions one at a time. Each one is short enough to answer after a single read, even if you haven't followed the work.
 
 <div class="screenshot">
-  <Image class="only-light" src={focusLight} alt="Focus with sample data: a question from Nils, the lead engineer, asks how long to keep a deleted invoice, with a recommended answer of 90 days and two others." />
+  <Image class="only-light" src={focusLight} alt="Focus with sample data: a question from Nils, the lead engineer, asks how long to keep a deleted invoice. It starts with someone who deletes one by mistake and wants it back. The recommended answer is 90 days, with two others below it." />
   <Image class="only-dark" src={focusDark} alt="The same question in dark mode." />
 </div>
 
 ## What comes with a question
 
-A question says what people see today and what your choice changes, so you don't have to remember the work or look it up. It can also include:
+A question starts with what happens: what you or a customer does, and what happens then. Below that, one line says why the team needs you and another says what they recommend. The board refuses a question that leaves out the first part or runs too long.
+
+If you want to know more before you choose, there can be:
 
 - a picture of each design, if you're choosing between designs
 - up to five links to documents, mockups and pages
-- **More detail**, with the background, the ticket and who is waiting for your answer
+- **More detail**, with the ticket, who is waiting for your answer and sometimes an extra fact
 
 ## Answering
 

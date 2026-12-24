@@ -50,20 +50,26 @@ ok "settings, in either way of writing them"    '[ "$(json "[v[\"settings\"][k] 
 rm CLAUDE.local.md
 
 # --- asking ---------------------------------------------------------------------------------------------------------
-Q='{"question": "Pick a color?", "why": "Blue is easier to read.", "options": ["Blue | easier to read", "Red"]}'
+Q='{"question": "Pick a color?", "situation": "You open the page and see gray.", "why": "Blue is easier to read.", "options": ["Blue | easier to read", "Red"]}'
 export ORCA_AGENT_SESSION_ID=chat-1 ORCA_STRUCTURED_SESSION=1 CLAUDE_CODE_SESSION_ID=s-coord
 ask "$Q"
 ok "ask: on the board, with its id"             '[ $RC = 0 ] && [[ $OUT == "q7 is on the board. When it is answered: board done q7" ]]'
 ask "${Q/Red/Green}"
 ok "ask again: the same question, replaced"     '[[ $OUT == "q7 is on the board (updated)"* ]] && [ "$(json "[a[\"options\"][1][\"label\"] for a in v[\"asks\"] if a[\"id\"]==\"q7\"]")" = "['"'Green'"']" ]'
-for bad in '{"question": "Q?", "options": ["a", "b"]}|"why" is missing' '{"question": "Q?", "why": "w", "options": ["a"]}|two to four' \
-           '{"question": "Q?", "why": "w", "options": ["a", "b"], "pictures": ["A = nope.png"]}|no file nope.png' \
-           '{"question": "Q?", "why": "w", "options": ["a", "b"], "open": "CLAUDE.md/x"}|no file' \
-           '{"question": "Q?", "why": "w", "options": ["a", "b"], "open": ".gitignore"}|can'"'"'t be shown' \
-           '{"question": "Q?", "why": "w", "options": ["a", "b"], "open": ["The rules = CLAUDE.md", "docs/status.md"]}|write each as "name = file or link"' \
-           '{"question": "Q?", "why": "w", "options": ["a", "b"], "open": ["A = CLAUDE.md", "B = CLAUDE.md", "C = CLAUDE.md", "D = CLAUDE.md", "E = CLAUDE.md", "F = CLAUDE.md"]}|up to five' \
-           '{"question": "Q?", "why": "w", "options": ["a", "b"], "colour": 1}|unknown field: colour' \
-           '{"question": "Q?", "why": "w", "options": ["a", "b"], "steps": ["Open it."]}|goes under Testing' 'nonsense|not valid JSON'; do
+LONG=$(printf 'word %.0s' $(seq 40))
+for bad in '{"question": "Q?", "situation": "s", "options": ["a", "b"]}|"why" is missing' '{"question": "Q?", "why": "w", "options": ["a", "b"]}|"situation" is missing: what someone does or sees' \
+           '{"question": "Q?", "why": "w", "gist": "g", "options": ["a", "b"]}|it replaces "gist"' '{"question": "Q?", "situation": "s", "gist": "g", "why": "w", "options": ["a", "b"]}|"gist" is not shown any more' \
+           '{"question": "Q?", "situation": "s", "why": ["a", "b", "c"], "options": ["a", "b"]}|two short lines' \
+           '{"question": "Q?", "situation": "s", "why": "'"$LONG"'", "options": ["a", "b"]}|"why" is 199 characters; keep it under 160, with only what they need to choose. Cut the rest' \
+           '{"question": "Q?", "situation": "'"$LONG"'", "why": "w", "options": ["a", "b"]}|"situation" is 199 characters' \
+           '{"question": "Q?", "situation": "s", "why": "w", "options": ["a", "b"], "details": {"a": "1", "b": "2", "c": "3", "d": "4"}}|"details" takes up to three' '{"question": "Q?", "situation": "s", "why": "w", "options": ["a"]}|two to four' \
+           '{"question": "Q?", "situation": "s", "why": "w", "options": ["a", "b"], "pictures": ["A = nope.png"]}|no file nope.png' \
+           '{"question": "Q?", "situation": "s", "why": "w", "options": ["a", "b"], "open": "CLAUDE.md/x"}|no file' \
+           '{"question": "Q?", "situation": "s", "why": "w", "options": ["a", "b"], "open": ".gitignore"}|can'"'"'t be shown' \
+           '{"question": "Q?", "situation": "s", "why": "w", "options": ["a", "b"], "open": ["The rules = CLAUDE.md", "docs/status.md"]}|write each as "name = file or link"' \
+           '{"question": "Q?", "situation": "s", "why": "w", "options": ["a", "b"], "open": ["A = CLAUDE.md", "B = CLAUDE.md", "C = CLAUDE.md", "D = CLAUDE.md", "E = CLAUDE.md", "F = CLAUDE.md"]}|up to five' \
+           '{"question": "Q?", "situation": "s", "why": "w", "options": ["a", "b"], "colour": 1}|unknown field: colour' \
+           '{"question": "Q?", "situation": "s", "why": "w", "options": ["a", "b"], "steps": ["Open it."]}|goes under Testing' 'nonsense|not valid JSON'; do
   ask "${bad%|*}"; ok "ask refuses: ${bad##*|}"      '[ $RC = 2 ] && [[ $OUT == *"${bad##*|}"* ]]'
 done
 run done q7 --drop
@@ -239,7 +245,7 @@ done
 if [ -z "$CH" ]; then echo "skip the page in a browser: no Chrome found (set CHROME=<path>)"; else
   DOM=$("$CH" --headless --disable-gpu --no-sandbox --user-data-dir="$T/chrome" --virtual-time-budget=3000 --dump-dom "$URL" 2>/dev/null)
   OUT=${DOM#*<header>}
-  ok "the page draws the question and its answers" '[[ $DOM == *"<h1 class=\"\">Release 2.8 to all customers?</h1>"* && $DOM == *"Release now"* && $DOM == *"class=\"pup\""* && $DOM == *"<title>(2) solo board</title>"* ]]'
+  ok "the page draws the question and its answers" '[[ $DOM == *"<h1 class=\"\">Release 2.8 to all customers?</h1>"*"<p class=\"say first\">Customers can download"* && $DOM == *"Release now"* && $DOM == *"class=\"pup\""* && $DOM == *"<title>(2) solo board</title>"* ]]'
 fi
 run down; ok "down: stopped" '[[ $OUT == "the page is stopped"* ]] && ! curl -s -m 2 "$URL" > /dev/null'
 # After a restart the recorded process numbers can belong to anything: never stop one that isn't the board.
