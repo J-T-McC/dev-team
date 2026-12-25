@@ -278,6 +278,10 @@ ok "a newer one takes over"                     '[ "$(pid)" != "$P" ] && [[ $OUT
 prompt() { OUT=$(echo '{"session_id": "s-coord", "prompt": "Anything new?"}' | "$1/bin/peer" hook prompt); }
 P=$(pid); prompt "$REPO"; ok "a prompt with an older version leaves it" '[ "$(pid)" = "$P" ]'
 prompt "$T/newest"; ok "after a reload, a prompt renews it" '[ "$(pid)" != "$P" ] && grep -q "$T/newest " .git/dev-team/board-page-server.json && [[ $OUT != *"moved"* ]]'
+# Where no DNS server answers, looking up this machine's name takes half a minute: a hook would give up first.
+mkdir "$T/nodns"; printf 'import socket, time\nsocket.getfqdn = lambda *a: time.sleep(20) or "x"\n' > "$T/nodns/sitecustomize.py"
+"$BOARD" down > /dev/null; S=$SECONDS; OUT=$(PYTHONPATH="$T/nodns" "$T/newest/bin/board" up)
+ok "it starts without a name lookup"            '[ "$OUT" = "$URL" ] && [ $((SECONDS - S)) -lt 15 ]'
 "$T/newest/bin/board" down > /dev/null; prompt "$T/newest"; ok "one that was stopped stays down" '! curl -s -m 2 "$URL" > /dev/null'
 rm -rf "$T/newer" "$T/newest"; run up; ok "one that was removed is replaced" '[ "$OUT" = "$URL" ] && grep -q "$REPO " .git/dev-team/board-page-server.json'
 # The Owner keeps the page open, so a restart keeps its address: also when the old page is stuck, as on a busy machine.

@@ -57,8 +57,8 @@ The page listens on 127.0.0.1 only and opens with a key that is in its link. An 
 browser that is another site, so a mockup's script can't answer for the Owner. The board's state is machine-local:
 <git common dir>/dev-team/board-page.json. Nothing here goes on the network.
 """
-import fcntl, hashlib, hmac, html, http.server, ipaddress, json, mimetypes, os, re, secrets, shutil, signal, socket, subprocess, sys
-import threading, time, traceback, zlib
+import fcntl, hashlib, hmac, html, http.server, ipaddress, json, mimetypes, os, re, secrets, shutil, signal, socket, socketserver
+import subprocess, sys, threading, time, traceback, zlib
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -110,7 +110,7 @@ ROWS = STATE / "board-rows.json"  # when each row of the status table last chang
 # --- state ----------------------------------------------------------------------------------------------------------
 
 def private(path, data):
-    tmp = path.with_name(path.name + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")  # the page and who starts it can write at the same moment
     with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
     os.replace(tmp, path)
@@ -1936,10 +1936,17 @@ def show(b):
     return bool(h.get("terminal")) and bool(orca("terminal", "switch", "--terminal", h["terminal"])[0].get("ok"))
 
 
+class Server(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        """Python's own also looks up this machine's network name, which takes half a minute where no DNS server answers."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
+
+
 def cmd_serve(argv):
     info = read(SERVER)
     try:
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", info["port"]), Page)
+        server = Server(("127.0.0.1", info["port"]), Page)
     except OSError as e:
         die(f"the board's port {info['port']} is taken: {e}")
     server.daemon_threads, server.info = True, info
@@ -2011,8 +2018,9 @@ def up(from_hook=False):
         private(SERVER, info)
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
         with open(STATE / "board-page.log", "w") as log:
-            subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "serve"], cwd=root, env=env, stdin=subprocess.DEVNULL,
-                             stdout=log, stderr=log, start_new_session=True)
+            page = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "serve"], cwd=root, env=env, stdin=subprocess.DEVNULL,
+                                    stdout=log, stderr=log, start_new_session=True)
+        private(SERVER, {**info, "pid": page.pid})  # so that a stop finds a page that is still starting
         for _ in range(60):
             if answers(read(SERVER)):
                 return link(info)
