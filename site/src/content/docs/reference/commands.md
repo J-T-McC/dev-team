@@ -53,7 +53,7 @@ Makes heavy jobs take turns on the machine.
 
 | Command | What it does |
 |---|---|
-| `slot run <label> [--prio N] [--pool <name>] -- <command>` | waits for a free slot, runs the command, frees the slot when it ends. Lower `--prio` goes first (default 5; the critical path takes 1). `--pool browser` is for browser checks of up to two minutes |
+| `slot run <label> [--prio N] [--pool <name>] -- <command>` | waits for a free slot, runs the command, frees the slot when it ends. Lower `--prio` goes first (default 5; the critical path takes 1). At the same `--prio`, a session with a job already running lets the others go first. `--pool browser` is for browser checks of up to two minutes |
 | `slot status` | who holds a slot and who waits, in every pool |
 
 ### Board, setup, sync, audit and retro

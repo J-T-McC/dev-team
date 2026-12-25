@@ -5,7 +5,8 @@
                                                                 slot when it ends
   slot status                                   who holds a slot and who waits, in every pool
 
-Lower --prio goes first (default 5; the critical path takes 1); the same prio is first come, first served.
+Lower --prio goes first (default 5; the critical path takes 1). At the same prio it is first come, first served, except
+that a session with a job running in the pool goes after those with none: several jobs at once can't keep the others out.
 DEV_TEAM_SLOTS sets the number of slots (default 2), DEV_TEAM_SLOT_WAIT the longest wait in minutes (default 60;
 past it, exit 75). A slot frees itself when its holder exits, however it exits. Stopping `slot` (SIGTERM, SIGINT,
 SIGHUP) stops the command it runs and that command's children too, so a server never outlives its slot.
@@ -16,7 +17,7 @@ already started detached, `slot run db --pool containers -- docker wait <contain
 pool's size (default 2). --pool browser is for browser checks of up to two minutes: a job that waits in the main line is
 told when that pool has a place.
 """
-import fcntl, os, re, signal, subprocess, sys, time
+import fcntl, os, re, signal, subprocess, sys, time, zlib
 from pathlib import Path
 
 BASE = Path(os.environ.get("DEV_TEAM_SLOT_DIR") or Path.home() / ".cache" / "dev-team" / "slots")
@@ -46,16 +47,37 @@ def alive(pid):
         return True
 
 
+def whose():
+    """The session that runs this, short enough for a file name; "" outside one."""
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("ORCA_TERMINAL_HANDLE") or ""
+    return f"{zlib.crc32(session.encode()):08x}" if session else ""
+
+
+def busy():
+    """The sessions with a job running in this pool."""
+    out = set()
+    for i in range(SLOTS):
+        try:
+            _, pid, _, who = (DIR / f"slot-{i}.info").read_text().rstrip("\n").split("\t")
+        except (OSError, ValueError):  # never used, or written by a version that didn't say whose it was
+            continue
+        if who and alive(int(pid)):
+            out.add(who)
+    return out
+
+
 def line():
     """Live waiters, first in line first; entries of dead waiters are removed."""
     out = []
     for f in (DIR / "wait").glob("*"):
-        prio, t, pid, label = f.name.split("-", 3)
+        prio, t, pid, label, *who = f.name.split("-", 4)
         if alive(int(pid)):
-            out.append((int(prio), int(t), f, label))
+            out.append((int(prio), who[0] if who else None, int(t), f, label))
         else:
             f.unlink(missing_ok=True)
-    return sorted(out)
+    # An older version of this script goes by time only. With one in line, so does this: both must see the same one first.
+    running = busy() if all(who is not None for _, who, *_ in out) else ()
+    return sorted((prio, who in running, *rest) for prio, who, *rest in out)
 
 
 def take(i):
@@ -92,13 +114,13 @@ def run(argv):
     pool = use_pool(head[head.index("--pool") + 1] if "--pool" in head else None)
     where = "" if pool == "default" else f" in pool {pool}"
     (DIR / "wait").mkdir(parents=True, exist_ok=True)
-    me = DIR / "wait" / f"{prio:03d}-{time.time_ns()}-{os.getpid()}-{label}"
+    me = DIR / "wait" / f"{prio:03d}-{time.time_ns()}-{os.getpid()}-{label}-{whose()}"
     me.touch()
     start, said, fd = time.time(), False, None
     try:
         while fd is None:
             waiting = line()
-            if waiting and waiting[0][2] == me:
+            if waiting and waiting[0][3] == me:
                 for i in range(SLOTS):
                     fd = take(i)
                     if fd is not None:
@@ -106,7 +128,7 @@ def run(argv):
                 if fd is not None:
                     break
             if not said:
-                place = next((n for n, w in enumerate(waiting, 1) if w[2] == me), 1)
+                place = next((n for n, w in enumerate(waiting, 1) if w[3] == me), 1)
                 hint = ". A browser check of up to two minutes can go now: stop this and add --pool browser" \
                     if pool == "default" and has_place("browser") else ""
                 print(f"slot: {label} waiting, {place} in line for {SLOTS} slot(s){where}{hint}", file=sys.stderr)
@@ -117,7 +139,7 @@ def run(argv):
             time.sleep(POLL)
     finally:
         me.unlink(missing_ok=True)
-    (DIR / f"slot-{i}.info").write_text(f"{label}\t{os.getpid()}\t{time.strftime('%H:%M:%S')}\n")
+    (DIR / f"slot-{i}.info").write_text(f"{label}\t{os.getpid()}\t{time.strftime('%H:%M:%S')}\t{whose()}\n")
     print(f"slot: {label} has slot {i + 1} of {SLOTS}{where}", file=sys.stderr)
     sys.exit(supervise(cmd))
 
@@ -196,7 +218,7 @@ def pool_status(indent):
             info = (DIR / f"slot-{i}.info")
             label, pid, since = (info.read_text().split("\t") + ["?"] * 3)[:3] if info.exists() else ("?", "?", "?")
             print(f"{indent}slot {i + 1}: {label} (pid {pid}, since {since.strip()})")
-    for n, (prio, _, _, label) in enumerate(line(), 1):
+    for n, (prio, _, _, _, label) in enumerate(line(), 1):
         print(f"{indent}waiting {n}: {label} (prio {prio})")
 
 

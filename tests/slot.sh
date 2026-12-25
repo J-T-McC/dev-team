@@ -21,6 +21,17 @@ wait
 ok "critical path goes first"         '[ "$(cat order | tr "\n" " ")" = "critical low " ]'
 ok "slots free once their jobs end"   '[[ $("$SLOT" status) == "slot 1: free" ]]'
 
+# One session with several jobs in line, another with one: the other's goes in between.
+as() { CLAUDE_CODE_SESSION_ID=$1 DEV_TEAM_SLOTS=2 "$SLOT" run "$2" -- sh -c "echo $2 >> turns; until [ -f go-$2 ]; do sleep 0.05; done" 2>/dev/null & sleep 0.3; }
+as s-many many1; as s-many many2; as s-many many3; as s-one one1
+ok "status: a session with jobs running waits behind" '[[ $(DEV_TEAM_SLOTS=2 "$SLOT" status) == *"waiting 1: one1 (prio 5)"*"waiting 2: many3 (prio 5)"* ]]'
+touch "slots/wait/005-9999999999999999999-$$-older"
+ok "with an older version in line: by time, as it does" '[[ $(DEV_TEAM_SLOTS=2 "$SLOT" status) == *"waiting 1: many3"*"waiting 2: one1"*"waiting 3: older"* ]]'
+rm slots/wait/*-older
+touch go-many1; sleep 0.5; ok "the next place goes to the other session" '[ "$(tr "\n" " " < turns)" = "many1 many2 one1 " ]'
+touch go-many2; sleep 0.5; ok "then to the first again"  '[ "$(tr "\n" " " < turns)" = "many1 many2 one1 many3 " ]'
+touch go-many3 go-one1; wait
+
 "$SLOT" run fails -- sh -c 'exit 3' 2>/dev/null
 ok "the job's exit code comes back"   '[ $? = 3 ]'
 
