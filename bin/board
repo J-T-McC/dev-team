@@ -32,7 +32,8 @@ A question, as JSON:
    "details": {"Change it later": "Easy: the steps stay the same."},    rarely needed: up to three facts behind "More detail".
                                      What could change the answer goes in "why"
    "open": ["The designs = docs/features/setup/mockups/index.html", "The brief = docs/features/setup/brief.md"]}
-                                     name = a file in the project, or a link; up to five
+                                     name = a file in the project, or a link; up to five. A file opens in the browser, with what
+                                     its own folder holds. The page links the ticket in "work" and each PR the question names
 Write it for someone who comes from other work and has never heard of this: they read it once, and choose or open a link.
 More text is not more context. Needed: question, situation, why, options. In characters: question, situation and each of
 the two lines of "why" 160, short 90, an answer 60 and its note 60, a detail 200. Too long: cut it, and link the document.
@@ -52,21 +53,24 @@ Something to try, as JSON:
                          "How is the sound? | The Foghorn | Just right / Too loud / Too quiet"]}]}    | answers, the right one first
 A bug they caught, fixed: {"rematch": "b7", "from": "dt-dev-1"} puts its own round back. "about" says what changed.
 
-The page listens on 127.0.0.1 only and opens with a key that is in its link. Its state is machine-local:
+The page listens on 127.0.0.1 only and opens with a key that is in its link. An attached file opens as localhost instead: to the
+browser that is another site, so a mockup's script can't answer for the Owner. The board's state is machine-local:
 <git common dir>/dev-team/board-page.json. Nothing here goes on the network.
 """
-import fcntl, hmac, html, http.server, ipaddress, json, mimetypes, os, re, secrets, shutil, signal, socket, subprocess, sys
+import fcntl, hashlib, hmac, html, http.server, ipaddress, json, mimetypes, os, re, secrets, shutil, signal, socket, subprocess, sys
 import threading, time, traceback, zlib
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 sys.dont_write_bytecode = True
 PLUGIN = Path(__file__).resolve().parent.parent
 PAGE = PLUGIN / "templates" / "board-page"
 OPENS = {".html", ".htm", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".md", ".txt"}
 PICTURES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
+PARTS = OPENS | {".css", ".js", ".mjs", ".json", ".woff", ".woff2", ".ttf", ".otf", ".ico", ".avif", ".mp3", ".m4a", ".wav", ".ogg", ".mp4",
+                 ".webm"}  # what an attached page may load from its own folder
 WORDS = {"product-manager": "product manager", "designer": "designer", "principal-engineer": "lead engineer",
          "senior-developer": "developer", "reviewer": "reviewer", "orchestrator": "coordinator"}
 ROLE_RE = (("product-manager", r"product[- ]manager|\bPM\b"), ("designer", r"designer"),
@@ -1333,6 +1337,31 @@ def prs_shown(r, repo, states):
             if at == repo or f"{at}#{n}" in states]  # "notes.md#3" looks like another repository's PR, and isn't one
 
 
+def ticket_url(P):
+    """Where a ticket opens, with {id} for its number, or "": the Ticket link of standards/tickets.md, or Linear's own address."""
+    text = read_text(P.ws_root() / "standards" / "tickets.md")
+    said = re.search(r"\*\*Ticket link:\*\*\s*`?(https?://[^\s`]*\{id\}[^\s`]*)", text, re.I)
+    space = re.search(r"\*\*Workspace:\*\*\s*`?([a-z0-9][a-z0-9-]*)`?(?=\s*(?:\(|$))", text, re.M)
+    linear = re.search(r"\*\*System:\*\*\s*`?linear\b", text, re.I)
+    return said[1] if said else f"https://linear.app/{space[1]}/issue/{{id}}" if linear and space else ""
+
+
+def links_about(x, text, row, tickets_at, repo, states):
+    """The ticket a question or test is about, and its PRs: those its words name, or else those of its row that are still open.
+    Left out: what it links to already."""
+    tickets = TICKET.findall(x["work"]) or ([row["ticket"]] if row and row["ticket"] else [])
+    prs = prs_shown({"text": text}, repo, states) or [p for p in (row or {}).get("prs", []) if p["is"] not in ("merged", "closed")]
+    out = [{"name": t, "url": tickets_at.replace("{id}", t), "is": ""} for t in dict.fromkeys(tickets) if tickets_at] + prs[:5]
+    had = {o["at"].rstrip("/") for o in opens_of(x)}
+    return [o for o in out if o["url"] and o["url"] not in had]
+
+
+def words_of(x):
+    """What a question or a test says, for the PRs it names."""
+    return " ".join([x.get("question", ""), x.get("gist", ""), *x.get("why", []), *(o["label"] + " " + o["note"] for o in x.get("options", [])),
+                     *(v for _, v in x.get("details", [])), x.get("title", ""), x.get("about", "")])
+
+
 def work_of(P, people, asks, repo, github=lambda refs: {}, reports=()):
     """<ws>/status.md's rows, each with who has it, how far it is, and which group it belongs in. What changes by itself comes
     from where it changes: who is working from Orca, and each PR's state from GitHub."""
@@ -1512,13 +1541,131 @@ def read_text(p):
         return ""
 
 
+def pass_for(at, key):
+    """The part of an attached file's address that lets the browser in: the board's cookie is not sent to localhost."""
+    return hmac.new(key.encode(), at.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def file_link(at):
+    info = read(SERVER)
+    return f"http://localhost:{info['port']}/file/{pass_for(at, info['key'])}/{quote(Path(at).name)}" if info.get("port") else ""
+
+
+def attached(ticket, rest, key):
+    """The file behind an attached file's address: the one on the board, or one its page loads from the same folder."""
+    d = read()
+    at = next((o["at"] for x in d["asks"] + d["tests"] for o in opens_of(x)
+               if not a_link(o["at"]) and hmac.compare_digest(pass_for(o["at"], key), ticket)), None)
+    if not at or "\0" in rest or any(part.startswith(".") for part in rest.split("/")):
+        return None
+    folder = Path(at).parent.resolve()
+    f = (folder / rest).resolve()
+    return f if f.is_relative_to(folder) and f.is_file() and f.suffix.lower() in PARTS else None
+
+
+def inline(t):
+    """One line of Markdown as HTML. Code is set aside first, and everything else is escaped."""
+    kept = []
+    t = re.sub(r"(`+)(.+?)\1", lambda m: kept.append(m[2].strip()) or f"\0{len(kept) - 1}\0", t.replace("\0", ""))
+
+    def link(m):
+        text, where = m[2], html.unescape(m[3])
+        if re.match(r"(?!https?://)[a-z][\w+.-]*:|/|\.\.", where, re.I):
+            return text  # nothing the page can open: its address is on this machine, or above the file's folder
+        if m[1]:
+            return f'<img src="{html.escape(where)}" alt="{text}">'
+        out = ' target="_blank" rel="noopener noreferrer"' if a_link(where) else ""
+        return f'<a href="{html.escape(where)}"{out}>{text}</a>'
+
+    t = html.escape(t)
+    t = re.sub(r"(!?)\[([^\]]*)\]\(\s*([^)\s]+)(?:\s[^)]*)?\)", link, t)
+    t = re.sub(r"(?<![\"=>/\w])(https?://[^\s<)]+[^\s<).,;:])", r'<a href="\1" target="_blank" rel="noopener noreferrer">\1</a>', t)
+    t = re.sub(r"\*\*(\S.*?)\*\*", r"<b>\1</b>", t)
+    t = re.sub(r"(?<![\w*])\*(\S[^*]*?)\*(?![\w*])|(?<![\w/])_(\S[^_]*?)_(?![\w/])", lambda m: f"<i>{m[1] or m[2]}</i>", t)
+    t = re.sub(r"~~(\S.*?)~~", r"<s>\1</s>", t)
+    return re.sub(r"\0(\d+)\0", lambda m: f"<code>{html.escape(kept[int(m[1])])}</code>", t)
+
+
+ITEM = re.compile(r"(\s*)([-*+]|\d+[.)])\s+(.*)")
+RULE = re.compile(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
+
+
+def markdown(text):
+    """A workspace document as HTML: headings, paragraphs, lists, tables, quotes and code. Any HTML in it is shown, not run."""
+    text = re.sub(r"\A---\n.*?\n---\n|<!--.*?-->", "", text.replace("\r\n", "\n"), flags=re.S)
+    lines, out, i = text.split("\n"), [], 0
+    cells = lambda row: [inline(c.strip().replace("\\|", "|")) for c in re.split(r"(?<!\\)\|", row.strip().strip("|"))]
+    starts = lambda x: re.match(r"\s*(#{1,6}\s|>|```|~~~)|\s*([-*_])(\s*\2){2,}\s*$", x) or ITEM.match(x)
+    table = lambda n: n + 1 < len(lines) and "|" in lines[n] and "|" in lines[n + 1] and "-" in lines[n + 1] and RULE.match(lines[n + 1])
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        if not line.strip():
+            continue
+        fence, head = re.match(r"\s*(```+|~~~+)", line), re.match(r"\s*(#{1,6})\s+(.*?)\s*#*$", line)
+        if fence:
+            code = []
+            while i < len(lines) and not lines[i].strip().startswith(fence[1]):
+                code.append(lines[i])
+                i += 1
+            i += 1
+            out.append(f"<pre>{html.escape(chr(10).join(code))}</pre>")
+        elif head:
+            out.append(f"<h{len(head[1])}>{inline(head[2])}</h{len(head[1])}>")
+        elif re.match(r"\s*([-*_])(\s*\1){2,}\s*$", line):
+            out.append("<hr>")
+        elif line.lstrip().startswith(">"):
+            quote_ = [line]
+            while i < len(lines) and lines[i].lstrip().startswith(">"):
+                quote_.append(lines[i])
+                i += 1
+            out.append("<blockquote>" + markdown("\n".join(re.sub(r"^\s*> ?", "", x) for x in quote_)) + "</blockquote>")
+        elif table(i - 1):
+            rows = ["<tr>" + "".join(f"<th>{c}</th>" for c in cells(line)) + "</tr>"]
+            i += 1
+            while i < len(lines) and "|" in lines[i]:
+                rows.append("<tr>" + "".join(f"<td>{c}</td>" for c in cells(lines[i])) + "</tr>")
+                i += 1
+            out.append(f'<div class="wide"><table>{"".join(rows)}</table></div>')
+        elif ITEM.match(line):
+            open_, items = [], [line]  # open_: the lists this item is inside, as (indent, tag)
+            while i < len(lines) and (ITEM.match(lines[i]) or lines[i].strip() and (lines[i][0].isspace() or not starts(lines[i]))
+                                      or not lines[i].strip() and i + 1 < len(lines) and (ITEM.match(lines[i + 1]) or lines[i + 1][:2] == "  ")):
+                items.append(lines[i])
+                i += 1
+            for x in items:
+                m = ITEM.match(x)
+                if not m:  # the rest of the item before it
+                    out.append(" " + inline(x.strip()) if x.strip() else "")
+                    continue
+                deep, tag = len(m[1].expandtabs(4)), "ol" if m[2][0].isdigit() else "ul"
+                while open_ and (deep < open_[-1][0] or deep == open_[-1][0] and tag != open_[-1][1]):
+                    out.append(f"</li></{open_.pop()[1]}>")
+                if open_ and deep == open_[-1][0]:
+                    out.append("</li>")
+                else:
+                    open_.append((deep, tag))
+                    out.append(f'<ol start="{int(m[2][:-1])}">' if tag == "ol" else "<ul>")
+                box = re.match(r"\[([ xX])\]\s+(.*)", m[3])
+                out.append("<li>" + (("☐ " if box[1] == " " else "☑ ") + inline(box[2]) if box else inline(m[3])))
+            out += [f"</li></{tag}>" for _, tag in reversed(open_)]
+        else:
+            para = [line]
+            while i < len(lines) and lines[i].strip() and not starts(lines[i]) and not table(i):
+                para.append(lines[i])
+                i += 1
+            out.append("<p>" + "<br>".join(inline(x.strip()) for x in para) + "</p>" if any(x.endswith("  ") for x in para)
+                       else "<p>" + inline(" ".join(x.strip() for x in para)) + "</p>")
+    return "\n".join(out)
+
+
 def opens_shown(opens):
     return [{"name": o["name"] or ("Open the link" if a_link(o["at"]) else f"Open {Path(o['at']).name}"),
-             "link": o["at"] if a_link(o["at"]) else "",
+             "link": o["at"] if a_link(o["at"]) else file_link(o["at"]),
              "up": not a_link(o["at"]) or SLOW.get("up " + "/".join(o["at"].split("/")[:3]), 1.5, lambda o=o: answering(o["at"]))} for o in opens]
 
 
-def test_shown(t, d, people):
+def test_shown(t, d, people, links=()):
     about, b = t["about"], next((x for x in d["bugs"] if x["id"] == t["rematch"]), None)
     if b:
         at = datetime.fromtimestamp(b["at"])
@@ -1527,7 +1674,7 @@ def test_shown(t, d, people):
         about = (f"You caught it {when}: {b['ask']} {b['answer']}. " if b["status"] == "loose" else "") + (about or "The team says it is fixed.")
     return {**{k: t[k] for k in ("id", "work", "title", "minutes", "needs", "setup", "ticks", "results", "live", "status", "rematch")},
             "rounds": [{**r, "press": presses(r)} for r in t["rounds"]],
-            "about": about, "who": find_person(people, t["from"])["id"], "open": opens_shown(t["open"])}
+            "about": about, "who": find_person(people, t["from"])["id"], "open": opens_shown(t["open"]), "links": list(links)}
 
 
 def view(project=None):
@@ -1546,8 +1693,22 @@ def view(project=None):
                       "pictures": [{"caption": x["caption"], "url": f"/pic/{a['id']}/{i}"} for i, x in enumerate(a["pictures"])],
                       "open": opens_shown(opens_of(a))})
     shown.sort(key=lambda a: (not a["holds"], a["at"]))  # those who hold others up first
-    work = work_of(P, people, asks, SLOW.get("repo", 600, repo_name) or "",
-                   lambda refs: SLOW.get("prs", 10, lambda: prs_now(refs, 60)), reg.get("reports") or [])
+    tests = [t for t in d["tests"] if t["status"] in GOING or t["status"] == "done" and time.time() - t["ended"] < DAY]
+    repo, about, states = SLOW.get("repo", 600, repo_name) or "", {x["id"]: words_of(x) for x in asks + tests}, {}
+
+    def github(refs):
+        refs = list(dict.fromkeys(refs + [r for text in about.values() for may in pr_refs(text, repo) for r in may]))
+        states.update(SLOW.get("prs", 10, lambda: prs_now(refs, 60)) or {})
+        return states
+    work, tickets_at = work_of(P, people, asks, repo, github, reg.get("reports") or []), ticket_url(P)
+    for w in work:
+        w["link"] = tickets_at.replace("{id}", w["ticket"]) if w["ticket"] else ""
+
+    def links_of(x):
+        row = next((w for w in work if x["work"] and x["work"] in (w["id"], w["ticket"])), None)
+        return links_about(x, about[x["id"]], row, tickets_at, repo, states)
+    for a in shown:
+        a["links"] = links_of(next(x for x in asks if x["id"] == a["id"]))
     for w in work:  # what the Owner just said about it, until status.md says so
         names = (w["id"], w["ticket"] or w["id"])
         told = next((x["note"] for x in reversed(d["inbox"]) if x.get("note") and x.get("work") == w["id"]), None)
@@ -1557,7 +1718,6 @@ def view(project=None):
         elif a and w["group"] in ("you", "blocked", "idle", "moving", "until"):
             w.update(group="moving" if a["status"] == "answered" else "hold",
                      note="Has your answer" if a["status"] == "answered" else "On hold until you bring it up")
-    tests = [t for t in d["tests"] if t["status"] in GOING or t["status"] == "done" and time.time() - t["ended"] < DAY]
     for w in work:
         t = next((t for t in tests if t["status"] in GOING and t["work"] in (w["id"], w["ticket"] or w["id"])), None)
         if t and w["group"] not in ("asked", "hold"):
@@ -1577,7 +1737,7 @@ def view(project=None):
     past = [x for x in d["log"] if x["at"] >= since] + SLOW.get("mail", 60, lambda: finished_today(reg, people, since)) \
         + SLOW.get("git", 60, lambda: merged_today(since))
     return {"project": project or P.ROOT.name, "offset": time.localtime().tm_gmtoff, "people": people, "asks": shown,
-            "tests": [test_shown(t, d, people) for t in sorted(tests, key=lambda t: t["at"])],
+            "tests": [test_shown(t, d, people, links_of(t)) for t in sorted(tests, key=lambda t: t["at"])],
             "bugs": [{k: b[k] for k in ("id", "name", "ask", "answer", "said", "status", "test", "title")}
                      for b in [b for b in d["bugs"] if b["status"] == "loose"] + [b for b in d["bugs"] if b["status"] == "beaten"][-6:]],
             "work": work, "today": {"past": sorted(past, key=lambda x: x["at"])[-40:], "due": sorted(d["due"], key=lambda x: x["at"])},
@@ -1700,8 +1860,23 @@ class Page(http.server.BaseHTTPRequestHandler):
                       "`board open` in the project.".encode())
         return False
 
+    def file(self, path):
+        """An attached file, at its own address (localhost), which has nothing of the board: not its cookie, nor its pages."""
+        m = re.fullmatch(r"/file/([0-9a-f]{32})/(.+)", path)
+        f = attached(m.group(1), unquote(m.group(2)), self.me["key"]) if m else None
+        if not f:
+            return self.out(404, b"This file isn't on the board any more, or it has moved.")
+        if f.suffix.lower() != ".md":
+            kind = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+            return self.out(200, f.read_bytes(), kind + "; charset=utf-8" * kind.startswith("text/"), X_Frame_Options="SAMEORIGIN")
+        page = (PAGE / "doc.html").read_text().replace("{{TITLE}}", html.escape(f.stem))
+        self.out(200, page.replace("{{BODY}}", markdown(f.read_text(errors="replace"))).encode(), "text/html; charset=utf-8",
+                 Content_Security_Policy="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'")
+
     def do_GET(self):
         u = urlsplit(self.path)
+        if self.headers.get("Host") == f"localhost:{self.me['port']}":
+            return self.file(u.path)
         given = parse_qs(u.query).get("k", [""])[0]
         if u.path == "/" and given and self.headers.get("Host") == f"127.0.0.1:{self.me['port']}" \
                 and hmac.compare_digest(given.encode(), self.me["key"].encode()):
@@ -1755,16 +1930,7 @@ class Page(http.server.BaseHTTPRequestHandler):
 
 
 def show(b):
-    """Open a question's file, or a teammate's terminal in Orca. Only what the coordinator put there."""
-    if b.get("ask") or b.get("test"):
-        d = read()
-        a = next((x for x in d["asks"] + d["tests"] if x["id"] == (b.get("ask") or b["test"])), None)
-        n, all_of = b.get("n", 0), opens_of(a) if a else []
-        at = all_of[n]["at"] if type(n) is int and 0 <= n < len(all_of) else ""
-        f = Path(at) if at and not a_link(at) else None
-        if not f or not f.is_file() or f.suffix.lower() not in OPENS:
-            return False
-        return subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", str(f)], capture_output=True).returncode == 0
+    """Show a teammate's terminal in Orca."""
     h = (read(peer().REG).get("homes") or {}).get(b.get("person")) or {}
     return bool(h.get("terminal")) and bool(orca("terminal", "switch", "--terminal", h["terminal"])[0].get("ok"))
 

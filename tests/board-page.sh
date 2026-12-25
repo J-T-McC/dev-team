@@ -87,21 +87,74 @@ OUT=$(http GET "/${URL#*/?}" "" Cookie:); OUT=$(http GET "/?k=${URL#*k=}" "" Coo
 ok "the link trades its key for a cookie"       '[[ $OUT == 303* && $OUT == *"HttpOnly; SameSite=Lax"* && $OUT == *"Location: /"$'"'\n'"'* ]]'
 OUT=$(http GET /)
 ok "the page, with nothing let in from outside" '[[ $OUT == 200* && $OUT == *"default-src '"'none'"'"* && $OUT == *"<title>acme board</title>"* && $OUT != *"{{"* ]] && ! grep -qE "https?://" <<< "${OUT#*<html}"'
-for bad in "GET /state||Cookie:" "GET /state||Cookie: board$PORT=guess" "GET /state||Host: board.example.com:$PORT" "GET /state||Host: localhost:$PORT" \
+for bad in "GET /state||Cookie:" "GET /state||Cookie: board$PORT=guess" "GET /state||Host: board.example.com:$PORT" \
            "POST /act|{}|Origin: https://example.com" "POST /act|{}|Origin:" "POST /act|{}|X-Board:" "POST /open|{}|Cookie:"; do
   IFS='|' read -r what body header <<< "$bad"; OUT=$(http $what "$body" "$header")
   ok "refused: $what, ${header%%=*}"            '[[ $OUT == 403* && $OUT != *question* ]]'
 done
 ok "a question's picture is served"             '[[ $(http GET /pic/q3/0) == 200*image/svg+xml*sandbox*"<svg"* ]]'
 ok "nothing else on the disk is"                '[[ $(http GET /pic/q3/9) == 404* && $(http GET /../../../CLAUDE.md) == 404* && $(http GET /OFL.txt) == 404* ]]'
-OUT=$(http POST /open '{"ask": "q3"}'); ok "opens the file a question names"   '[[ $OUT == 200*true* ]] && grep -q "setup-checklist/mockups/index.html" "$T/opened"'
-OUT=$(http POST /open '{"ask": "q4"}'); ok "a link is not opened as a file"    '[[ $OUT == 200*false* ]]'
-ok "several links, each with its name"          '[ "$(json "[(o[\"name\"], o[\"link\"]) for a in v[\"asks\"] if a[\"id\"]==\"q1\" for o in a[\"open\"]]")" = "['"('The plan', ''), ('What support was asked', 'https://help.example.com/restore')"']" ]'
-OUT=$(http POST /open '{"ask": "q1", "n": 0}'); ok "opens the one you pick"      '[[ $OUT == 200*true* ]] && grep -q "restore-invoices/plan.md" "$T/opened"'
-for n in 1 2 -1 true '"0"'; do OUT=$(http POST /open "{\"ask\": \"q1\", \"n\": $n}"); ok "no file there: $n" '[[ $OUT == 200*false* ]]'; done
+# --- what a question links to ---------------------------------------------------------------------------------------
+# file_of <question> [n]: where its attached file opens. at <address> [host]: what comes back there, without the board's cookie
+file_of() { json "[a['open'][${2:-0}]['link'] for a in v['asks'] if a['id'] == '$1'][0]"; }
+at() { OUT=$(http GET "/${1#*//*/}" "" "Cookie:" "Host: ${2:-localhost:$PORT}"); }
+MOCK=docs/features/setup-checklist/mockups; PLAN=docs/features/restore-invoices
+printf '<title>Setup checklist</title><link rel="stylesheet" href="look/style.css">\n' > $MOCK/index.html
+mkdir $MOCK/look; echo 'body{color:red}' > $MOCK/look/style.css; echo 'KEY=1' > $MOCK/.env; echo 'KEY=1' > $MOCK/keys.pem; ln -s "$PWD/docs/status.md" $MOCK/status.md
+F=$(file_of q3); at "$F"
+ok "a file opens at an address of its own"      '[[ $F =~ ^http://localhost:$PORT/file/[0-9a-f]{32}/index\.html$ && $OUT == 200*"text/html"*"<title>Setup checklist"* ]]'
+at "${F%/*}/look/style.css"; ok "with what its own folder holds"  '[[ $OUT == 200*"text/css"*"color:red"* ]]'
+for bad in .env keys.pem look/../../../../status.md %2e%2e/%2e%2e/%2e%2e/status.md status.md look none.html index.html%00.md /etc/hosts; do
+  at "${F%/*}/$bad"; ok "refused: $bad" '[[ $OUT == 404* && $OUT != *KEY* && $OUT != *Feature* ]]'
+done
+at "${F/file\/?/file\/0}x";                      ok "refused: another address"        '[[ $OUT == 404* ]]'
+at "$F" "127.0.0.1:$PORT";                       ok "refused: as one of the board's pages" '[[ $OUT == 403* ]]'
+for page in / /state "/?k=${URL#*k=}"; do OUT=$(http GET "$page" "" "Host: localhost:$PORT"); ok "no board at a file's address: ${page%%=*}" '[[ $OUT == 404* ]]'; done
+OUT=$(http POST /act '{"kind": "answer", "ask": "q3", "choice": 0}' "Host: localhost:$PORT" "Origin: http://localhost:$PORT"); ok "a mockup's script can't answer" '[[ $OUT == 403* ]]'
+OUT=$(http POST /act '{"kind": "answer", "ask": "q3", "choice": 0}' "Origin: http://localhost:$PORT"); ok "nor by the board's address"     '[[ $OUT == 403* ]]'
+cat > $PLAN/plan.md <<'MD'
+---
+name: hidden
+---
+# Restore *invoices*
+
+Keep them **90 days**, in `deleted_at`. See [the tasks](tasks/index.md), [the others](../../status.md), [this](javascript:alert(1)) and https://example.com/a_b_c.
+<script>alert(1)</script>
+
+| Who | What `a|b` |
+|---|---|
+| Nils | plans |
+
+1. First
+   - [x] inside
+   - [ ] open
+2. Second
+
+> A quote
+
+```sh
+echo "<b>"
+```
+MD
+at "$(file_of q1)"
+ok "a document is drawn, not shown as text"     '[[ $OUT == 200*"default-src '"'none'"'"*"<h1>Restore <i>invoices</i></h1>"*"<b>90 days</b>"*"<code>deleted_at</code>"* && $OUT != *"hidden"* ]]'
+ok "its links: only what can open"              '[[ $OUT == *"<a href=\"tasks/index.md\">the tasks</a>, the others, this"*"href=\"https://example.com/a_b_c\""* && $OUT != *"javascript:"* ]]'
+ok "HTML in it is shown, not run"               '[[ $OUT == *"&lt;script&gt;"*"echo &quot;&lt;b&gt;&quot;"* && $OUT != *"<script"* ]]'
+ok "its tables and lists"                       '[[ $OUT == *"<th>Who</th>"*"<td>plans</td>"*"<ol start=\"1\"><li>First"*"<ul><li>☑ inside"*"</li><li>☐ open"*"</li></ul></li><li>Second</li></ol>"*"<blockquote><p>A quote"* || $(tr -d "\n" <<< "$OUT") == *"<th>Who</th>"*"<td>plans</td>"*"<li>First<ul><li>☑ inside</li><li>☐ open</li></ul></li><li>Second</li></ol>"* ]]'
+ok "several links, each with its name"          '[ "$(json "[o[\"name\"] for a in v[\"asks\"] if a[\"id\"]==\"q1\" for o in a[\"open\"]]")" = "['"'The plan', 'What support was asked'"']" ] && [ "$(file_of q1 1)" = https://help.example.com/restore ]'
 # A question from before there could be several: one path, as text.
 python3 -c 'import json;p=".git/dev-team/board-page.json";d=json.load(open(p));[a.update(open=a["open"][0]["at"]) for a in d["asks"] if a["id"]=="q3"];json.dump(d,open(p,"w"))'
-OUT=$(http POST /open '{"ask": "q3"}'); ok "an older question still opens"  '[[ $OUT == 200*true* ]] && [ "$(json "[a[\"open\"] for a in v[\"asks\"] if a[\"id\"]==\"q3\"]")" = "[[{'"'name': 'Open index.html', 'link': '', 'up': True"'}]]" ]'
+at "$(file_of q3)"; ok "an older question's still opens"  '[[ $OUT == 200*"Setup checklist"* ]]'
+mv $MOCK/index.html "$T/index.html"; at "$F"; ok "a file that went: says so" '[[ $OUT == 404*"has moved"* ]]'; mv "$T/index.html" $MOCK/index.html
+
+# The ticket and the PRs a question is about.
+links() { json "[(l['name'], l['url'], l['is']) for a in v['asks'] if a['id'] == '$1' for l in a['links']]"; }
+ok "no address for tickets: its row's open PRs"  '[ "$(links q1)" = "[]" ]'
+printf -- '- **System:** linear\n- **Scope**:\n  - **Workspace:** acme (`1-2`)\n' > docs/standards-tickets.tmp; mkdir -p docs/standards; mv docs/standards-tickets.tmp docs/standards/tickets.md
+ok "a Linear ticket opens there"                '[ "$(links q1)" = "[('"'APP-237', 'https://linear.app/acme/issue/APP-237', ''"')]" ]'
+printf -- '- **System:** linear\n- **Ticket link:** `https://t.example.com/{id}`\n' > docs/standards/tickets.md
+ok "or where the project says"                  '[ "$(links q1)" = "[('"'APP-237', 'https://t.example.com/APP-237', ''"')]" ]'
+rm docs/standards/tickets.md
 OUT=$(http POST /open '{"person": "dt-dev-1"}'); ok "shows a peer in Orca"     '[[ $OUT == 200*true* ]] && [[ $(calls switch) == *term_dt-dev-1* ]]'
 
 # --- a click, and the coordinator in an Orca chat -------------------------------------------------------------------

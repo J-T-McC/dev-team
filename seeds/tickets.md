@@ -6,8 +6,9 @@ How this project uses an external ticket system through its MCP server. `System:
 - **System:** none *(e.g. `linear`, `jira`, `github`)*
 - **Via:** mcp *(`orca` — Orca's built-in Linear client, and `gh` — the GitHub CLI: cheapest, no MCP server, but each is one connection every project on this machine can use. Fine when only this project uses the tracker. **Running several projects?** Use `mcp`, added at local scope (`claude mcp add --scope local`) and logged in to this project's workspace only, so the others cannot reach it.)*
 - **MCP server:** _TBD_ *(only for `Via: mcp` — the server name as Claude Code lists it)*
+- **Ticket link:** _TBD_ *(where a ticket opens in a browser, with `{id}` for its number, e.g. `https://acme.atlassian.net/browse/{id}`: the Owner board links tickets with it. Linear needs none)*
 - **Scope** *(required — the connection is shared by all your projects; this is the only fence)*:
-  - **Workspace:** _TBD_ *(Linear/Jira workspace id; GitHub: `owner/repo`)*
+  - **Workspace:** _TBD_ *(Linear: the name in its web address, `linear.app/<name>`; Jira workspace id; GitHub: `owner/repo`)*
   - **Team / project:** _TBD_ *(Linear team key, e.g. `ENG`; Jira project key; GitHub Project number, if used)*
   - **Account:** _TBD_ *(`gh` only: the GitHub login that must be active)*
 

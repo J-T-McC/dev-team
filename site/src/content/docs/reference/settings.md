@@ -48,7 +48,7 @@ The settings come after the line's first sentence, each ending with a full stop:
 | `standards/coding.md` | coding conventions, including stacked PRs when `gh-stack` is installed | bootstrap |
 | `standards/documentation.md` | how documents are written, and the size limit for live ones (§ Size and reading, 25 KB by default) | bootstrap |
 | `standards/owner-testing.md` | how a person runs the project to [try a change](/dev-team/trying-it/) | bootstrap; the reviewer fills it the first time |
-| `standards/tickets.md` | the ticket-system config | `/dev-team:tickets` |
+| `standards/tickets.md` | the ticket-system config, with the address a ticket opens at (`Ticket link`) for the board's links | `/dev-team:tickets` |
 | `standards/checkins.md` | the check-in schedule | `/dev-team:checkins` |
 | `stack/stack.md` | the project's stack | bootstrap, then you |
 

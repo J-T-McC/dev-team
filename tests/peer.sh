@@ -418,11 +418,11 @@ hook prompt '{"session_id":"s1"}'
 ok "hook: outside hours, a note"           '[[ $OUT == *"Outside working hours ($LATER 09:00"*"open again $LATER 09:00"* ]]'
 hook stop '{"session_id":"s1"}'
 ok "hook: the note never sends the turn back" '[[ $OUT != *"Outside working hours"* ]]'
-( sleep 1; printf -- '- **Hours: daily 00:00–24:00.**\n' >> CLAUDE.open; cp CLAUDE.open CLAUDE.md ) &
+( sleep 1; printf -- '- **Hours: daily 00:00–24:00.**\n' >> CLAUDE.open; cp CLAUDE.open CLAUDE.next; mv CLAUDE.next CLAUDE.md ) &  # in one go: the watch reads it all the time
 run watch 0.001
 ok "closed: the time limit never wakes the watch, opening does" '[[ $OUT == "OPEN | working hours have started (daily 00:00–24:00)"* ]]'
 wait
-( sleep 1; cp CLAUDE.closed CLAUDE.md ) &
+( sleep 1; cp CLAUDE.closed CLAUDE.next; mv CLAUDE.next CLAUDE.md ) &  # in one go: the watch reads it all the time
 run watch 0.2
 ok "closing wakes it, saying what to do"   '[[ $OUT == "CLOSED | working hours are over ($LATER 09:00–17:00; open again $LATER 09:00): no peer is working."* ]]'
 wait
