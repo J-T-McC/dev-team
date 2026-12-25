@@ -267,14 +267,23 @@ act '{"kind": "answer", "ask": "q1", "choice": 1}'; wait
 ok "board wait ends at the click"               'grep -q "q1 | “Should saved searches.*→ Include it" "$T/wait" && grep -q "board wait. in the background" "$T/wait"'
 # Two versions side by side: a session that began before an update must not put its own page back.
 pid() { python3 -c 'import json;print(json.load(open(".git/dev-team/board-page-server.json"))["pid"])'; }
-for v in older newer; do mkdir -p "$T/$v/templates"; cp -R "$REPO/bin" "$REPO/hooks" "$T/$v/"; cp -R "$REPO/templates/board-page" "$T/$v/templates/"; done
-touch -t 202001010000 "$T/older/bin/board"; touch -t 203001010000 "$T/newer/bin/board"; P=$(pid)
+for v in older newer newest; do mkdir -p "$T/$v/templates"; cp -R "$REPO/bin" "$REPO/hooks" "$T/$v/"; cp -R "$REPO/templates/board-page" "$T/$v/templates/"; done
+touch -t 202001010000 "$T/older/bin/board"; touch -t 203001010000 "$T/newer/bin/board"; touch -t 203101010000 "$T/newest/bin/board"; P=$(pid)
 OUT=$(CLAUDE_PLUGIN_ROOT="$T/older" CLAUDE_PROJECT_DIR=$PWD "$T/older/hooks/session-start.sh")
 ok "an older version leaves a newer page up"    '[ "$(pid)" = "$P" ] && [[ $OUT == *"The Owner board is on"*"run /reload-plugins"* ]]'
 OUT=$("$T/older/bin/board" up); ok "also when asked for"  '[ "$(pid)" = "$P" ] && [ "$OUT" = "$URL" ]'
 OUT=$(CLAUDE_PLUGIN_ROOT="$T/newer" CLAUDE_PROJECT_DIR=$PWD "$T/newer/hooks/session-start.sh")
 ok "a newer one takes over"                     '[ "$(pid)" != "$P" ] && [[ $OUT == *"The Owner board is on"* && $OUT != *"/reload-plugins"* && $OUT != *"moved"* ]]'
-rm -rf "$T/newer"; run up; ok "one that was removed is replaced" '[ "$OUT" = "$URL" ] && grep -q "$REPO " .git/dev-team/board-page-server.json'
+# Reloading a session's plugins starts no session: its next prompt moves the page to the new version.
+prompt() { OUT=$(echo '{"session_id": "s-coord", "prompt": "Anything new?"}' | "$1/bin/peer" hook prompt); }
+P=$(pid); prompt "$REPO"; ok "a prompt with an older version leaves it" '[ "$(pid)" = "$P" ]'
+prompt "$T/newest"; ok "after a reload, a prompt renews it" '[ "$(pid)" != "$P" ] && grep -q "$T/newest " .git/dev-team/board-page-server.json && [[ $OUT != *"moved"* ]]'
+# Where no DNS server answers, looking up this machine's name takes half a minute: a hook would give up first.
+mkdir "$T/nodns"; printf 'import socket, time\nsocket.getfqdn = lambda *a: time.sleep(20) or "x"\n' > "$T/nodns/sitecustomize.py"
+"$BOARD" down > /dev/null; S=$SECONDS; OUT=$(PYTHONPATH="$T/nodns" "$T/newest/bin/board" up)
+ok "it starts without a name lookup"            '[ "$OUT" = "$URL" ] && [ $((SECONDS - S)) -lt 15 ]'
+"$T/newest/bin/board" down > /dev/null; prompt "$T/newest"; ok "one that was stopped stays down" '! curl -s -m 2 "$URL" > /dev/null'
+rm -rf "$T/newer" "$T/newest"; run up; ok "one that was removed is replaced" '[ "$OUT" = "$URL" ] && grep -q "$REPO " .git/dev-team/board-page-server.json'
 # The Owner keeps the page open, so a restart keeps its address: also when the old page is stuck, as on a busy machine.
 P=$(pid); kill -STOP "$P"; touch "$T/older/bin/board"; OUT=$("$T/older/bin/board" up)
 ok "a stuck page is ended, not left its address" '[ "$OUT" = "$URL" ] && [ "$(pid)" != "$P" ] && ! kill -0 "$P" 2>/dev/null'
