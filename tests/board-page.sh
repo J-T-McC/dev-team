@@ -104,7 +104,7 @@ mkdir $MOCK/look; echo 'body{color:red}' > $MOCK/look/style.css; echo 'KEY=1' > 
 F=$(file_of q3); at "$F"
 ok "a file opens at an address of its own"      '[[ $F =~ ^http://localhost:$PORT/file/[0-9a-f]{32}/index\.html$ && $OUT == 200*"text/html"*"<title>Setup checklist"* ]]'
 at "${F%/*}/look/style.css"; ok "with what its own folder holds"  '[[ $OUT == 200*"text/css"*"color:red"* ]]'
-for bad in .env keys.pem look/../../../../status.md %2e%2e/%2e%2e/%2e%2e/status.md status.md look none.html; do
+for bad in .env keys.pem look/../../../../status.md %2e%2e/%2e%2e/%2e%2e/status.md status.md look none.html index.html%00.md /etc/hosts; do
   at "${F%/*}/$bad"; ok "refused: $bad" '[[ $OUT == 404* && $OUT != *KEY* && $OUT != *Feature* ]]'
 done
 at "${F/file\/?/file\/0}x";                      ok "refused: another address"        '[[ $OUT == 404* ]]'

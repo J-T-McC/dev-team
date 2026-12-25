@@ -1556,7 +1556,7 @@ def attached(ticket, rest, key):
     d = read()
     at = next((o["at"] for x in d["asks"] + d["tests"] for o in opens_of(x)
                if not a_link(o["at"]) and hmac.compare_digest(pass_for(o["at"], key), ticket)), None)
-    if not at or any(part.startswith(".") for part in rest.split("/")):
+    if not at or "\0" in rest or any(part.startswith(".") for part in rest.split("/")):
         return None
     folder = Path(at).parent.resolve()
     f = (folder / rest).resolve()
