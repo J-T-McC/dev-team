@@ -59,6 +59,7 @@ ok "the home has a name from the list"     'grep -q "\"$(home dt-dev-1 name)\"" 
 ok "the role line tells the peer its name" 'start_args | grep -q "\[dev-team home dt-dev-1\]\. .*Your name on the team is $(home dt-dev-1 name)\."'
 ok "worker-start takes the new terminal"   '[ $RC = 0 ] && start_args | grep -q "\"--terminal\", \"term_1\", \"--worktree\", \"path:/wt/feat-a\""'
 ok "spec opens with the role line"         'start_args | grep -q "You are the dev-team senior-developer peer \[dev-team home dt-dev-1\]"'
+ok "it says how news reaches the coordinator" 'start_args | grep -q "News before your report .*orca orchestration send --type handoff"'
 ok "a fresh session has no kept-session line" '! start_args | grep -q "continues your session"'
 ok "later calls reuse the run"             '! called run-create && called "\"run-use\", \"--id\", \"run_0a1b2c\""'
 ok "home recorded with its model"          '[ "$(reg "[r[\"homes\"][\"dt-dev-1\"][k] for k in (\"terminal\",\"worktree\",\"model\",\"effort\")]")" = "['"'"'term_1'"'"', '"'"'/wt/feat-a'"'"', '"'"'sonnet'"'"', '"'"'medium'"'"']" ]'

@@ -13,7 +13,8 @@ SIGHUP) stops the command it runs and that command's children too, so a server n
 A pool is a separate set of slots, so long-lived jobs never block test runs: --pool containers holds a slot while a
 container runs — `slot run db --pool containers -- docker compose up db` (run it in the background), or for one
 already started detached, `slot run db --pool containers -- docker wait <container>`. DEV_TEAM_SLOTS_<POOL> sets a
-pool's size (default 2).
+pool's size (default 2). --pool browser is for browser checks of up to two minutes: a job that waits in the main line is
+told when that pool has a place.
 """
 import fcntl, os, re, signal, subprocess, sys, time
 from pathlib import Path
@@ -68,6 +69,20 @@ def take(i):
         return None
 
 
+def has_place(pool):
+    """Whether a job in that pool would start at once. Looks, and leaves DIR and SLOTS as they were."""
+    global DIR, SLOTS
+    was = DIR, SLOTS
+    use_pool(pool)
+    fds = [take(i) for i in range(SLOTS)] if DIR.is_dir() and not line() else []
+    free = not DIR.is_dir() or any(fd is not None for fd in fds)
+    for fd in fds:
+        if fd is not None:
+            os.close(fd)
+    DIR, SLOTS = was
+    return free
+
+
 def run(argv):
     if "--" not in argv or argv.index("--") < 1 or argv.index("--") == len(argv) - 1:
         sys.exit(__doc__)
@@ -92,7 +107,9 @@ def run(argv):
                     break
             if not said:
                 place = next((n for n, w in enumerate(waiting, 1) if w[2] == me), 1)
-                print(f"slot: {label} waiting, {place} in line for {SLOTS} slot(s){where}", file=sys.stderr)
+                hint = ". A browser check of up to two minutes can go now: stop this and add --pool browser" \
+                    if pool == "default" and has_place("browser") else ""
+                print(f"slot: {label} waiting, {place} in line for {SLOTS} slot(s){where}{hint}", file=sys.stderr)
                 said = True
             if time.time() - start > WAIT_MIN * 60:
                 print(f"slot: {label} gave up after {WAIT_MIN:g} min", file=sys.stderr)
