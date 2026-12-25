@@ -10,7 +10,7 @@ description: Pull plugin changes into a project, then bring the project's own co
 /plugin update dev-team@dev-team
 ```
 
-Every commit is a new version, and nothing is pinned. Start a new Claude session afterwards so the new skills and hooks load, or run `/reload-plugins` in one that stays open.
+Every commit is a new version, and nothing is pinned. Start a new Claude session afterwards so the new skills and hooks load, or run `/reload-plugins` in one that stays open. Your next message there updates the [Owner board](/dev-team/board/) too, at the same address.
 
 To see what changed, read the [commit history](https://github.com/J-T-McC/dev-team/commits/main). Merged features and fixes are also tagged on the [releases page](https://github.com/J-T-McC/dev-team/releases), with notes. A feature raises the minor version, a fix the patch, a breaking change the major.
 

@@ -577,6 +577,7 @@ def cmd_lines(argv):
             listen(d, session)
         mine = True
     if argv[:1] != ["stop"]:
+        news = renew() if mine else ""
         # Beside the session the board talks to, only what that one was never told, or has left for minutes.
         left = [x for x in d["inbox"] if not on_its_way(x) and (mine or x["how"] == "saved" or time.time() - x["at"] > 300)]
         lines, here = report({**d, "inbox": left}), CLICK.match(str(hook.get("prompt") or ""))
@@ -589,7 +590,7 @@ def cmd_lines(argv):
             if not mine_too:
                 lines.append(f"You handled this click ({i}) before its message came, and the Owner has heard: they don't need to be "
                              "told that you knew. Do nothing more for it, and answer with one word: Done.")
-        return print("\n".join(lines))
+        return print("\n".join(filter(None, (*lines, news))))
     if not mine:
         return
     left = [x for x in d["inbox"] if x["how"] != "chat" or not on_its_way(x) and time.time() - x["at"] > 300]
@@ -2043,6 +2044,19 @@ def moved(before):
     return f"The Owner board's page moved from port {before} to {now}: something else uses the old one. A tab the Owner has open " \
            f"shows a board that stopped. Tell them once, and open the new one for them: `{PLUGIN}/bin/board open`." \
         if before and now != before else ""
+
+
+def renew():
+    """Puts the page on this version, after an update: reloading a session's plugins starts no session, which would do it.
+    A page that isn't up stays down. Returns what to tell the coordinator, if anything."""
+    info = read(SERVER)
+    if info.get("code") == code() or outdated(info.get("code")) or not answers(info):
+        return ""
+    try:
+        up(True)
+    except SystemExit:  # it says why on stderr, which a hook doesn't pass on
+        return f"The Owner board's page stopped for an update and didn't start again: run `{PLUGIN}/bin/board up`."
+    return moved(info.get("port"))
 
 
 def cmd_up(argv):
