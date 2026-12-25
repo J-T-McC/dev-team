@@ -49,7 +49,9 @@ PR_POLL_MIN = float(os.environ.get("DEV_TEAM_PR_POLL", "5"))
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 ROLE_LINE = ("You are the dev-team {role} peer [dev-team home {home}]. If the dev-team:{role} skill is not loaded "
              "in this conversation, invoke it first. Follow the peer rules in the dev-team workflow/orca.md § Peers: "
-             "ask for any decision or go with your preamble's `ask` command, never in a status message.")
+             "ask for any decision or go with your preamble's `ask` command, never in a status message. News before your "
+             "report (what this task or a message asks you to tell the coordinator, a pushed commit someone waits for) goes with "
+             "`orca orchestration send --type handoff --subject <text> --body <text>`: it wakes the coordinator, and you work on.")
 KEEP_LINE = (" This task continues your session, which holds earlier tasks' ids: `ask` and `worker_done` use the Task "
              "and Dispatch IDs at the top of this message, never an earlier one's.")
 # A peer's screen while it still runs something: a turn, or a background shell, monitor, or agent.

@@ -43,6 +43,12 @@ wait
 sleep 0.3
 DEV_TEAM_SLOT_WAIT=0.005 "$SLOT" run late -- true 2>/dev/null
 ok "gives up past the longest wait"   '[ $? = 75 ]'
+DEV_TEAM_SLOT_WAIT=0.005 "$SLOT" run look -- true 2> hint
+ok "in line: told that the browser pool has a place" '[[ $(cat hint) == *"look waiting, 1 in line for 1 slot(s). A browser check"*"--pool browser"* ]]'
+DEV_TEAM_SLOTS_BROWSER=1 "$SLOT" run page --pool browser -- sh -c 'until [ -f stop-hold ]; do sleep 0.1; done' 2>/dev/null &
+sleep 0.3
+DEV_TEAM_SLOTS_BROWSER=1 DEV_TEAM_SLOT_WAIT=0.005 "$SLOT" run look -- true 2> hint
+ok "not told when it is full"         '[[ $(cat hint) == *"look waiting"* && $(cat hint) != *browser* ]]'
 touch stop-hold
 wait
 "$SLOT" run server -- sh -c 'sleep 30 & echo $! > grandchild; sleep 30' 2>/dev/null & WRAP=$!
