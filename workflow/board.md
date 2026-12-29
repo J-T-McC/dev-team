@@ -68,4 +68,5 @@ When the Owner is told a time (`workflow/communication.md` § Talking to the Own
 
 - **Only the coordinator uses it.** Roles and peers report through their normal channels, and `board` refuses a peer's terminal. The exception is a peer that plays a part in a test: `board test <id> wait`, `say`, `pause` and `open`.
 - **It stays on this machine.** The page answers only to a browser here that opened it with its key, which is in its link: never put the link in a document, a commit or a message to someone else. The same goes for the address an attached file opens at. Nothing secret goes in a question.
+- **It comes back by itself.** A page that stopped is started again by the next session or the coordinator's next prompt, which says so. `.git/dev-team/board-page.log` has when and why it ended. `board down` keeps it down until the next session.
 - **Turning it off:** remove the line, then `board down`.
