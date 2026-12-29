@@ -9,9 +9,9 @@
 - Approvals are recorded in the artifact **and** `<ws>/status.md`.
 
 ## Write dense
-Agents re-read these documents many times and people have to skim them; every word is paid for repeatedly.
-- Plain English: short sentences, common words. Say what was done or what is needed, then stop.
-- One line per fact. Tables and bullets over prose; sentence fragments are fine.
+Agents re-read these documents many times and people have to skim them; every word is paid for repeatedly. This is for the workspace's documents. A message, a question or a list for the Owner uses full sentences (dev-team `workflow/communication.md` § Plain language).
+- Plain English, with real names for things that have one. Say what was done or what is needed, then stop.
+- One line per fact. Tables and bullets over prose; fragments are fine in table cells and status rows.
 - No filler ("it is important to note…"), no restating upstream content — link it.
 - Say it once: if a fact lives in another artifact or section, reference it.
 - Dense ≠ cryptic: names, criteria, and decisions stay explicit and testable.

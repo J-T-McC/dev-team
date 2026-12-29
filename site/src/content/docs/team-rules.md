@@ -32,7 +32,7 @@ A task that doesn't need an outside service runs with outbound calls blocked, an
 
 Whoever reports to you answers your questions first, and asking about something doesn't start work on it. Decisions about the product, money, production, and real accounts or people come to you. Agents do the work they can do without asking you about it. Questions come in the chat or on the [Owner board](/dev-team/board/), never as a pop-up.
 
-You shouldn't need to remember an earlier chat to follow a message. Each one is short and says in plain words what the work is and where it stands, with links to anything worth opening. A question starts with what someone does and what happens then. After that it says why the team needs you and what they recommend. If you have a part in a longer plan, you get the whole plan first.
+You shouldn't need to remember an earlier chat to follow a message. Each one is short, in full sentences, and says what the work is and where it stands, with links to anything worth opening. The team writes for a developer: a new `.env` variable is called that and you see its name, and a missing permission check is called that too. If you aren't one, say so in the project's `CLAUDE.md` and the team also explains what each thing does. A question starts with what someone does and what happens then. After that it says why the team needs you and what they recommend. If you have a part in a longer plan, you get the whole plan first.
 
 When you're waiting for something, such as a deploy or a build, you're told what time it should be done, and you hear back at that time whether it's done or late.
 
