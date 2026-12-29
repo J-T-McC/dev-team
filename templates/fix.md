@@ -4,6 +4,7 @@
 - **Author:** Senior Developer
 - **Reported by:**
 - **Ticket:** *(ID, if any)*
+- **Backlog:** *(the items this finishes, if any)*
 
 ## Problem
 <Observed vs. expected behavior. Link the source of the expected behavior (PRD criterion, plan section) if one exists.>
