@@ -3,7 +3,7 @@
 P="${CLAUDE_PROJECT_DIR:-.}"
 source "${CLAUDE_PLUGIN_ROOT}/bin/_workspace.sh" "$P"
 paths="Workspace: $WS/ (status: $WS/status.md; features: $FEATURES/)."
-rules="Write plainly; comment code only where the why is not obvious."
+rules="Write for a developer who comes from other work: full sentences, things called what they are (the .env variable, the API request, the file, the missing permission check), never a vaguer word or a hint they have to work out, and no bold label in front of a sentence. Comment code only where the why is not obvious."
 case $WS_MODE in
   guest) rules="Guest mode: follow this repo's own conventions and never mention dev-team outside the workspace. $rules" ;;
   just-me) rules="The workspace is kept out of this repo (just me), so code, commits and PRs never link into it. $rules" ;;

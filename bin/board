@@ -34,9 +34,15 @@ A question, as JSON:
    "open": ["The designs = docs/features/setup/mockups/index.html", "The brief = docs/features/setup/brief.md"]}
                                      name = a file in the project, or a link; up to five. A file opens in the browser, with what
                                      its own folder holds. The page links the ticket in "work" and each PR the question names
-Write it for someone who comes from other work and has never heard of this: they read it once, and choose or open a link.
+Write it for a developer who comes from other work and has never heard of this: they read it once, and choose or open a link.
+Full sentences, and real names: the .env variable, the API request, the file, the label on the screen. For a technical one:
+  "question": "Can we add a .env variable, MAIL_SANDBOX_URL, that sends the app's mail API requests to a local script?",
+  "situation": "A developer can then sign up as a new customer on their own machine without a real email going out.",
+Never "a switch", "a setting", "the settings file" or "another way" for a thing that has a name. For a problem, say outright
+what is wrong ("a missing permission check", never "one new problem") and how it happens: the steps, or the request someone sends.
 More text is not more context. Needed: question, situation, why, options. In characters: question, situation and each of
-the two lines of "why" 160, short 90, an answer 60 and its note 60, a detail 200. Too long: cut it, and link the document.
+the two lines of "why" 160, short 90, an answer 60 and its note 60, a detail 200. Too long: drop a whole point, and link the
+document. Don't clip the sentences.
 
 Something to try, as JSON:
   {"from": "dt-reviewer-1", "work": "APP-226", "title": "Offline drafts", "minutes": 6,
@@ -276,7 +282,8 @@ def links(values):
     return out
 
 
-CUT = "with only what they need to choose. Cut the rest, or link the document that has it (\"open\"); don't move it to another field"
+CUT = ("with only what they need to choose. Drop a whole point, or link the document that has it (\"open\"): don't clip the "
+       "sentences, swap a real name for a vaguer word, or move it to another field")
 
 
 def cmd_ask(argv):
@@ -289,7 +296,8 @@ def cmd_ask(argv):
          "from": one_line(q.get("from") or "orchestrator", "from", 40), "recommend": q.get("recommend", True) is not False}
     a["short"] = one_line(q.get("short"), "short", 90) or a["question"]
     if not q.get("situation"):
-        die('"situation" is missing: what someone does or sees, and what happens then, for a reader who has never heard of this. '
+        die('"situation" is missing: what someone does or sees, and what happens then, or what the variable, file or request does, '
+            'by its real name, for a reader who has never heard of this. '
             '"Someone deletes an invoice by mistake, and can\'t get it back." The Owner reads it first, and it replaces "gist"')
     if q.get("gist"):
         die('"gist" is not shown any more: "situation" is the line in the list too')

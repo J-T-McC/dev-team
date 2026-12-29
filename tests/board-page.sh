@@ -60,7 +60,7 @@ LONG=$(printf 'word %.0s' $(seq 40))
 for bad in '{"question": "Q?", "situation": "s", "options": ["a", "b"]}|"why" is missing' '{"question": "Q?", "why": "w", "options": ["a", "b"]}|"situation" is missing: what someone does or sees' \
            '{"question": "Q?", "why": "w", "gist": "g", "options": ["a", "b"]}|it replaces "gist"' '{"question": "Q?", "situation": "s", "gist": "g", "why": "w", "options": ["a", "b"]}|"gist" is not shown any more' \
            '{"question": "Q?", "situation": "s", "why": ["a", "b", "c"], "options": ["a", "b"]}|two short lines' \
-           '{"question": "Q?", "situation": "s", "why": "'"$LONG"'", "options": ["a", "b"]}|"why" is 199 characters; keep it under 160, with only what they need to choose. Cut the rest' \
+           '{"question": "Q?", "situation": "s", "why": "'"$LONG"'", "options": ["a", "b"]}|"why" is 199 characters; keep it under 160, with only what they need to choose. Drop a whole point' \
            '{"question": "Q?", "situation": "'"$LONG"'", "why": "w", "options": ["a", "b"]}|"situation" is 199 characters' \
            '{"question": "Q?", "situation": "s", "why": "w", "options": ["a", "b"], "details": {"a": "1", "b": "2", "c": "3", "d": "4"}}|"details" takes up to three' '{"question": "Q?", "situation": "s", "why": "w", "options": ["a"]}|two to four' \
            '{"question": "Q?", "situation": "s", "why": "w", "options": ["a", "b"], "pictures": ["A = nope.png"]}|no file nope.png' \
