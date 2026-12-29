@@ -103,7 +103,7 @@ def git(*a):
 
 
 STATE = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir") or ".git") / "dev-team"
-FILE, SERVER = STATE / "board-page.json", STATE / "board-page-server.json"
+FILE, SERVER, LOG = STATE / "board-page.json", STATE / "board-page-server.json", STATE / "board-page.log"
 ROWS = STATE / "board-rows.json"  # when each row of the status table last changed, and what GitHub says of its PRs
 
 
@@ -1897,7 +1897,7 @@ class Page(http.server.BaseHTTPRequestHandler):
             except Exception as e:  # a file the board can't read must not look like a board that stopped
                 traceback.print_exc()
                 return self.out(500, f"The board can't read this project's files ({type(e).__name__}: {e}). "
-                                     f"Details: {STATE / 'board-page.log'}".encode())
+                                     f"Details: {LOG}".encode())
         m = re.fullmatch(r"/([a-z]+\.(woff2|svg))", u.path)
         if m and (PAGE / m.group(1)).is_file():
             return self.out(200, (PAGE / m.group(1)).read_bytes(), "font/woff2" if m.group(2) == "woff2" else "image/svg+xml")
@@ -1950,20 +1950,28 @@ def cmd_serve(argv):
     except OSError as e:
         die(f"the board's port {info['port']} is taken: {e}")
     server.daemon_threads, server.info = True, info
-    P = peer()
-    signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
+    P, wrong = peer(), {}
+    note = lambda words: os.write(2, f"{datetime.now():%F %T} page {os.getpid()} {words}\n".encode())  # safe in a signal handler too
+    signal.signal(signal.SIGTERM, lambda *_: (note("was told to stop"), os._exit(0)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     private(SERVER, {**info, "pid": os.getpid()})
+    note("started")
     while True:  # ends with the project, or when another took its place
         time.sleep(5 if P.POLL_SEC else 0.3)  # the tests don't wait
-        if read(SERVER).get("pid") != os.getpid() or not Path(info["root"]).is_dir():
-            return
-        finish_left()
-        try:
-            no_answer()
-            times_up()
-        except Exception:  # the page stays up: a table that can't be read now can be in five seconds
-            traceback.print_exc()
+        other = read(SERVER).get("pid")  # nothing when the file can't be read just now, as on a machine out of open files
+        if other and other != os.getpid():
+            return note(f"ended: page {other} took its place")
+        if not Path(info["root"]).is_dir():
+            return note("ended: the project is gone")
+        for job in (finish_left, no_answer, times_up):
+            try:
+                job()
+            except (Exception, SystemExit) as e:  # the page stays up: a table that can't be read now can be in five seconds
+                if wrong.get(job) != repr(e):  # once, not every five seconds
+                    wrong[job] = repr(e)
+                    note(f"stays up after an error in {job.__name__}:\n{traceback.format_exc()}")
+            else:
+                wrong.pop(job, None)
 
 
 def code():
@@ -2017,7 +2025,9 @@ def up(from_hook=False):
                 "code": code(), "pid": 0}
         private(SERVER, info)
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
-        with open(STATE / "board-page.log", "w") as log:
+        if LOG.exists() and LOG.stat().st_size > 200_000:
+            os.replace(LOG, LOG.with_suffix(".old.log"))
+        with open(LOG, "a") as log:  # what the last page wrote stays: it may say why that one ended
             page = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "serve"], cwd=root, env=env, stdin=subprocess.DEVNULL,
                                     stdout=log, stderr=log, start_new_session=True)
         private(SERVER, {**info, "pid": page.pid})  # so that a stop finds a page that is still starting
@@ -2025,7 +2035,7 @@ def up(from_hook=False):
             if answers(read(SERVER)):
                 return link(info)
             time.sleep(0.1)
-        die(f"the page did not start; {STATE / 'board-page.log'} says: {read_text(STATE / 'board-page.log')[-400:] or 'nothing'}", 1)
+        die(f"the page did not start; {LOG} says: {read_text(LOG)[-400:] or 'nothing'}", 1)
 
 
 def link(info):
@@ -2056,15 +2066,22 @@ def moved(before):
 
 def renew():
     """Puts the page on this version, after an update: reloading a session's plugins starts no session, which would do it.
-    A page that isn't up stays down. Returns what to tell the coordinator, if anything."""
+    One that ended by itself is started again; one stopped with `board down` stays down. Returns what to tell the coordinator,
+    if anything."""
     info = read(SERVER)
-    if info.get("code") == code() or outdated(info.get("code")) or not answers(info):
+    if not info.get("port") or info.get("down"):
+        return ""
+    died = not running(info.get("pid"), "board", "serve")
+    if not died and (info.get("code") == code() or outdated(info.get("code")) or not answers(info)):
         return ""
     try:
-        up(True)
+        if not up(True):
+            return ""
     except SystemExit:  # it says why on stderr, which a hook doesn't pass on
-        return f"The Owner board's page stopped for an update and didn't start again: run `{PLUGIN}/bin/board up`."
-    return moved(info.get("port"))
+        return f"The Owner board's page stopped and didn't start again: run `{PLUGIN}/bin/board up`."
+    back = f"The Owner board's page had stopped by itself, and runs again. What the Owner pressed in between didn't arrive. {LOG} may " \
+           "say why it stopped: put that in the friction log." if died else ""
+    return "\n".join(filter(None, (back, moved(info.get("port")))))
 
 
 def cmd_up(argv):
@@ -2097,6 +2114,8 @@ def cmd_down(argv):
     info = read(SERVER)
     was = answers(info)
     stop(info)
+    if info:
+        private(SERVER, {**info, "down": True})
     print("the page is stopped; your next session starts it again while the board is on" if was else "the page was not running")
 
 
