@@ -57,8 +57,9 @@ KEEP_LINE = (" This task continues your session, which holds earlier tasks' ids:
 # A peer's screen while it still runs something: a turn, or a background shell, monitor, or agent.
 # Busy: the working line (a spinner, a verb, an elapsed time: "✻ Pondering… (1m 12s · …)"), or a background shell,
 # monitor or other job that closing the session would kill. The status bar's "← 1 agent" is shown at an idle
-# prompt too, so it is not a job, and nor is a finished step's summary ("Ran 2 shell commands").
-BUSY = re.compile(r"\d+ (?:background )?(?:shells?|monitors?|agents?)\b(?! commands?\b)"
+# prompt too, so it is not a job. A count of jobs stands by itself in that bar, between "·" or commas: the same words
+# inside a sentence ("Ran 2 shell commands", "6 to 8 agent hours") are something the peer said.
+BUSY = re.compile(r"(?:^|[·,])\s*\d+ (?:background )?(?:shells?|monitors?|agents?)(?=\s*(?:[·,(]|$))"
                   r"|(?:shells?|monitors?|agents?),?[^\n]{0,30}"
                   r"still running|still running in (?:the )?background|esc to interrupt"
                   r"|^\s*[^\w\s]\s*\w[\w-]*(?:…|\.\.\.)\s*\((?:\d+[hms]\s*)+", re.I | re.M)
@@ -497,7 +498,7 @@ def busy(h):
     if session_alive(h) is False:
         return None
     m = BUSY.search(AGENTS_BAR.sub("", "\n".join(live_screen(h)[-12:])))
-    return m.group(0) if m else None
+    return m.group(0).strip(" ·,\n") if m else None
 
 
 def send(h, text):
@@ -1106,6 +1107,10 @@ def cmd_tell(argv):
     h = home_or_die(reg, home)
     run = bind(reg)
     if "--reply" in val:
+        wrote = author(reg, run, val["--reply"])
+        if wrote and wrote != home:  # Orca answers whoever wrote it, whatever home is named here
+            die(f"{val['--reply']} is from {wrote}, and --reply sends the answer to its writer. To tell {home}, leave --reply "
+                f"out; to answer {wrote}, name {wrote}")
         d, raw = orca("orchestration", "reply", "--run", run, "--id", val["--reply"], "--body", body)
     else:
         if not h.get("dispatch") or settled(worker(h["dispatch"])):
@@ -1163,6 +1168,13 @@ def mailbox(run, after):
         if len(rows) < limit or min(m["sequence"] for m in rows) <= after:
             return sorted((m for m in rows if m["sequence"] > after or not m.get("read")), key=lambda m: m["sequence"])
         limit *= 5
+
+
+def author(reg, run, msg):
+    """The home that wrote a message, or None: an older message, or one from a task its home no longer has."""
+    d, _ = orca("orchestration", "inbox", "--run", run, "--terminal", f"run:{run}", "--limit", "200")
+    rows = (d.get("result") or {}).get("messages") or []
+    return names(reg).get(next((m.get("from_handle") for m in rows if m.get("id") == msg), None))
 
 
 def unhandled(reg):

@@ -94,6 +94,19 @@ shows term_1 "⏺ Ran 2 shell commands (ctrl+o to expand)
 # dispatch: fresh, keep, another worktree, a failed start
 run dispatch dt-dev-1 senior-developer "Implement T02"
 ok "a finished step's summary is not a background shell" '[ $RC = 0 ] && [[ $OUT != *"is busy"* ]]'
+python3 - "$PEER" <<'PYEOF'
+import importlib.machinery, importlib.util, sys
+sys.dont_write_bytecode = True
+loader = importlib.machinery.SourceFileLoader("peer", sys.argv[1])
+m = importlib.util.module_from_spec(importlib.util.spec_from_loader("peer", loader)); loader.exec_module(m)
+said = ["⏺ The rest is 6 to 8 agent hours of work.", "  8 agent hours, at most", "3 agents could do it", "⏺ It needs 2 monitors, then it runs."]
+runs = ["  2 background shells · ↓ to manage", "  ⏵⏵ accept edits on · 1 shell", "  ⏵⏵ accept edits on · 1 shell, 1 monitor · ↓ to manage",
+        "  1 monitor", "2 agents still running"]
+bad = [s for s in said if m.BUSY.search("Done.\n" + s + "\n❯ ")] + [s for s in runs if not m.BUSY.search("❯ \n" + s)]
+print(*bad, sep="\n"); sys.exit(bool(bad))
+PYEOF
+SAID=$?
+ok "words about agents or shells are not running jobs" '[ $SAID = 0 ]'
 ok "fresh task: old session closed"        '[ $RC = 0 ] && called "\"worker-release\", \"--dispatch\", \"ctx_1\"" && called "\"terminal\", \"close\", \"--terminal\", \"term_1\""'
 ok "fresh task: relaunched, same worktree" 'launched | grep -q "path:/wt/feat-a" && start_args | grep -q "\"--terminal\", \"term_4\"" && [ "$(home dt-dev-1 terminal)" = term_4 ]'
 state stage '"settled"'
@@ -182,6 +195,14 @@ setreg 'r["homes"].pop("dt-tmp"); r["homes"]["dt-dev-1"].pop("note")'
 shows "$(home dt-dev-1 terminal)" "❯ "
 run tell dt-dev-1 "Re: schedule" "Weekly" --reply msg_9
 ok "--reply answers the ask"               'called "\"reply\", \"--run\", \"run_0a1b2c\", \"--id\", \"msg_9\""'
+mail question msg_8 "$(home dt-dev-1 terminal)" "Which limit?" "x"
+run tell dt-dev-1 "Re: limit" "50" --reply msg_8
+ok "--reply to the one who wrote it"       '[ $RC = 0 ] && called "\"--id\", \"msg_8\""'
+setreg 'r["homes"]["dt-tmp"] = {"role": "reviewer", "name": "Tess", "terminal": "term_tmp"}'
+run tell dt-tmp "The limit" "50" --reply msg_8
+ok "--reply refuses another home"          '[ $RC = 2 ] && [[ $OUT == *"msg_8 is from dt-dev-1"*"leave --reply out"* ]] && ! called "\"reply\""'
+state mail '[]'
+setreg 'r["homes"].pop("dt-tmp")'
 
 # the coordinator's mail: read without marking it, handled only once acked
 D1=$(home dt-dev-1 terminal)
