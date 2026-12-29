@@ -12,7 +12,7 @@
 ## Backlog (active)
 Work that is real but not now. Canonical structure — one index, one file per item:
 - `<ws>/backlog/index.md` — open items only: the status table (ID, item, type, priority, status) plus the promotion log. Never a dump of item detail.
-- `<ws>/backlog/archive.md` — done and dropped items, newest first, moved there by the Product Manager.
+- `<ws>/backlog/archive.md` — done and dropped items, newest first: the Orchestrator moves an item there when the work that finishes it merges, the Product Manager when it is dropped.
 - `<ws>/backlog/B<NNN>-<slug>.md` (three digits: `B001`) — one item: what, why not now, promotion trigger, links to its source.
 - The index is seeded once (`<ws>/backlog/index.md`); each item starts from the plugin's `templates/backlog-item.md`. IDs are sequential and never reused.
 

@@ -39,7 +39,7 @@ When a request (usually a ticket) already says what's wanted, the product-manage
 
 Each later role decides whether its phase is needed, and any role can call a time-boxed discovery when unknowns block a decision. A brief that turns out feature-sized becomes a PRD. To drop a phase, the role that owns it has to give a reason.
 
-Deferred work (scope cuts, tech debt, known bugs) goes to the backlog, and the product-manager later promotes it into a path.
+Deferred work (scope cuts, tech debt, known bugs) goes to the backlog, and the product-manager later promotes it into a path. When the work that finishes an item merges, the orchestrator closes it.
 
 ## Stakeholders
 
