@@ -284,6 +284,10 @@ mkdir "$T/nodns"; printf 'import socket, time\nsocket.getfqdn = lambda *a: time.
 ok "it starts without a name lookup"            '[ "$OUT" = "$URL" ] && [ $((SECONDS - S)) -lt 15 ]'
 "$T/newest/bin/board" down > /dev/null; prompt "$T/newest"; ok "one that was stopped stays down" '! curl -s -m 2 "$URL" > /dev/null'
 rm -rf "$T/newer" "$T/newest"; run up; ok "one that was removed is replaced" '[ "$OUT" = "$URL" ] && grep -q "$REPO " .git/dev-team/board-page-server.json'
+# Orca ends what a chat started when it closes the chat, and knows it by a variable in its environment.
+env_of() { if [ -r "/proc/$1/environ" ]; then tr '\0' '\n' < "/proc/$1/environ"; else ps eww -o command= -p "$1" | tr ' ' '\n'; fi; }
+"$BOARD" down > /dev/null; ORCA_PROVIDER_TREE=abc123 CLAUDECODE=1 "$BOARD" up > /dev/null; P=$(pid)
+ok "it doesn't end with the chat that started it" 'env_of "$P" | grep -q "^HOME=" && ! env_of "$P" | grep -qE "^(ORCA_PROVIDER_TREE|CLAUDECODE)="'
 # Nobody watches the page itself, so what goes wrong for a moment must not end it, and the next prompt brings back one that ended.
 P=$(pid); F=.git/dev-team/board-page; LOG=$F.log
 mv "$F-server.json" "$T/away"; sleep 1.5; mv "$T/away" "$F-server.json"; ok "it outlives a file it can't read" 'kill -0 "$P"'
