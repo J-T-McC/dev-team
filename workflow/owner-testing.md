@@ -54,7 +54,7 @@ With the Owner board on this machine, the session runs on its Testing page (`wor
    - **Already known:** with where it is tracked.
    - **Meant to work that way:** with why, in one line.
 5. **Fixes come back to the same setup.** Once the Reviewer has checked them, move the setup to the new commit and say in one line what to look at again.
-6. **It stays up until the Owner says they are finished.** Then stop everything it started and remove its checkout.
+6. **It stays up until the Owner says they are finished.** Under Orca, its servers run in a terminal of their own (`workflow/orca.md`, "A server that is needed later"): one started from a chat ends with it. Then stop everything it started and remove its checkout.
 
 Something the Owner found that the Reviewer could have found is a friction entry (`workflow/friction.md`) naming the check that would have caught it.
 

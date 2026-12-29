@@ -1467,12 +1467,17 @@ class Slow:
 SLOW = Slow()
 
 
+def own_env():
+    """The environment without the session's variables: this may have started inside one, and isn't it. Orca marks all that a
+    chat starts with one of them, and ends whatever has it when it closes the idle chat: the page too, just when the Owner is away."""
+    return {k: v for k, v in os.environ.items() if not k.startswith(("ORCA_", "CLAUDE")) or k == "ORCA_USER_DATA_PATH"}
+
+
 def orca(*args, timeout=15):
-    """(answer, raw) from Orca, run with a clean environment: this may have started inside a session, and isn't it."""
+    """(answer, raw) from Orca."""
     exe = shutil.which("orca") or "/Applications/Orca.app/Contents/Resources/bin/orca"
-    keep = {k: v for k, v in os.environ.items() if not k.startswith(("ORCA_", "CLAUDE")) or k == "ORCA_USER_DATA_PATH"}
     try:
-        p = subprocess.run([exe, *args, "--json"], capture_output=True, text=True, timeout=timeout, env=keep)
+        p = subprocess.run([exe, *args, "--json"], capture_output=True, text=True, timeout=timeout, env=own_env())
         return json.loads(p.stdout[p.stdout.find("{"):]), p.stdout + p.stderr
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         return {}, str(e)
@@ -2024,11 +2029,10 @@ def up(from_hook=False):
         info = {"port": port, "key": info.get("key") or secrets.token_urlsafe(18), "root": root, "project": Path(root).name,
                 "code": code(), "pid": 0}
         private(SERVER, info)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
         if LOG.exists() and LOG.stat().st_size > 200_000:
             os.replace(LOG, LOG.with_suffix(".old.log"))
         with open(LOG, "a") as log:  # what the last page wrote stays: it may say why that one ended
-            page = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "serve"], cwd=root, env=env, stdin=subprocess.DEVNULL,
+            page = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "serve"], cwd=root, env=own_env(), stdin=subprocess.DEVNULL,
                                     stdout=log, stderr=log, start_new_session=True)
         private(SERVER, {**info, "pid": page.pid})  # so that a stop finds a page that is still starting
         for _ in range(60):
