@@ -284,6 +284,15 @@ mkdir "$T/nodns"; printf 'import socket, time\nsocket.getfqdn = lambda *a: time.
 ok "it starts without a name lookup"            '[ "$OUT" = "$URL" ] && [ $((SECONDS - S)) -lt 15 ]'
 "$T/newest/bin/board" down > /dev/null; prompt "$T/newest"; ok "one that was stopped stays down" '! curl -s -m 2 "$URL" > /dev/null'
 rm -rf "$T/newer" "$T/newest"; run up; ok "one that was removed is replaced" '[ "$OUT" = "$URL" ] && grep -q "$REPO " .git/dev-team/board-page-server.json'
+# Nobody watches the page itself, so what goes wrong for a moment must not end it, and the next prompt brings back one that ended.
+P=$(pid); F=.git/dev-team/board-page; LOG=$F.log
+mv "$F-server.json" "$T/away"; sleep 1.5; mv "$T/away" "$F-server.json"; ok "it outlives a file it can't read" 'kill -0 "$P"'
+cp "$F.json" "$T/whole"; python3 -c 'import json,sys;p=sys.argv[1];d=json.load(open(p));d["tests"]=[{}];json.dump(d,open(p,"w"))' "$F.json"; sleep 1.5; cp "$T/whole" "$F.json"
+ok "and an error, which it writes down once"    'kill -0 "$P" && [ "$(grep -c "page $P stays up after an error in finish_left" "$LOG")" = 1 ]'
+prompt "$REPO"; ok "a prompt says nothing of it" '[ "$(pid)" = "$P" ] && [[ $OUT != *"page"* ]]'
+kill -9 "$P"; sleep 0.3; prompt "$REPO"; ok "a prompt brings back one that died" '[ "$(pid)" != "$P" ] && curl -s -m 2 "$URL" > /dev/null && [[ $OUT == *"had stopped by itself, and runs again"* && $OUT != *"moved"* ]]'
+ok "its log is kept"                            'grep -q "page $P started" "$LOG" && grep -q "page $(pid) started" "$LOG"'
+prompt "$REPO"; ok "and it says so once"        '[[ $OUT != *"stopped by itself"* ]]'
 # The Owner keeps the page open, so a restart keeps its address: also when the old page is stuck, as on a busy machine.
 P=$(pid); kill -STOP "$P"; touch "$T/older/bin/board"; OUT=$("$T/older/bin/board" up)
 ok "a stuck page is ended, not left its address" '[ "$OUT" = "$URL" ] && [ "$(pid)" != "$P" ] && ! kill -0 "$P" 2>/dev/null'
