@@ -466,10 +466,7 @@ run dispatch dt-architect principal-engineer "Plan F3" --owner
 ok "the preset plans at xhigh"             '[ $RC = 0 ] && [[ "$(command)" == "claude --model claude-opus-5-6 --effort xhigh "* ]]'
 state stage '"settled"'
 run dispatch dt-dev-1 senior-developer "T10" --owner
-ok "the preset builds at medium"           '[ $RC = 0 ] && [[ "$(command)" == "claude --model claude-opus-5-6 --effort medium "* ]]'
-state stage '"settled"'
-run dispatch dt-dev-1 senior-developer "T10" --owner --effort xhigh
-ok "a risky task builds at xhigh"          '[ $RC = 0 ] && [[ "$(command)" == "claude --model claude-opus-5-6 --effort xhigh "* ]] && [ "$(home dt-dev-1 once)" = True ]'
+ok "a developer without a task file gets the strongest" '[ $RC = 0 ] && [[ "$(command)" == "claude --model claude-opus-5-6 --effort xhigh "* ]] && [ "$(home dt-dev-1 once)" = False ] && [[ $OUT == *"names no task file"* ]]'
 state stage '"settled"'
 runtime "Team model: opus. Fallback model: none. Peer MCP: none."
 run dispatch dt-dev-1 senior-developer "T11" --owner
@@ -496,11 +493,118 @@ run sizes
 ok "one below it is not"                   '[[ $OUT != *"note:"* ]]'
 rm "$T/claude/settings.json"; mv CLAUDE.keep CLAUDE.md
 
+# --- a developer's model and effort, from the task file (workflow/overview.md § Model and effort per task) ---------
+mkdir -p "$T/p-task" && cd "$T/p-task" && git init -q && rm -f "$T/orca/state.json"
+grep -E '^- \*\*(Runtime: Orca|Role models)' "$REPO/seeds/orca-recommended.md" > CLAUDE.md
+F=docs/features/feat/tasks; mkdir -p $F
+task() { printf '# %s\n\n- **Files:** `a.py`\n%s\n\n## Acceptance Criteria\nWorks.\n' "$1" "$2" > "$F/$1-x.md"; }
+lines() { printf -- '- **Model:** %s\n- **Effort:** %s' "$1" "$2"; }
+task T01 "$(lines 'sonnet, the plan gives the interface and the tests' 'medium')"
+task T02 "$(lines '`opus`: it has to fit the old parser' 'medium.')"
+task T03 "$(lines opus 'xhigh, the merge rule is open')"
+task T04 ""
+task T05 "$(lines sonnet xhigh)"
+task T06 "$(lines gpt-9 huge)"
+task T07 "$(lines '<sonnet when ...>' '<medium when ...>')"
+task T08 "$(lines fable medium)"
+dev()  { state stage '"settled"'; run dispatch dt-dev-1 senior-developer "$@"; }
+on()   { [ $RC = 0 ] && [[ "$(command)" == "claude --model $1 --effort $2 "* ]]; }
+OPUS=claude-opus-5-6
+run dispatch dt-dev-1 senior-developer "Build \`$F/T01-x.md\`." --worktree path:/wt/a
+ok "task file: sonnet at medium"           'on sonnet medium && [[ $OUT == *"dt-dev-1: sonnet/medium, from $F/T01-x.md"* ]] && [ "$(home dt-dev-1 once)" = True ]'
+run switch
+ok "switch leaves the task's model alone"  '[[ $OUT == *"on a model chosen for this one task"* ]]'
+state stage '"settled"'
+run dispatch --keep dt-dev-1 senior-developer "Fix the findings in docs/features/feat/review.md"
+ok "review findings leave a sonnet session" '[ $RC = 2 ] && [[ $OUT == *"dispatch it fresh, without --keep"* ]] && ! called worker-start'
+run dispatch --keep dt-dev-1 senior-developer "Open the PR"
+ok "other follow-ups keep it"              '[ $RC = 0 ] && ! launched && [ "$(home dt-dev-1 model)" = sonnet ]'
+dev "Fix the findings in docs/features/feat/review.md, for $F/T01-x.md"
+ok "review findings get the strongest"     'on $OPUS xhigh && [[ $OUT == *"names review.md"* ]] && [ "$(home dt-dev-1 once)" = False ]'
+dev "Build $F/T01-x.md. The last session could not explain the failing test." --effort xhigh
+ok "a sonnet task raised to xhigh moves to opus" 'on $OPUS xhigh'
+dev "Build $F/T01-x.md" --effort low
+ok "the task's effort is not lowered"      '[ $RC = 2 ] && ! launched && [[ $OUT == *"this task runs on sonnet/medium, from $F/T01-x.md"* ]]'
+dev "Build $F/T02-x.md"
+ok "opus: the project's own Opus, at the task's effort" 'on $OPUS medium && [ "$(home dt-dev-1 once)" = effort ]'
+sed -i.bak "s/$OPUS/claude-opus-6/" CLAUDE.md; run switch
+ok "switch changes its model and keeps its effort" 'called "/model claude-opus-6" && called "/effort medium"'
+mv CLAUDE.md.bak CLAUDE.md
+dev "Build $F/T02-x.md" --model sonnet
+ok "the coordinator can't choose sonnet"   '[ $RC = 2 ] && ! launched && [[ $OUT == *"the Principal Engineer"* ]]'
+dev "Build $F/T02-x.md" --model sonnet --owner
+ok "the Owner can"                         'on sonnet medium'
+dev "Build $F/T03-x.md"
+ok "an open task builds at xhigh"          'on $OPUS xhigh'
+dev "Build $F/T04-x.md"
+ok "a task file without the lines gets the strongest" 'on $OPUS xhigh'
+dev "Build $F/T05-x.md"
+ok "sonnet is not run at xhigh"            'on $OPUS xhigh && [[ $OUT == *"sonnet is not used at xhigh"* ]]'
+dev "Build $F/T06-x.md"
+ok "a model or effort that does not exist is said" 'on $OPUS xhigh && [[ $OUT == *"\"gpt-9\", and developers here use $OPUS or sonnet"*"\"huge\", which is not an effort"* ]]'
+dev "Build $F/T07-x.md"
+ok "the template's own text is not a choice" 'on $OPUS xhigh && [[ $OUT != *"T07-x.md ("* ]]'
+dev "Build $F/T08-x.md"
+ok "a model the project doesn't list gets the strongest" 'on $OPUS medium && [[ $OUT == *"says \"fable\""* ]]'
+dev "Build $F/T01-x.md and $F/T03-x.md"
+ok "two task files: the strongest of each" 'on $OPUS xhigh'
+dev "Build $F/T09-x.md"
+ok "a task file that isn't there gets the strongest" 'on $OPUS xhigh && [[ $OUT == *"T09-x.md (not found from here"* ]]'
+dev $F/T01-x.md
+ok "the task file itself as the spec"      'on sonnet medium && [[ $OUT == *"from this task file"* ]]'
+dev "Build $PWD/$F/T01-x.md"
+ok "an absolute path"                      'on sonnet medium'
+dev "Build feat/tasks/T01-x.md"
+ok "a path from the features folder"       'on sonnet medium'
+dev "Read docs/features/feat/plan.md, then build tasks/T01-x.md"
+ok "a path from a folder the spec names"   'on sonnet medium'
+dev "Build $F/T01-….md, then $F/T01*.md"
+ok "a shortened name that fits one file"   'on sonnet medium'
+touch $F/T01-y.md; dev "Build $F/T01*.md"; rm $F/T01-y.md
+ok "one that fits two gets the strongest"  'on $OPUS xhigh && [[ $OUT == *"not found from here"* ]]'
+printf 'Build `tasks/T01-x.md`.\n' > docs/features/feat/spec.md; dev docs/features/feat/spec.md; rm docs/features/feat/spec.md
+ok "a path from the spec's own folder"     'on sonnet medium'
+git add -A && git -c user.name=t -c user.email=t@t commit -qm x && git branch feat && git rm -qr --cached docs && mv docs "$T/docs-away"
+dev "Build $F/T01-x.md" --worktree new-child --name feat-api --base-branch feat
+ok "a task file only on the new branch's base" 'on sonnet medium'
+mv "$T/docs-away" docs
+run dispatch dt-reviewer reviewer "Review $F/T01-x.md" --worktree path:/wt/r
+ok "only a developer takes the task's settings" 'on $OPUS xhigh && [[ $OUT != *"from $F"* ]]'
+printf '{"sonnet": {"text": "Sonnet limit reached", "seen": "%s"}}' "$(date +%F)" > .git/dev-team/limits.json
+dev "Build $F/T01-x.md"
+ok "sonnet out of usage: opus" 'on $OPUS medium && [[ $OUT == *"sonnet is out of usage"* ]]'
+rm .git/dev-team/limits.json
+mine() { grep '^- \*\*Runtime' "$REPO/seeds/orca-recommended.md" > CLAUDE.md; printf -- '- **Role models:** designer: high; senior-developer: %s\n' "$1" >> CLAUDE.md; }
+mine "fable, opus"; task T02 "$(lines opus medium)"
+dev "Build $F/T02-x.md"
+ok "the project's two models: the second by name" 'on opus medium && [ "$(home dt-dev-1 once)" = True ]'
+state stage '"settled"'; run dispatch --keep dt-dev-1 senior-developer "Fix the findings in docs/features/feat/review.md"
+ok "review findings leave the second one"  '[ $RC = 2 ] && [[ $OUT == *"so fable makes the fix"* ]]'
+dev "Build $F/T08-x.md"
+ok "the first by name"                     'on fable medium'
+dev "Fix the crash on save"
+ok "no task file: the first"               'on fable xhigh'
+dev "Fix the crash on save" --model opus
+ok "the coordinator can't choose the second" '[ $RC = 2 ] && ! launched && [[ $OUT == *"this task runs on fable/xhigh"* ]]'
+dev "Build $F/T01-x.md"
+ok "sonnet is not one of them"             'on fable medium && [[ $OUT == *"\"sonnet\", and developers here use fable or opus"* ]]'
+mine "claude-opus-5-6, claude-opus-5-5"; task T02 "$(lines claude-opus-5-5 medium)"
+dev "Build $F/T02-x.md"
+ok "two versions of one model, by exact name" 'on claude-opus-5-5 medium'
+mine "opus"; dev "Build $F/T01-x.md"
+ok "one model: developers always use it"   'on opus medium && [[ $OUT == *"developers here use opus)"* ]]'
+mine "high"; dev "Build $F/T01-x.md"
+ok "an effort alone keeps both models"     'on sonnet medium'
+dev "Fix the crash on save"
+ok "and is the effort without a task file" 'on $OPUS high'
+
 # --- a second project: one-task models, re-check after start, stale shells, orphaned and dead sessions -----------
 mkdir -p "$T/p2" && cd "$T/p2" && git init -q && rm -f "$T/orca/state.json"
 runtime "Team model: opus. Fallback model: sonnet."
-run dispatch dt-dev-1 senior-developer "Spike" --worktree path:/wt/a --model haiku --effort low
-ok "one-task model and effort"             '[ $RC = 0 ] && [ "$(command)" = "claude --model haiku --effort low --fallback-model sonnet$OFF$DENY" ] && [ "$(home dt-dev-1 once)" = True ]'
+run dispatch dt-dev-1 senior-developer "Spike" --worktree path:/wt/a --model haiku
+ok "a developer's model is not lowered"    '[ $RC = 2 ] && ! launched && [[ $OUT == *"can only raise"* ]]'
+run dispatch dt-dev-1 senior-developer "Spike" --worktree path:/wt/a --model haiku --effort low --owner
+ok "unless the Owner asked: one-task model and effort"             '[ $RC = 0 ] && [ "$(command)" = "claude --model haiku --effort low --fallback-model sonnet$OFF$DENY" ] && [ "$(home dt-dev-1 once)" = True ]'
 ok "list marks it as this task's"          '[[ $("$PEER" list) == *"haiku/low (this task)"* ]]'
 run switch
 ok "switch leaves a one-task model alone"  '[[ $OUT == *"dt-dev-1: on a model chosen for this one task"* ]] && ! called "/model"'

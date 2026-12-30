@@ -5,6 +5,8 @@
 - **Plan section:** §Architecture, §API
 - **Dependencies:** T04
 - **Files:** `src/auth/middleware.*`, `src/auth/routes.*`, `tests/auth/test_session_flow.*`
+- **Model:** `opus`, access control
+- **Effort:** `xhigh`, access control is risk-gated
 
 ## Acceptance Criteria
 Logout deletes the session row and immediately invalidates it; `/auth/me` returns 401 without a valid session; protected routes use only `current_user(request)`.

@@ -5,6 +5,8 @@
 - **Plan section:** §Services
 - **Dependencies:** none
 - **Files:** `src/auth/password_hasher.*`
+- **Model:** `opus`, a mistake in hashing is a security hole
+- **Effort:** `medium`, the plan settles the interface and the rules
 
 ## Acceptance Criteria
 Hash/verify round-trip works; verification is constant-time; passwords under 10 chars rejected before hashing.

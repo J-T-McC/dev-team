@@ -24,9 +24,9 @@ The plugin itself adds little, and waiting on peers or CI costs nothing. Install
 
 Every call re-sends the whole session so far, so a session at 300k tokens pays about ten times what it paid at 30k for each step. When a session gets too long, Claude Code compacts it into a summary and carries on; under Orca the Peer size limit is meant to hand the task to a fresh session before that. Keep the limit below where Claude Code compacts, or it never fires. The audit shows both.
 
-## Effort
+## Model and effort
 
-More effort means more thinking, and you pay for it on every step. Planned work runs at a lower effort than debugging and open questions ([Effort follows the task](/dev-team/roles/#effort-follows-the-task)).
+More effort means more thinking, and you pay for it on every step. The model matters as much: Sonnet 5.6 costs half what Opus 5.6 does per token. A good plan lets the team use less of both. Developers build at `medium` once a task file settles the solution, and on Sonnet once it leaves nothing to decide. Everything else gets Opus at `xhigh` ([Model and effort per task](/dev-team/roles/#model-and-effort-per-task)).
 
 ## The audit
 

@@ -23,17 +23,17 @@ Every home draws on your usage limits, so the team's size follows your plan:
 
 Setup suggests a size from your plan. On Pro it suggests running the team in the conversation instead, because every Orca task starts a fresh session and Pro's limits run out fast.
 
-It shows each change as a diff and writes only what you approve: the Runtime and Role models lines, a `## Team setup` section of rules in `CLAUDE.md`, and your testing standard's full-suite rule, changed to match. Then it asks for what only you know: the full test command, the outside services the team may use, a spending cap, test accounts and a workspace remote. Anything you skip stays as `⟨…⟩`, and the team asks you before relying on it.
+It shows each change as a diff and writes only what you approve: the Runtime line, a `## Team setup` section of rules in `CLAUDE.md`, and your testing standard's full-suite rule, changed to match. Then it asks for what only you know: the full test command, the outside services the team may use, a spending cap, test accounts and a workspace remote. Anything you skip stays as `⟨…⟩`, and the team asks you before relying on it.
 
 ## Models
 
 Every role runs on `claude-opus-5-6`, the strongest model on [Anthropic's coding benchmarks](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6). It needs Claude Code 2.1.354 or newer and 30-day data retention, and on Enterprise an admin has to turn it on. Setup checks that your account can use it, and picks `claude-opus-5-5` if it can't.
 
-Developers run at `medium` effort, below the plugin's [default](/dev-team/roles/#models-and-effort), because more effort barely changes how well Opus 5.6 codes: Anthropic's FrontierCode results stay between 55.7% and 57.6% at every level. Unplanned work, debugging, investigations and risky work still get `xhigh` ([effort follows the task](/dev-team/roles/#effort-follows-the-task)). The product manager, designer, lead engineer and reviewer stay at `xhigh`, since document work does improve with effort and everyone builds on what they write. Start the coordinator with `claude --effort high`. With another team model, leave out the Role models line and the plugin's defaults apply.
+Every peer runs at `xhigh` effort, with one exception: a developer whose [task file](/dev-team/roles/#model-and-effort-per-task) already settles the solution builds at `medium`. More effort barely changes how well Opus 5.6 codes. On FrontierCode 2.0 it scores between 55.7% and 57.6% at every level. That test doesn't cover planning a feature, though, so work nobody has planned stays at `xhigh`. Start the coordinator with `claude --effort high`.
+
+Developers use Sonnet 5.6 only when the lead engineer's task file says so, because the plan leaves nothing to decide. On the same test, a try at `medium` costs $0.59 against $1.35 for Opus, and scores 46.6% against 56.0%. Raising Sonnet's effort doesn't fix that: at `xhigh` it costs $1.61 and still scores lower than Opus at `medium`. So a Sonnet task that gets stuck, or comes back from review with changes, moves to Opus. We haven't measured whether Sonnet's extra rework cancels the saving. If you'd rather not use it, add `- **Role models:** senior-developer: opus`.
 
 There's no fallback model, since the session and weekly limits are shared by every model. If your team model has a weekly cap of its own, add one without: `claude-fable-5-2` as the team model and `claude-opus-5-6` as the fallback, say. Plans change, so check yours.
-
-Peers never drop to a smaller model to save usage. The team saves it by keeping fewer peers awake, reading less and running only the tests that matter.
 
 ## What changes from the defaults
 
