@@ -72,6 +72,10 @@ if grep -qs -e '^# Development Organization' -e '\*\*Workspace:\*\*' "$section";
     grep -qxF "$l" <<<"$have" || say "$(basename "$section"): missing rule \"$l\""
   done < <(sed -n '/^## Rules/,/^## /p' "$PLUGIN/seeds/CLAUDE.project.md" | label)
 
+  # The rule's earlier text: at autonomous the PM still approves every design, so there it changes nothing.
+  grep -q 'product-manager approves design specs' "$section" && ! grep -qE 'Autonomy:[* ]*autonomous' "$section" &&
+    say "$(basename "$section"): rule \"Owner attention only where it matters\" has the product-manager approve every design: the Owner now approves one that adds a screen or changes how people do something, so take the seed's text (dev-team workflow/handoffs.md § Autonomy)"
+
   [ -n "$orca" ] && grep -qxF 'Run roles in this conversation' <<<"$have" &&
     say "$(basename "$section"): rule \"Run roles in this conversation\" contradicts the Runtime line, which replaces it: remove the rule"
 

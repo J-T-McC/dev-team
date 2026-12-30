@@ -14,7 +14,7 @@ No line means `standard`. A change applies from the next gate and never reopens 
 | Gate | supervised | standard | autonomous |
 |---|---|---|---|
 | PRD (product requirements document), or a brief that changes scope | ✋ you | ✋ you | ✅ product-manager, listing what it assumed |
-| Design spec | ✋ you | ✅ product-manager | ✅ product-manager |
+| Design spec | ✋ you | ✋ you, for a new screen or a changed flow; ✅ product-manager for the rest | ✅ product-manager |
 | Plan and tasks | ✋ you | ✅ principal-engineer | ✅ principal-engineer |
 | Major decision | ✋ you | ✋ you | ✅ the role that owns it, except the floor |
 | Each finished task | ✋ you, before the next starts | | |
@@ -22,7 +22,9 @@ No line means `standard`. A change applies from the next gate and never reopens 
 | A standard or stack choice in a plan or design | ✋ you | ✋ you | ✅ whoever signs that plan or design |
 | Release | ✋ you | ✋ you | ✅ orchestrator, after an approving review |
 
-To keep some gates anyway, name them: `Autonomy: autonomous; Owner keeps: PRD, release`.
+At `standard`, the product-manager checks every design first. It then brings you the ones that add a new screen, or change how people do something they already do (a changed flow). When a design only adds to screens that already work that way, the product-manager approves it alone. To approve every design yourself, write `standard; Owner keeps: design`.
+
+To keep some gates at `autonomous`, name them the same way: `Autonomy: autonomous; Owner keeps: PRD, release`.
 
 ## The floor
 

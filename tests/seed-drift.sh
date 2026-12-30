@@ -57,6 +57,13 @@ ok "missing rule reported"                   '[[ $OUT == *"CLAUDE.md: missing ru
 ok "changed rule value is not drift"         '[[ $OUT != *Autonomy* ]]'
 ok "a note in brackets is not drift"         '[[ $OUT != *"Not now"* ]]'
 
+# The PM used to approve every design. At autonomous it still does.
+fresh CLAUDE.md
+drop "$T/p/CLAUDE.md" "The product-manager approves the other designs" "The product-manager approves design specs"; run
+ok "the earlier design approval is reported"  '[ $RC = 1 ] && [[ $OUT == *"has the product-manager approve every design"* ]]'
+drop "$T/p/CLAUDE.md" "**Autonomy: standard.**" "**Autonomy: autonomous.**"; run
+ok "the same text at autonomous is fine"      '[ $RC = 0 ] && [ "$OUT" = "up to date" ]'
+
 fresh CLAUDE.md
 drop "$T/p/CLAUDE.md" "- **Run roles in this conversation.**" "- **Runtime: Orca.** Roles run as Orca peers. Peer clear threshold: 25% of the peer's context window. Board: off.
 - Old:"
