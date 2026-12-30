@@ -4,6 +4,8 @@
   peer dispatch [--keep] <home> <role> <spec text or file> [--model <model>] [--effort <effort>]
                 [--worktree <selector> [--name <name>] [--base-branch <ref>]] [--on <environment> [--repo <selector>]]
                 [--title <text>] [--owner]   --owner: the Owner asked for it, so it runs outside working hours too
+                         a developer's model and effort come from the Model: and Effort: lines of the task file the
+                         spec names; --model and --effort can raise them, and lower them only with --owner
   peer wrap-up           working hours are over: tell every working peer to finish at its next clean point
   peer tell <home> <subject> <body> [--reply <message-id>]   send a message (--reply: answer an ask); Orca wakes the peer
   peer retitle <home> "<title>"    its task has moved on: what the team list and the Owner board say it is doing
@@ -220,14 +222,20 @@ def model_effort(value):
     return model.strip(), effort.strip().lower()
 
 
-def role_override(role):
-    """<role>: <model>[/<effort>] or <role>: <effort>, from the Role models line (workflow/overview.md)."""
+def role_entry(role):
+    """This role's entry on the Role models line (workflow/overview.md), split at its commas: [] when it has none."""
     m = re.search(r"\*\*Role models:\*\*(.*)", project_text())
     for part in (m.group(1).split(";") if m else []):
         name, _, value = part.partition(":")
         if name.strip(" `") == role and value.strip(" `."):
-            return model_effort(value)
-    return "", ""
+            return [v for v in value.split(",") if v.strip(" `.")]
+    return []
+
+
+def role_override(role):
+    """(model, effort) from <role>: <model>[/<effort>] or <role>: <effort>; of a developer's two models, the first."""
+    entry = role_entry(role)
+    return model_effort(entry[0]) if entry else ("", "")
 
 
 def agent_effort(role):
@@ -308,15 +316,121 @@ def mcp_plan():
     return ["--strict-mcp-config", "--mcp-config", str(cfg)], []
 
 
-def launch_plan(role, model_once="", effort_once=""):
-    """(model, effort, claude flags, notes) for a new session of this role. Never the global default.
-    model_once / effort_once: a dispatch's own choice for this one task."""
+def role_settings(role):
+    """(model, effort) the project gives this role: its Role models line, else the Team model and the role's own effort."""
     team_model, team_effort = model_effort(setting("Team model"))
     model, effort = role_override(role)
-    model, effort = model_once or model, effort_once or effort
     model = model or team_model or die('no Team model: add "Team model: <model>" to the project\'s Runtime line '
                                        "(workflow/orca.md § Launch settings)")
     effort = effort or team_effort or agent_effort(role) or die(f'no effort for {role}: name one on the Role models line')
+    return model, effort
+
+
+# A developer's model and effort for one task: the Principal Engineer's choice, in the task file
+# (workflow/overview.md § Model and effort per task).
+TASK_FILE = re.compile(r"`([^`\n]*\btasks/T\d+[^`\n]*?\.md)`|([^\s`'\"()\[\]<>]*\btasks/T\d+[^\s`'\"()\[\]<>]*?\.md)\b")
+RANK = ("haiku", "sonnet")  # weakest first; every other model ranks above them
+
+
+def family(model):
+    return next((f for f in ("opus", "sonnet", "haiku", "fable") if f in model.lower()), model.lower())
+
+
+def developer_models(strong):
+    """(strong, small) a developer's task can run on: the two on the Role models line, else the project's model and
+    Sonnet. small is "" when the project gives developers one model."""
+    entry = role_entry("senior-developer")
+    if len(entry) > 1:
+        return strong, model_effort(entry[1])[0]
+    return strong, "" if role_override("senior-developer")[0] or family(strong) in RANK else "sonnet"
+
+
+def is_small(model, strong, small):
+    """The small one of a project's two developer models, by its exact name or its family."""
+    if not model or not small or model.lower() == strong.lower():
+        return False
+    return model.lower() == small.lower() or family(model) == family(small) != family(strong)
+
+
+def weaker(a, b, strong, small):
+    def rank(m):
+        return RANK.index(family(m)) if family(m) in RANK else len(RANK)
+    return is_small(a, strong, small) and not is_small(b, strong, small) or rank(a) < rank(b)
+
+
+def task_lines(text, strong, small):
+    """(small model or "", effort or "", problems) from a task file's Model: and Effort: lines; "" is the stronger
+    model, or the developer's own effort, and what a line gets that is left out or can't be used."""
+    def line(name):
+        m = re.search(rf"^\s*[-*]\s*\*\*{name}:\*\*[ \t]*`?([^\s`,;]+)", text, re.M | re.I)
+        value = m.group(1).rstrip(".:") if m else ""
+        return "" if value.startswith("<") else value  # the template's own text
+
+    model, effort, bad = line("Model"), line("Effort").lower(), []
+    if model and not is_small(model, strong, small) and family(model) != family(strong):
+        bad.append(f'its Model line says "{model}", and developers here use {strong}' + (f" or {small}" if small else ""))
+    if effort and effort not in EFFORTS:
+        bad.append(f'its Effort line says "{effort}", which is not an effort')
+        effort = ""
+    return small if is_small(model, strong, small) else "", effort, bad
+
+
+def read_task(path, spec, places, ref):
+    """A task file's text: where the peer will work, else in this checkout or the workspace, else on the new branch's
+    base. `tasks/T03-….md` alone is looked for in the folders the spec names, and `T03-….md` or `T03*.md` is the one
+    file it fits."""
+    def text(f):
+        fits = list(f.parent.glob(f.name.replace("…", "*"))) if re.search("[*…]", f.name) else [f]
+        return fits[0].read_text() if len(fits) == 1 and fits[0].is_file() else ""
+
+    if path.startswith(("/", "~")):
+        return text(Path(path).expanduser())
+    names = [path]
+    if path.startswith("tasks/"):
+        named = (Path(p) for p in re.findall(r"[^\s`'\"()\[\]<>]*/[^\s`'\"()\[\]<>]*", spec))
+        names += dict.fromkeys(str(d / path) for p in named for d in (p, *p.parents) if d.name)
+    here = (text(Path(d) / n) for n in names for d in places if d)
+    base = (git("show", f"{ref}:{n}") for n in names if ref)
+    return next(filter(None, (t for g in (here, base) for t in g)), "")
+
+
+def task_choice(spec, strong, small, effort, own="", places=(), ref=""):
+    """(small model or "", effort or "", why) for a developer's task. "" is the stronger model, or the developer's own
+    effort, given here: what a spec gets that names no task file, or the reviewer's findings.
+    own: the text of the spec's file, when the spec is itself a task file."""
+    if own:
+        tasks = [("this task file", own)]
+    else:
+        names = list(dict.fromkeys(a or b for a, b in TASK_FILE.findall(spec)))
+        if not names:
+            return "", "", "as the spec names no task file"
+        if re.search(r"\breview\.md\b", spec):
+            return "", "", "as the spec names review.md"
+        tasks = [(n, read_task(n, spec, places, ref)) for n in names]
+    picks, why = [], []
+    for name, text in tasks:
+        m, e, bad = task_lines(text, strong, small)
+        if not text:
+            bad = ["not found from here"]
+        if m and EFFORTS.index(e or effort) > EFFORTS.index("high"):
+            # The small model at that effort costs more than the stronger one at medium, and does worse.
+            m, bad = "", bad + [f"{small} is not used at {e or effort}"]
+        picks.append((m, e))
+        why.append(name + (f" ({'; '.join(bad)})" if bad else ""))
+    # Several task files: the strongest of each.
+    m = small if all(m for m, _ in picks) else ""
+    e = max((e for _, e in picks), key=lambda e: (EFFORTS.index(e or effort), not e))
+    out = limited(m, limits()) if m else None
+    if out:
+        m, why = "", why + [f"but {out} is out of usage"]
+    return m, e, "from " + ", ".join(why)
+
+
+def launch_plan(role, model_once="", effort_once=""):
+    """(model, effort, claude flags, notes) for a new session of this role. Never the global default.
+    model_once / effort_once: the choice for this one task."""
+    model, effort = role_settings(role)
+    model, effort = model_once or model, effort_once or effort
     fallback, lim, notes = setting("Fallback model"), limits(), []
     out = limited(model, lim)
     if out:
@@ -865,6 +979,11 @@ def cmd_wrap_up(argv):
 
 # --- dispatch -------------------------------------------------------------------------------------------------------
 
+def for_task(once):
+    """What a home records of a choice made for one task: True for its model, "effort" for its effort alone."""
+    return True if once[0] else "effort" if once[1] else False
+
+
 def cmd_dispatch(argv):
     pos, val, on_ = opts(argv, ("--worktree", "--name", "--base-branch", "--title", "--on", "--repo", "--model",
                                 "--effort"), ("--keep", "--restart", "--owner"))
@@ -875,13 +994,14 @@ def cmd_dispatch(argv):
         die(f"outside working hours ({value}; open again {flip}): the team starts nothing on its own. If the Owner "
             "asked for this task, add --owner.")
     home, role, spec = pos
-    where = ""
+    where = own_text = spec_dir = ""
     if os.path.isfile(spec):
         # The peer gets the text, not the file: name the file, so "this folder" in it can be found.
         f = Path(os.path.abspath(spec))
         rel = next((g.relative_to(r) for g in (f, f.resolve()) for r in (ROOT, ROOT.resolve()) if g.is_relative_to(r)), f)
         where = f" This spec is `{rel}`, so its folder is `{rel.parent}/`."
-        spec = f.read_text()
+        spec, spec_dir = f.read_text(), f.parent
+        own_text = spec if re.search(r"/tasks/T\d+[^/]*\.md$", str(f)) else ""
     once = val.get("--model", ""), (val.get("--effort") or "").lower()
     if once[1] and once[1] not in EFFORTS:
         die(f"--effort is one of {', '.join(EFFORTS)}")
@@ -910,6 +1030,11 @@ def cmd_dispatch(argv):
             die("a model or effort for one task needs a fresh session: drop --keep")
         if env:
             die(f"{home} runs on {env}: a remote peer takes each task fresh, so drop --keep")
+        if role == "senior-developer" and h and h.get("once") is True and re.search(r"\breview\.md\b", spec):
+            strong, small = developer_models(role_settings(role)[0])
+            if is_small(h.get("model"), strong, small):
+                die(f"{home}'s session is on {h['model']}, chosen for the task as planned, and the reviewer found something "
+                    f"to change: dispatch it fresh, without --keep, so {strong} makes the fix")
         if not h or h.get("asleep") or not term_info(h) or wt:
             die(f"--keep continues {home}'s live session in its own worktree, and it has none: dispatch it fresh")
         now = orca_version()
@@ -919,7 +1044,24 @@ def cmd_dispatch(argv):
         mode, term, path = "keep", h["terminal"], h["worktree"]
         place = ["--terminal", term, "--worktree", "path:" + path]
     else:
+        said = ""
+        if role == "senior-developer":
+            strong, normal = role_settings(role)
+            strong, small = developer_models(strong)
+            at = wt[len("path:"):] if (wt or "").startswith("path:") else "" if wt else (h or {}).get("worktree")
+            m, e, said = task_choice(spec, strong, small, normal, own=own_text, ref=val.get("--base-branch", ""),
+                                     places=("" if env else at, ROOT, os.getcwd(), ws_root(), features_root(), spec_dir))
+            now = m or strong, e or normal
+            if "--owner" not in on_ and (once[0] and weaker(once[0], now[0], strong, small)
+                                         or once[1] and EFFORTS.index(once[1]) < EFFORTS.index(now[1])):
+                die(f"this task runs on {'/'.join(now)}, {said}: --model and --effort can only raise a developer's. A "
+                    "lower one is the Principal Engineer's choice, in the task file; if the Owner asked for it, add --owner")
+            if m and EFFORTS.index(once[1] or now[1]) > EFFORTS.index("high"):
+                m = ""  # raised past what the small model is for: the stronger one takes it
+            once = once[0] or m, once[1] or e
         model, effort, flags, notes = launch_plan(role, *once)
+        if said:
+            notes.insert(0, f"{home}: {model}/{effort}, {said}")
         mode = "new" if not h else "wake" if h.get("asleep") or not h.get("terminal") else "fresh"
         if env:
             # Orca starts a remote peer itself (worker-start --on): it takes the model and effort, nothing more.
@@ -947,7 +1089,7 @@ def cmd_dispatch(argv):
                 notes.append(refresh_worktree(home, own))
             notes.append(sync_plugin(home, target[len("path:"):]))
         for n in filter(None, notes):
-            print(n)
+            print(n, flush=True)  # before anything that goes wrong next
         if env:
             term, path, version = None, None, orca_version(env)
             place = ["--on", env, "--agent", "claude", "--model", model, "--effort", effort, "--worktree", target]
@@ -978,7 +1120,7 @@ def cmd_dispatch(argv):
         # Recorded before worker-start, so a failed start still leaves the new session closable.
         reg["homes"][home] = dict(h or {}, role=role, terminal=term, worktree=path or (h or {}).get("worktree"),
                                   dispatch=None, title=title, since=time.strftime("%Y-%m-%d %H:%M"), model=model,
-                                  effort=effort, asleep=False, env=env, orca=version, once=any(once), name=name, own=own)
+                                  effort=effort, asleep=False, env=env, orca=version, once=for_task(once), name=name, own=own)
         label_worktree(home, reg["homes"][home])
         save(reg)
 
@@ -1007,7 +1149,7 @@ def cmd_dispatch(argv):
         "role": role, "terminal": term, "worktree": path, "dispatch": dispatch, "task": task, "title": title,
         "since": time.strftime("%Y-%m-%d %H:%M"), "model": model, "effort": effort, "asleep": False,
         "env": env, "worktree_sel": sel if env else None, "orca": version,
-        "once": any(once) if mode != "keep" else (h or {}).get("once", False),
+        "once": for_task(once) if mode != "keep" else (h or {}).get("once", False),
         "name": name, "labelled": reg["homes"].get(home, {}).get("labelled"), "own": own,
     }
     save(reg)
@@ -1028,10 +1170,11 @@ def cmd_switch(argv):
         if not h or not h.get("terminal") or h.get("asleep") or session_alive(h) is False:
             print(f"{home}: no live session; its next dispatch launches with the current settings")
             continue
-        if h.get("once") and not argv:
+        if h.get("once") is True and not argv:
             print(f"{home}: on a model chosen for this one task; its next dispatch returns to the team settings")
             continue
-        model, effort, _, notes = launch_plan(h["role"])
+        kept = h["effort"] if h.get("once") == "effort" else ""  # the task's own effort outlives a change of model
+        model, effort, _, notes = launch_plan(h["role"], "", kept)
         if (h.get("model"), h.get("effort")) == (model, effort):
             print(f"{home}: already on {model}/{effort}")
             continue
@@ -1042,7 +1185,7 @@ def cmd_switch(argv):
         time.sleep(STEP_SEC)
         shown = "\n".join(live_screen(h)[-20:])
         if re.search(r"set model to", shown, re.I) and re.search(r"effort", shown, re.I):
-            h["model"], h["effort"], h["once"] = model, effort, False
+            h["model"], h["effort"], h["once"] = model, effort, for_task(("", kept))
             print(f"{home}: switched to {model}/{effort}")
         else:
             print(f"{home}: sent /model {model} and /effort {effort}, not confirmed on its screen "

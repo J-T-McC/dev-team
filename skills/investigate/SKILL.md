@@ -6,7 +6,7 @@ effort: xhigh
 
 # Investigate
 
-Invoking this raises effort to xhigh for the rest of the turn: finding a cause takes more thinking than fixing it (`${CLAUDE_PLUGIN_ROOT}/workflow/overview.md` § Effort follows the task). Your role and its boundaries stay as they are.
+Invoking this raises effort to xhigh for the rest of the turn: finding a cause takes more thinking than fixing it (`${CLAUDE_PLUGIN_ROOT}/workflow/overview.md` § Model and effort per task, which also says when a developer on the smaller model hands the task back instead). Your role and its boundaries stay as they are.
 
 1. **State the gap.** What happens, what should happen, and the evidence for each: a log line, a failing test, a report. Reproduce it with the cheapest command that shows it. If you can't, find out what evidence is missing and get that first.
 2. **List the possible causes before testing any.** Each must explain everything you saw, and each needs a check that would prove it wrong.

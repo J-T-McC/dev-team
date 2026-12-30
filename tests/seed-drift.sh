@@ -82,12 +82,19 @@ run
 ok "Orca: a leftover in-conversation rule reported" '[[ $OUT == *"contradicts the Runtime line"* ]]'
 drop "$T/p/CLAUDE.md" "- **Run roles in this conversation.**
 - Old:" "- Old:"
+drop "$T/p/CLAUDE.md" "- Old:" "- **Role models:** designer: high; senior-developer: medium
+- Old:"
+run
+ok "Orca: the earlier developer level reported" '[ $RC = 1 ] && [[ $OUT == *"Role models has \"senior-developer: medium\""* ]]'
+drop "$T/p/CLAUDE.md" "senior-developer: medium" "reviewer: high"
+run
+ok "Orca: other Role models are quiet"       '[ $RC = 0 ]'
 drop "$T/p/CLAUDE.md" "Team model: opus." "Team model: claude-opus-5-5."
 run
 ok "Orca: a model of the project's own is quiet" '[ $RC = 0 ]'
 sed -n '/^## Team setup/,$p' "$REPO/seeds/orca-recommended.md" >> "$T/p/CLAUDE.md"
 run
-ok "Team setup: the earlier recommended model reported" '[[ $OUT == *"moved from claude-opus-5-5 to claude-opus-5-6"* ]] && [[ $OUT == *"senior-developer: medium"* ]]'
+ok "Team setup: the earlier recommended model reported" '[[ $OUT == *"moved from claude-opus-5-5 to claude-opus-5-6"* ]]'
 drop "$T/p/CLAUDE.md" "Team model: claude-opus-5-5." "Team model: $(sed -n 's/.*Team model: \([^ ]*\)\..*/\1/p' "$REPO/seeds/orca-recommended.md" | head -1)."
 run
 ok "Team setup: the current recommended model is quiet" '[ $RC = 0 ]'
@@ -99,6 +106,9 @@ ok "Team setup: a full copy is quiet"        '[ $RC = 0 ]'
 drop "$T/p/CLAUDE.md" "Peers never merge a PR." "Reviews are read-only: fetch and diff. Peers never merge a PR."; run
 ok "Team setup: the old read-only review rule reported" '[ $RC = 1 ] && [[ $OUT == *"CLAUDE.md: Team setup says \"Reviews are read-only\""* ]]'
 drop "$T/p/CLAUDE.md" "Reviews are read-only: fetch and diff. " ""
+drop "$T/p/CLAUDE.md" "- **Models.** Every peer runs on the Team model." "- **Models.** Never move a peer to a smaller model to save usage."; run
+ok "Team setup: the old Models rule reported" '[ $RC = 1 ] && [[ $OUT == *"CLAUDE.md: Team setup'"'"'s \"Models\" and \"Effort\" rules are the earlier ones"* ]]'
+drop "$T/p/CLAUDE.md" "- **Models.** Never move a peer to a smaller model to save usage." "- **Models.** Every peer runs on the Team model."
 drop "$T/p/CLAUDE.md" "- **Tests.** Mid-work" "- Tests: mid-work"
 run
 ok "Team setup: a missing rule reported"     '[[ $OUT == *"CLAUDE.md: Team setup has no \"Tests\" rule"* ]] && [[ $OUT != *"missing rule"* ]]'

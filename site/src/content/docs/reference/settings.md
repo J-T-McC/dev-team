@@ -13,7 +13,7 @@ All of these go in the project's dev-team section: `CLAUDE.md`, or `CLAUDE.local
 | [`**Autonomy:**`](/dev-team/autonomy/) | `standard`, or `autonomous; Owner keeps: PRD, release` | who signs each gate |
 | [`**Next work:**`](/dev-team/autonomy/#what-the-team-works-on) | `owner`, `product`, `tickets` or `steered` | whether the team starts new work without being asked, and where it comes from |
 | [`**Hours:**`](/dev-team/autonomy/#working-hours) | `Mon–Fri 09:00–17:00`, or `any` (the default) | when the team starts work on its own |
-| [`**Role models:**`](/dev-team/roles/#models-and-effort) | `designer: opus/high; senior-developer: sonnet` | the model and effort per role |
+| [`**Role models:**`](/dev-team/roles/#models-and-effort) | `designer: opus/high; senior-developer: fable, opus` | the model and effort per role; for the developer, the [two models](/dev-team/roles/#model-and-effort-per-task) a task file chooses between |
 | [`**Runtime: Orca.**`](/dev-team/orca/) | see below | the Orca runtime and its launch settings |
 | [`**Owner board:**`](/dev-team/board/) | `on`, or a claude.ai page's link | turns the Owner board on: the page on this machine, or the claude.ai one |
 | [`**Ticket system**`](/dev-team/tickets/) | added by `/dev-team:tickets` | who may write to the tracker |

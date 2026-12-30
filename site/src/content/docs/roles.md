@@ -24,24 +24,32 @@ The plugin pins no model. Roles use the conversation's model inline, your defaul
 
 | Role | Effort |
 |---|---|
-| product-manager, designer, principal-engineer, reviewer | `xhigh` |
-| senior-developer | `high` |
+| product-manager, designer, principal-engineer, senior-developer, reviewer | `xhigh` |
 | orchestrator (your session) | start it with `claude --effort xhigh` |
-
-These suit any model. On Claude Opus 5.6, coding gains little above `medium`, so the [recommended Orca setup](/dev-team/orca-recommended/#models) runs developers there to save usage.
 
 Override any role with one line in `CLAUDE.md`:
 
 ```
-- **Role models:** designer: opus/high; senior-developer: sonnet; reviewer: high
+- **Role models:** designer: opus/high; reviewer: high
 ```
 
 Each entry is `<role>: <model>[/<effort>]` or `<role>: <effort>`, and roles left out keep their defaults. A model is an alias (`opus`, `sonnet`, `haiku`), or under Orca an exact id such as `claude-opus-5-6`. The line applies when a role runs as an agent or Orca peer, not inline.
 
-### Effort follows the task
+### Model and effort per task
 
-Those are starting levels. Building from a finished plan takes less thinking than chasing a bug, so the level changes with the task:
+A developer starts at `xhigh` because most work reaches them with something still to work out. When the lead engineer has written a plan and broken it into tasks, each task file says which model and effort to build it with, and why:
 
-- The lead engineer marks a task `Effort: xhigh` when its hard part is still open.
-- Work handed over as a goal with no steps, bugs nobody has explained, investigations and risky work start at `xhigh`. A thinking role's small errands run at `medium`.
-- A developer who hits a failure they can't explain uses the `dev-team:investigate` skill, which raises effort for the rest of that turn and works through the possible causes in order.
+| The developer's task | Model | Effort |
+|---|---|---|
+| Nothing is left to decide: the plan gives the files, the interfaces, the approach and the tests | `sonnet` | `medium` |
+| The solution is settled, but fitting it into the code takes judgment | `opus` | `medium` |
+| Part of the solution is open, or the work is risky: permissions, moving existing data, changing a public interface | `opus` | `xhigh` |
+| There's no task file: a bug, a chore, a brief, an investigation, fixes after a review | `opus` | `xhigh` |
+
+To use two other models, name them for the developer on the Role models line, strongest first: `senior-developer: fable, opus`. The task files then choose between those. With one model there, such as `senior-developer: opus`, developers always use it. If the line says nothing about developers and your Team model isn't Opus, the Team model takes Opus's place. Without Orca, your session's model does.
+
+The orchestrator passes the choice on and never picks a weaker one. You can, by telling it which model to use.
+
+If a developer on Sonnet hits a failure they can't explain, they stop and write down what they found, and a new session continues the task on Opus at `xhigh`. The same goes for fixes when the review asks for changes. On Opus, the developer keeps the task and uses the `dev-team:investigate` skill, which raises effort for the rest of that turn and works through the possible causes in order.
+
+The other roles run at their own level, apart from small errands such as a one-line edit, which run at `medium`. A task built in your conversation uses the conversation's model and effort, whatever its file says.

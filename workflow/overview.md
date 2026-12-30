@@ -84,33 +84,40 @@ The plugin pins **no model**: roles run on the Owner's choice — the session's 
 
 | Role | Effort |
 |---|---|
-| product-manager, designer, principal-engineer, reviewer | xhigh |
-| senior-developer | high |
+| product-manager, designer, principal-engineer, senior-developer, reviewer | xhigh |
 | orchestrator — the Owner's own session, and the coordinator under Orca | xhigh: start the session with `claude --effort xhigh` (`/effort` would change the default for every new session too) |
 
-These suit any model. On Claude Opus 5.6, coding gains little above medium, so the recommended Orca setup runs developers there (`workflow/orca-recommended.md` § Models and effort).
+A developer's level is for work no task file has settled; a task file can lower it for its own task (§ Model and effort per task).
 
 A project overrides any role with one line in its `CLAUDE.md`:
 
 ```
-- **Role models:** designer: opus/high; senior-developer: sonnet; reviewer: high
+- **Role models:** designer: opus/high; reviewer: high
 ```
 
 `<role>: <model>[/<effort>]` or `<role>: <effort>`; roles not listed keep the default model and effort. A model is an alias (`opus`, `sonnet`, `haiku`), which tracks the latest release, or an exact id (`claude-opus-5-6`) under the Orca runtime; the subagent tool takes aliases only. Whoever starts a role's agent applies it: the orchestrator passes the model when spawning, and under the Orca runtime `peer dispatch` passes `--model` and `--effort` at every launch. A role run **inline** uses the conversation's model; when the project pins a different model for a role, a full phase of that role is a reason to run it as its agent — quick questions stay inline.
 
-### Effort follows the task
+### Model and effort per task
 
-A role's effort is where it starts. What decides is how much thinking is left when the task is handed over:
+How much is left to decide sets what a developer's task needs. The Principal Engineer judges that for each task and writes it, with the reason, in the task file's `Model:` and `Effort:` lines (`${CLAUDE_PLUGIN_ROOT}/templates/task.md`):
 
-| The task | Effort |
-|---|---|
-| **The thinking is done:** a certified task, a brief or spec that names the change or the steps, opening a PR, a test run | the developer's own |
-| **The thinking is the task:** a brief that gives only the goal or a question, a bug whose cause nobody knows, an investigation or spike, risk-gated work, a fix that didn't hold, a task whose `Effort:` line says so | xhigh |
-| **An errand for a thinking role,** with no judgment in it: a one-line document edit, a status update | medium |
+| The developer's task | Model | Effort |
+|---|---|---|
+| **Nothing left to decide:** the task file and the plan give the files, the interfaces, the approach and the tests, and the code already does something like it | `sonnet` | `medium` |
+| **The solution is settled,** but fitting it into the code still takes judgment | `opus` | `medium` |
+| **Part of the solution is open,** or the work is risk-gated | `opus` | `xhigh` |
+| **No task file:** a bug, a chore, a ticket, a brief, an investigation, review findings | `opus` | `xhigh` |
 
-- **Planning:** the Principal Engineer adds an `Effort: xhigh` line to a task that leaves its hard part open (`${CLAUDE_PLUGIN_ROOT}/templates/task.md`).
-- **Dispatching:** whoever starts the task applies the table: `peer dispatch --effort` under Orca, the agent's effort when spawning one.
-- **Mid-task:** a failure nobody can explain → invoke `dev-team:investigate`, which raises effort for the rest of the turn, inline, as an agent, or as a peer. Nobody has to see it coming.
+Between two rows, take the stronger one.
+
+`opus` and `sonnet` are what a project gets when it sets nothing. It can name its own two on the Role models line, strongest first (`senior-developer: fable, opus`), and the task file then says one of those. One model there (`senior-developer: opus`) is used for every task. With no entry for the developer, a Team model that is not Opus takes the place of `opus`; without Orca, so does the session's own model. Below, "the stronger model" and "the smaller one" are the project's two.
+
+- **Starting the task:** whoever starts it passes the two lines on and never picks something weaker; only the Owner can. No `Model:` line, or one naming a model that is not one of the two, gets the stronger model; no `Effort:` line gets `xhigh`. Under Orca, `peer dispatch` reads them from the task file (`workflow/orca.md` § Launch settings); an agent is spawned with them; work done inline ignores them, since it runs on the conversation's own model and effort.
+- **Moving up:** a developer on the smaller model who meets a failure they can't explain stops with a hand-over note and the evidence, and a new session takes the task on the stronger one at `xhigh`. So do the fixes when the reviewer requests changes to a task built on the smaller one. More effort is not the answer there: Sonnet 5.6 at `xhigh` costs more than Opus 5.6 at `medium` and does worse (`workflow/orca-recommended.md` § Models and effort).
+- **Mid-task on the stronger model:** a failure nobody can explain → invoke `dev-team:investigate`, which raises effort for the rest of the turn, inline, as an agent, or as a peer.
+- **The other roles** start every task at their own effort, except an errand with no judgment in it (a one-line document edit, a status update), which runs at `medium`.
+
+The effort levels are for Claude Opus 5.6 and Sonnet 5.6. A project on other models can set its own in its `CLAUDE.md`.
 
 ## Rules
 

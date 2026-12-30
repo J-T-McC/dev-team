@@ -8,7 +8,7 @@ description: The slash commands, the skills, and the scripts the roles and the c
 | Command | What it does |
 |---|---|
 | `dev-team:bootstrap` | sets up a project, or changes its setup; ask Claude to set up dev-team ([Get started](/dev-team/getting-started/)) |
-| `dev-team:investigate` | finds the cause of a bug nobody has explained, at higher effort; developers use it on their own, and you can ask for it too ([Effort follows the task](/dev-team/roles/#effort-follows-the-task)) |
+| `dev-team:investigate` | finds the cause of a bug nobody has explained, at higher effort; developers use it on their own, and you can ask for it too ([Model and effort per task](/dev-team/roles/#model-and-effort-per-task)) |
 | `dev-team:<role>` | runs a role in your conversation: `orchestrator`, `product-manager`, `designer`, `principal-engineer`, `senior-developer`, `reviewer` |
 | `/dev-team:sync` | moves an old layout, copies missing seed files, reports drift ([Update and sync](/dev-team/updating/)) |
 | `/dev-team:tickets ["change"]` | sets up, tunes or turns off the ticket system ([Ticket systems](/dev-team/tickets/)) |
@@ -28,7 +28,7 @@ The coordinator's helper under the [Orca runtime](/dev-team/orca/). It keeps the
 
 | Command | What it does |
 |---|---|
-| `peer dispatch [--keep] <home> <role> <spec>` | starts a task in a fresh session (or the same one, with `--keep`). Options: `--model` and `--effort` for this task only; `--worktree <selector>` with `--name` and `--base-branch` for a new worktree; `--on <environment>` (and `--repo`) for a remote server; `--title`; `--owner` for a task you asked for, which runs outside working hours too |
+| `peer dispatch [--keep] <home> <role> <spec>` | starts a task in a fresh session (or the same one, with `--keep`). A developer's model and effort come from the [task file](/dev-team/roles/#model-and-effort-per-task) the spec names. Options: `--model` and `--effort` for this task only, which can raise a developer's and, with `--owner`, lower them; `--worktree <selector>` with `--name` and `--base-branch` for a new worktree; `--on <environment>` (and `--repo`) for a remote server; `--title`; `--owner` for something you asked for, which also runs outside working hours |
 | `peer tell <home> <subject> <body> [--reply <id>]` | sends a message, which Orca wakes the peer to read; `--reply` answers its question |
 | `peer retitle <home> "<title>"` | renames a running task, so the team list and the board say what it is doing now |
 | `peer switch [<home>...]` | gives live peers the Runtime line's current model and effort now |

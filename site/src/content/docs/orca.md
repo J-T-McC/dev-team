@@ -43,9 +43,10 @@ Closing a session stops the MCP servers it left running and names anything else,
 
 ## Launch settings
 
-Every launch names its model and effort, read from the Runtime line, so a `/model` typed in another session never reaches a peer.
+Every launch names its model and effort, so a `/model` typed in another session never reaches a peer.
 
 - `Team model` is an alias such as `opus` or an exact id, with an optional effort (`opus/high`). Peers don't launch without it. Otherwise each role keeps its default effort, and the [Role models](/dev-team/roles/#models-and-effort) line overrides either, per role.
+- A developer's session takes the model and effort in its [task file](/dev-team/roles/#model-and-effort-per-task). Without a task file it gets the stronger of the project's two developer models, at `xhigh`.
 - `Fallback model` is used while the team model is busy or out of usage, until it resets.
 
 Peers launch without Claude Code's advisor, even when your own settings name one: it's [being retired](https://code.claude.com/docs/en/advisor), and stops on January 5, 2027 for subscriptions. An `Advisor:` setting from an older line does nothing, so take it off.

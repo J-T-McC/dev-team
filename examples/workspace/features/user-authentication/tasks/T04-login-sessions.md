@@ -5,6 +5,8 @@
 - **Plan section:** §Data Model, §Services, §API; expiry semantics per Q001
 - **Dependencies:** T01, T02
 - **Files:** `src/auth/session_service.*`, `src/auth/routes.*`, `migrations/*_create_sessions.*`, `tests/auth/test_login.*`
+- **Model:** `opus`, access control
+- **Effort:** `xhigh`, access control is risk-gated
 
 ## Acceptance Criteria
 Valid credentials yield an HttpOnly/Secure/SameSite=Lax cookie; 24h sliding expiry, 30d absolute with remember; 401 with generic message otherwise.
