@@ -26,6 +26,8 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'dev-team',
+      logo: { src: './src/assets/icon.svg' },
+      favicon: '/favicon-32x32.png',
       description:
         'A multi-agent Claude Code plugin that runs feature work like a small software team, in your own conversation or as parallel sessions on Orca.',
       social: [{ icon: 'github', label: 'GitHub', href: repo }],
@@ -35,6 +37,7 @@ export default defineConfig({
           tag: 'meta',
           attrs: { name: 'google-site-verification', content: 'nqshZ9Z4f7QQO4C063Afx5z5lAFUKARzlbqOVNDjBEg' },
         },
+        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/dev-team/apple-touch-icon.png' } },
         // Replaces Starlight's link to sitemap-index.xml (flatSitemap below).
         { tag: 'link', attrs: { rel: 'sitemap', href: '/dev-team/sitemap.xml' } },
       ],
