@@ -3,7 +3,7 @@ title: Recommended setup
 description: One command that sets up an Orca team, with its models, worktrees, git and PR flow, tests and safety rules.
 ---
 
-This is an [Orca](/dev-team/orca/) configuration that has been used daily for weeks on a Claude Max plan. One command applies it.
+This is an [Orca](/orca/) configuration that has been used daily for weeks on a Claude Max plan. One command applies it.
 
 ## Turn it on
 
@@ -29,7 +29,7 @@ It shows each change as a diff and writes only what you approve: the Runtime lin
 
 Every role runs on `claude-opus-5-6`, the strongest model on [Anthropic's coding benchmarks](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6). It needs Claude Code 2.1.354 or newer and 30-day data retention, and on Enterprise an admin has to turn it on. Setup checks that your account can use it, and picks `claude-opus-5-5` if it can't.
 
-Every peer runs at `xhigh` effort, with one exception: a developer whose [task file](/dev-team/roles/#model-and-effort-per-task) already settles the solution builds at `medium`. More effort barely changes how well Opus 5.6 codes. On FrontierCode 2.0 it scores between 55.7% and 57.6% at every level. That test doesn't cover planning a feature, though, so work nobody has planned stays at `xhigh`. Start the coordinator with `claude --effort high`.
+Every peer runs at `xhigh` effort, with one exception: a developer whose [task file](/roles/#model-and-effort-per-task) already settles the solution builds at `medium`. More effort barely changes how well Opus 5.6 codes. On FrontierCode 2.0 it scores between 55.7% and 57.6% at every level. That test doesn't cover planning a feature, though, so work nobody has planned stays at `xhigh`. Start the coordinator with `claude --effort high`.
 
 Developers use Sonnet 5.6 only when the lead engineer's task file says so, because the plan leaves nothing to decide. On the same test, a try at `medium` costs $0.59 against $1.35 for Opus, and scores 46.6% against 56.0%. Raising Sonnet's effort doesn't fix that: at `xhigh` it costs $1.61 and still scores lower than Opus at `medium`. So a Sonnet task that gets stuck, or comes back from review with changes, moves to Opus. We haven't measured whether Sonnet's extra rework cancels the saving. If you'd rather not use it, add `- **Role models:** senior-developer: opus`.
 
@@ -49,6 +49,6 @@ Only these parts differ from how the plugin works by default:
 
 ## Changing it
 
-Edit the Runtime line or a rule in Team setup, or ask: `/dev-team:orca worktree cards on` makes one change at a time. After a model change, `peer switch` moves the live peers over. When the plugin adds a rule later, [`/dev-team:sync`](/dev-team/updating/) reports it and you choose whether to take it.
+Edit the Runtime line or a rule in Team setup, or ask: `/dev-team:orca worktree cards on` makes one change at a time. After a model change, `peer switch` moves the live peers over. When the plugin adds a rule later, [`/dev-team:sync`](/updating/) reports it and you choose whether to take it.
 
 The reasons are in [`workflow/orca-recommended.md`](https://github.com/J-T-McC/dev-team/blob/main/workflow/orca-recommended.md), and the exact text the command writes is in [`seeds/orca-recommended.md`](https://github.com/J-T-McC/dev-team/blob/main/seeds/orca-recommended.md).

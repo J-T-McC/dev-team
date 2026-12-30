@@ -21,9 +21,9 @@ reviewer             uses it, then a review    ✋ you try it if you like, and a
 Done
 ```
 
-A PRD (product requirements document) says what to build and why. An ADR (architecture decision record) records one technical decision and the reasoning behind it. [What each document is for](/dev-team/workspace/#what-each-document-is-for) covers the rest.
+A PRD (product requirements document) says what to build and why. An ADR (architecture decision record) records one technical decision and the reasoning behind it. [What each document is for](/workspace/#what-each-document-is-for) covers the rest.
 
-✋ marks a gate only you sign. ✅ marks one a named role signs for you. Your [autonomy level](/dev-team/autonomy/) moves gates between the two.
+✋ marks a gate only you sign. ✅ marks one a named role signs for you. Your [autonomy level](/autonomy/) moves gates between the two.
 
 ## Three paths
 
@@ -78,7 +78,7 @@ The major decisions are yours too:
 
 Everything else is delegated. Each approval is recorded in the artifact and in `status.md`.
 
-Before a release you can [try the feature yourself](/dev-team/trying-it/).
+Before a release you can [try the feature yourself](/trying-it/).
 
 ## Gates and rework
 

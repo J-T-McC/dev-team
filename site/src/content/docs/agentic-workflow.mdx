@@ -22,11 +22,11 @@ When you work with one agent, you do the managing. You tell it what to do next, 
 
 <Involvement />
 
-These are dev-team's three [autonomy levels](/dev-team/autonomy/), and standard is the default. At autonomous the work never stops to wait for you on a decision like the ones below, but if you'd have chosen differently, you find out after it's built.
+These are dev-team's three [autonomy levels](/autonomy/), and standard is the default. At autonomous the work never stops to wait for you on a decision like the ones below, but if you'd have chosen differently, you find out after it's built.
 
 ## Example: a notification centre
 
-This follows one feature from your request until it's live. Time runs from top to bottom, each column is a role, and your part is in orange. It's a bigger feature, so it takes the [full path](/dev-team/pipeline/#three-paths), where each role hands the next one a document ([what each document is for](/dev-team/workspace/#what-each-document-is-for)).
+This follows one feature from your request until it's live. Time runs from top to bottom, each column is a role, and your part is in orange. It's a bigger feature, so it takes the [full path](/pipeline/#three-paths), where each role hands the next one a document ([what each document is for](/workspace/#what-each-document-is-for)).
 
 <Tabs>
 <TabItem label="Standard">
@@ -36,7 +36,7 @@ This follows one feature from your request until it's live. Time runs from top t
   <Image class="only-dark" src={standardDark} alt="The same standard diagram in dark mode." />
 </div>
 
-The request leaves a lot open, so the product manager asks what the feature should have before it writes the PRD. After that you can do something else between the orange steps. You approve the PRD, the design and the release. The notification centre is a new screen, so its design comes to you once the product manager has checked it. When a design only adds to screens that already work that way, the product manager approves it alone. The agents also bring you the major decisions ([what you approve](/dev-team/pipeline/#what-you-approve)), and there are two here. Muting changes a PRD you had already approved, and the ADR settles how new notifications reach the browser. Other questions go to the role that owns the answer.
+The request leaves a lot open, so the product manager asks what the feature should have before it writes the PRD. After that you can do something else between the orange steps. You approve the PRD, the design and the release. The notification centre is a new screen, so its design comes to you once the product manager has checked it. When a design only adds to screens that already work that way, the product manager approves it alone. The agents also bring you the major decisions ([what you approve](/pipeline/#what-you-approve)), and there are two here. Muting changes a PRD you had already approved, and the ADR settles how new notifications reach the browser. Other questions go to the role that owns the answer.
 
 The reviewer is always a different session from the one that wrote the code, so it judges the feature by the PRD and the plan, without the developer's assumptions. In this example it finds a wrong unread count. That's fixed and reviewed again before you try the feature.
 
@@ -50,7 +50,7 @@ The reviewer is always a different session from the one that wrote the code, so 
 
 Your decisions have moved to the agents. The product manager doesn't ask what the feature should have. It fills in what your request left open and lists those assumptions in the PRD, so put more detail in the request at this level. It also approves the PRD, the change to it and the design, the principal engineer accepts the ADR, and the coordinator approves the release. The report at the end lists every decision you didn't sign.
 
-You still say when it goes live. You're also still asked about anything that spends money, deletes data or involves security ([the full list](/dev-team/autonomy/#the-floor)).
+You still say when it goes live. You're also still asked about anything that spends money, deletes data or involves security ([the full list](/autonomy/#the-floor)).
 
 </TabItem>
 </Tabs>
@@ -63,9 +63,9 @@ You don't have to wait for the notification centre before you ask for the next t
 
 <Overlap />
 
-You can also let the team [pick its own next item](/dev-team/autonomy/#what-the-team-works-on) from your tickets or the backlog.
+You can also let the team [pick its own next item](/autonomy/#what-the-team-works-on) from your tickets or the backlog.
 
-Grow the team to whatever size fits your budget and needs. The smallest has one agent for each role. If work is waiting to be built, add developers. If it's waiting for a review, add a reviewer. Each one draws on your usage limits, so there are [suggested sizes](/dev-team/orca-recommended/) for each Claude plan.
+Grow the team to whatever size fits your budget and needs. The smallest has one agent for each role. If work is waiting to be built, add developers. If it's waiting for a review, add a reviewer. Each one draws on your usage limits, so there are [suggested sizes](/orca-recommended/) for each Claude plan.
 
 ## Why each tool is there
 
@@ -73,11 +73,11 @@ Claude Code does the work. Each agent is a Claude Code session that can read you
 
 Ask one agent for a whole feature and it can go straight to the code without deciding what to build or how. dev-team puts those decisions first, because changing a plan is cheaper than changing finished code. It gives each agent a role, the documents to write and the steps that need your approval.
 
-The team also writes down its decisions, designs and questions as it goes, in documents software teams used long before agents: PRDs, design specs, ADRs and reviews. They [stay in your project](/dev-team/workspace/#what-each-document-is-for). Months later, you or a new teammate can look up why something was built that way, what else was considered and who approved it. A new agent can read them too, and carry on without you explaining the history.
+The team also writes down its decisions, designs and questions as it goes, in documents software teams used long before agents: PRDs, design specs, ADRs and reviews. They [stay in your project](/workspace/#what-each-document-is-for). Months later, you or a new teammate can look up why something was built that way, what else was considered and who approved it. A new agent can read them too, and carry on without you explaining the history.
 
-[Orca](/dev-team/orca/) is for managing the team. You can open any agent's session to see what it's doing or talk to it, and work can carry on while you're away from your computer. It's optional. Without it, the roles run in your Claude Code conversation, one at a time.
+[Orca](/orca/) is for managing the team. You can open any agent's session to see what it's doing or talk to it, and work can carry on while you're away from your computer. It's optional. Without it, the roles run in your Claude Code conversation, one at a time.
 
-When several agents are working, it's easy to miss one of their questions. The [Owner board](/dev-team/board/) lists them until you've answered, and has the steps for trying what the team built.
+When several agents are working, it's easy to miss one of their questions. The [Owner board](/board/) lists them until you've answered, and has the steps for trying what the team built.
 
 <div class="screenshot">
   <Image class="only-light" src={boardLight} alt="Owner board with sample data: ten teammates drawn as faces, four questions with quick answers and two things to try, today's events with the next two due times, and the work in flight with its progress." />
@@ -86,6 +86,6 @@ When several agents are working, it's easy to miss one of their questions. The [
 
 ## Smaller work
 
-Several agents use more tokens, so save the full path for work where building the wrong thing would cost you more than the planning does. In dev-team, most tickets get a short brief in place of the PRD. Bugs and chores take the [fast path](/dev-team/pipeline/#the-fast-path), straight to a senior developer.
+Several agents use more tokens, so save the full path for work where building the wrong thing would cost you more than the planning does. In dev-team, most tickets get a short brief in place of the PRD. Bugs and chores take the [fast path](/pipeline/#the-fast-path), straight to a senior developer.
 
-[Get started](/dev-team/getting-started/) sets this up in your project. [Paths and gates](/dev-team/pipeline/) lists every step and who approves it.
+[Get started](/getting-started/) sets this up in your project. [Paths and gates](/pipeline/) lists every step and who approves it.

@@ -7,7 +7,7 @@ hero:
   tagline: Six roles take a feature from request to reviewed code and write everything down in your repo as they go. You choose which steps need your approval.
   actions:
     - text: Get started
-      link: /dev-team/getting-started/
+      link: /getting-started/
       icon: right-arrow
     - text: View on GitHub
       link: https://github.com/J-T-McC/dev-team
@@ -24,20 +24,20 @@ import boardDark from '../../../../examples/board/board-dark.png';
 
 The roles and their documents are the same in both.
 
-| | Default | [Orca runtime](/dev-team/orca/) |
+| | Default | [Orca runtime](/orca/) |
 |---|---|---|
 | Where roles run | in your Claude Code conversation, one at a time | each in its own Claude Code session, several at once |
 | Your session | works through each phase with you | coordinates: routes work, answers the peers' questions, takes your approvals |
 | Parallel work | a subagent for each independent stream, when it's worth the tokens | developers building at once, each in their own worktree |
 | Token use | low: most work never starts an agent | higher: every task starts a fresh session (about 35k tokens, mostly your project's own context) |
-| While you're away | waits for you | [check-ins](/dev-team/checkins/) keep work moving on a schedule |
+| While you're away | waits for you | [check-ins](/checkins/) keep work moving on a schedule |
 | Needs | Claude Code | Claude Code run from Orca, and `/dev-team:orca` |
 
-The default works without Orca. If you use Orca, the [recommended setup](/dev-team/orca-recommended/) configures a full team in one step.
+The default works without Orca. If you use Orca, the [recommended setup](/orca-recommended/) configures a full team in one step.
 
 ## How a feature moves
 
-You bring a request. The orchestrator routes it, and each role hands the next one a document. [What is an agentic workflow?](/dev-team/agentic-workflow/) follows one feature through these roles in a diagram.
+You bring a request. The orchestrator routes it, and each role hands the next one a document. [What is an agentic workflow?](/agentic-workflow/) follows one feature through these roles in a diagram.
 
 | Role | Writes | Who signs it off |
 |---|---|---|
@@ -47,23 +47,23 @@ You bring a request. The orchestrator routes it, and each role hands the next on
 | senior-developer | code and tests, one task at a time | (every task done) |
 | reviewer | a review against the acceptance criteria | you approve the release |
 
-Bugs and chores skip all of that and go straight to a developer. [Pipeline](/dev-team/pipeline/) explains how the team sizes the process to the work.
+Bugs and chores skip all of that and go straight to a developer. [Pipeline](/pipeline/) explains how the team sizes the process to the work.
 
 ## Why it works this way
 
 An agent that goes straight to code skips deciding what to build and how. dev-team does that first. The team writes down the requirements and the technical design and reviews them before anyone builds, because changing a plan is cheaper than changing finished code.
 
-The documents stay in your project, where the next role, a new session or a new teammate can read them. They record how a feature works, why each choice was made, what else was considered, and who approved it and when ([what each document is for](/dev-team/workspace/#what-each-document-is-for)). Every role checks its work against them before handing off.
+The documents stay in your project, where the next role, a new session or a new teammate can read them. They record how a feature works, why each choice was made, what else was considered, and who approved it and when ([what each document is for](/workspace/#what-each-document-is-for)). Every role checks its work against them before handing off.
 
-You decide how often the team asks you: at every step, or only for what's irreversible, risky or costly. You also decide whether it starts new work on its own ([Autonomy](/dev-team/autonomy/)).
+You decide how often the team asks you: at every step, or only for what's irreversible, risky or costly. You also decide whether it starts new work on its own ([Autonomy](/autonomy/)).
 
 ## Optional extras
 
 <CardGrid>
-  <LinkCard title="Orca runtime" href="/dev-team/orca/" description="Run every role as its own Claude session with full project tools, supervised from yours." />
-  <LinkCard title="Owner board" href="/dev-team/board/" description="Answer the team's questions, test what they built, and see who is working on what." />
-  <LinkCard title="Ticket systems" href="/dev-team/tickets/" description="Take work from Linear, Jira or GitHub, and write outcomes back where you allow it." />
-  <LinkCard title="Check-ins" href="/dev-team/checkins/" description="Scheduled runs that continue the work while you're away. An idle project costs nothing." />
+  <LinkCard title="Orca runtime" href="/orca/" description="Run every role as its own Claude session with full project tools, supervised from yours." />
+  <LinkCard title="Owner board" href="/board/" description="Answer the team's questions, test what they built, and see who is working on what." />
+  <LinkCard title="Ticket systems" href="/tickets/" description="Take work from Linear, Jira or GitHub, and write outcomes back where you allow it." />
+  <LinkCard title="Check-ins" href="/checkins/" description="Scheduled runs that continue the work while you're away. An idle project costs nothing." />
 </CardGrid>
 
 <div class="screenshot">
