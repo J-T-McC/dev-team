@@ -12,11 +12,11 @@ Each role is a skill, `dev-team:<role>`, and the five working roles also have an
 | designer | UI work only: one committed concept, mockups of the key screens, and a spec of flows, states, components, interactions and accessibility. Avoids the looks and phrases AI tools fall back on, unless your brand uses them |
 | principal-engineer | owns technical design: the plan, ADRs (architecture decision records) for significant decisions, and the task list |
 | senior-developer | builds one task at a time, with tests, and takes fast-path bugs and chores |
-| reviewer | the independent check: compares the change with the acceptance criteria, plan, design spec and standards, [uses it like a person would](/dev-team/trying-it/), rates each finding by severity, and recommends a decision |
+| reviewer | the independent check: compares the change with the acceptance criteria, plan, design spec and standards, [uses it like a person would](/trying-it/), rates each finding by severity, and recommends a decision |
 
-Each document they write, and what it's for: [Workspace](/dev-team/workspace/#what-each-document-is-for).
+Each document they write, and what it's for: [Workspace](/workspace/#what-each-document-is-for).
 
-A review always runs in a fresh context, never in the conversation that wrote the code. Under the [Orca runtime](/dev-team/orca/), the orchestrator is your own session, called the coordinator. With a design tool connected through MCP (Figma, Penpot or similar, named in `standards/design.md`), the designer builds mockups there, on your existing components. Otherwise they're HTML files. If you have creativity, design or writing skills installed, the designer opens them before the concept and before writing any product text.
+A review always runs in a fresh context, never in the conversation that wrote the code. Under the [Orca runtime](/orca/), the orchestrator is your own session, called the coordinator. With a design tool connected through MCP (Figma, Penpot or similar, named in `standards/design.md`), the designer builds mockups there, on your existing components. Otherwise they're HTML files. If you have creativity, design or writing skills installed, the designer opens them before the concept and before writing any product text.
 
 ## Models and effort
 

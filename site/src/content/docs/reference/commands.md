@@ -7,16 +7,16 @@ description: The slash commands, the skills, and the scripts the roles and the c
 
 | Command | What it does |
 |---|---|
-| `dev-team:bootstrap` | sets up a project, or changes its setup; ask Claude to set up dev-team ([Get started](/dev-team/getting-started/)) |
-| `dev-team:investigate` | finds the cause of a bug nobody has explained, at higher effort; developers use it on their own, and you can ask for it too ([Model and effort per task](/dev-team/roles/#model-and-effort-per-task)) |
+| `dev-team:bootstrap` | sets up a project, or changes its setup; ask Claude to set up dev-team ([Get started](/getting-started/)) |
+| `dev-team:investigate` | finds the cause of a bug nobody has explained, at higher effort; developers use it on their own, and you can ask for it too ([Model and effort per task](/roles/#model-and-effort-per-task)) |
 | `dev-team:<role>` | runs a role in your conversation: `orchestrator`, `product-manager`, `designer`, `principal-engineer`, `senior-developer`, `reviewer` |
-| `/dev-team:sync` | moves an old layout, copies missing seed files, reports drift ([Update and sync](/dev-team/updating/)) |
-| `/dev-team:tickets ["change"]` | sets up, tunes or turns off the ticket system ([Ticket systems](/dev-team/tickets/)) |
-| `/dev-team:checkins ["change"]` | sets up or changes the scheduled check-ins ([Check-ins](/dev-team/checkins/)) |
-| `/dev-team:board` | sets up the Owner board, on this machine or on claude.ai ([Owner board](/dev-team/board/)) |
-| `/dev-team:orca [recommended \| "change"]` | sets up or changes the Orca runtime; `recommended` applies the [recommended setup](/dev-team/orca-recommended/) |
-| `/dev-team:audit [days]` | looks back over the team's sessions from the last N days (default 7) to measure what each role's calls, reading files, and loading them at start cost, then trims the bloat you approve ([What it costs](/dev-team/costs/#the-audit)) |
-| `/dev-team:retro [days]` | reads what you typed to the team in the last N days (default 7), finds what you had to chase, repeat or correct, and changes what caused it ([The retro](/dev-team/team-rules/#the-retro)) |
+| `/dev-team:sync` | moves an old layout, copies missing seed files, reports drift ([Update and sync](/updating/)) |
+| `/dev-team:tickets ["change"]` | sets up, tunes or turns off the ticket system ([Ticket systems](/tickets/)) |
+| `/dev-team:checkins ["change"]` | sets up or changes the scheduled check-ins ([Check-ins](/checkins/)) |
+| `/dev-team:board` | sets up the Owner board, on this machine or on claude.ai ([Owner board](/board/)) |
+| `/dev-team:orca [recommended \| "change"]` | sets up or changes the Orca runtime; `recommended` applies the [recommended setup](/orca-recommended/) |
+| `/dev-team:audit [days]` | looks back over the team's sessions from the last N days (default 7) to measure what each role's calls, reading files, and loading them at start cost, then trims the bloat you approve ([What it costs](/costs/#the-audit)) |
+| `/dev-team:retro [days]` | reads what you typed to the team in the last N days (default 7), finds what you had to chase, repeat or correct, and changes what caused it ([The retro](/team-rules/#the-retro)) |
 
 ## Scripts
 
@@ -24,11 +24,11 @@ The roles and the coordinator run these, from the plugin's `bin/` folder. You'll
 
 ### peer
 
-The coordinator's helper under the [Orca runtime](/dev-team/orca/). It keeps the homes, the Run and the PR owners in `<git common dir>/dev-team/peers.json`.
+The coordinator's helper under the [Orca runtime](/orca/). It keeps the homes, the Run and the PR owners in `<git common dir>/dev-team/peers.json`.
 
 | Command | What it does |
 |---|---|
-| `peer dispatch [--keep] <home> <role> <spec>` | starts a task in a fresh session (or the same one, with `--keep`). A developer's model and effort come from the [task file](/dev-team/roles/#model-and-effort-per-task) the spec names. Options: `--model` and `--effort` for this task only, which can raise a developer's and, with `--owner`, lower them; `--worktree <selector>` with `--name` and `--base-branch` for a new worktree; `--on <environment>` (and `--repo`) for a remote server; `--title`; `--owner` for something you asked for, which also runs outside working hours |
+| `peer dispatch [--keep] <home> <role> <spec>` | starts a task in a fresh session (or the same one, with `--keep`). A developer's model and effort come from the [task file](/roles/#model-and-effort-per-task) the spec names. Options: `--model` and `--effort` for this task only, which can raise a developer's and, with `--owner`, lower them; `--worktree <selector>` with `--name` and `--base-branch` for a new worktree; `--on <environment>` (and `--repo`) for a remote server; `--title`; `--owner` for something you asked for, which also runs outside working hours |
 | `peer tell <home> <subject> <body> [--reply <id>]` | sends a message, which Orca wakes the peer to read; `--reply` answers its question |
 | `peer retitle <home> "<title>"` | renames a running task, so the team list and the board say what it is doing now |
 | `peer switch [<home>...]` | gives live peers the Runtime line's current model and effort now |
@@ -60,10 +60,10 @@ Makes heavy jobs take turns on the machine.
 
 | Command | What it does |
 |---|---|
-| `board open \| up \| down` | starts the [Owner board](/dev-team/board/)'s page and opens it in the browser; starts it and prints its link; stops it |
+| `board open \| up \| down` | starts the [Owner board](/board/)'s page and opens it in the browser; starts it and prints its link; stops it |
 | `board ask` | puts a question on the board, read as JSON; `board` alone lists the fields |
 | `board asks` | the questions still open, and what you sent that isn't handled yet |
-| `board test` | adds a test for you under [Testing](/dev-team/board/testing/), read as JSON; `board` alone lists the fields |
+| `board test` | adds a test for you under [Testing](/board/testing/), read as JSON; `board` alone lists the fields |
 | `board test <id> wait` | waits for your next step in a test. Used by a teammate who takes part in it |
 | `board test <id> say \| pause \| open <words>` | shows you a message during a test, pauses it, or adds a link |
 | `board done <id>... [--answer <words> \| --drop]` | a question, test, bug, message or time is handled; `--answer` when you answered in the conversation, `--drop` when nobody needs it any more |

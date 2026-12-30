@@ -11,7 +11,7 @@ On every change people can see or use, the reviewer runs the app the way a perso
 
 ## When it's your turn
 
-When a feature is ready to release, you're asked whether you want to try it before you approve the release. If you use the [Owner board](/dev-team/board/testing/), the test is there with its steps. If you say **skip**, you won't be asked again for that change. A small fix comes with one line on how to check it.
+When a feature is ready to release, you're asked whether you want to try it before you approve the release. If you use the [Owner board](/board/testing/), the test is there with its steps. If you say **skip**, you won't be asked again for that change. A small fix comes with one line on how to check it.
 
 If you say yes:
 
@@ -36,7 +36,7 @@ The first time, the reviewer works out how a person runs your project from its s
 
 It never replaces the copy you use, and asks before anything that costs money or reaches a real person.
 
-At the `autonomous` [level](/dev-team/autonomy/), the release doesn't wait for you. The offer comes with the finished report.
+At the `autonomous` [level](/autonomy/), the release doesn't wait for you. The offer comes with the finished report.
 
 If you don't want to be asked at all, say so once or set **Offer: off** in `standards/owner-testing.md`. Reviewers still try every change themselves, and you can ask to try something at any time.
 

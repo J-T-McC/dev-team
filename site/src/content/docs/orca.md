@@ -3,15 +3,15 @@ title: Orca runtime
 description: Run every role as its own Claude Code session, several in parallel, launched and supervised by Orca from yours.
 ---
 
-Projects run from Orca can switch to a second runtime. Each role then runs as its own top-level Claude session, a **peer**, never as a subagent. A peer has everything the project gives a normal session: every MCP server, project skill and memory plugin, and Bash. The roles, documents, gates and question docs stay the same.
+[Orca](https://orca.dev/) is an app for running several coding agents at once, each in its own session. Projects run from Orca can switch to a second runtime. Each role then runs as its own top-level Claude session, a **peer**, never as a subagent. A peer has everything the project gives a normal session: every MCP server, project skill and memory plugin, and Bash. The roles, documents, gates and question docs stay the same.
 
 Your own session becomes the **coordinator**. It routes work, checks gates, keeps `status.md` and takes your approvals. It does no hands-on work, not even a quick fix or a test run, so it's always free to answer you and the peers.
 
-Run the coordinator as an Orca chat: start a Claude agent with Orca's Chat choice, or right-click a coordinator's terminal and choose **Continue in chat**, which keeps the conversation. Peer messages then never touch what you're typing. What you click on the [Owner board](/dev-team/board/) reaches the coordinator at once, in a chat or a terminal.
+Run the coordinator as an Orca chat: start a Claude agent with Orca's Chat choice, or right-click a coordinator's terminal and choose **Continue in chat**, which keeps the conversation. Peer messages then never touch what you're typing. What you click on the [Owner board](/board/) reaches the coordinator at once, in a chat or a terminal.
 
 ## Turn it on
 
-You need Orca 1.4.280 or newer. Add one line to the dev-team section of `CLAUDE.md`, in place of its "Run roles in this conversation" rule:
+You need [Orca](https://orca.dev/) 1.4.280 or newer. Add one line to the dev-team section of `CLAUDE.md`, in place of its "Run roles in this conversation" rule:
 
 ```
 - **Runtime: Orca.** Roles run as top-level Orca peers per the dev-team `workflow/orca.md`; never spawn subagents. Team model: opus. Fallback model: sonnet. Peer size limit: 400k. Worktree cards: off.
@@ -23,11 +23,11 @@ and deny the subagent tool in `.claude/settings.json`, since peers are full sess
 { "permissions": { "deny": ["Agent"] } }
 ```
 
-`/dev-team:orca` writes both, and offers the [recommended setup](/dev-team/orca-recommended/). Without the line the default runtime applies, even inside Orca. Every setting on it is in the [settings reference](/dev-team/reference/settings/#the-runtime-line).
+`/dev-team:orca` writes both, and offers the [recommended setup](/orca-recommended/). Without the line the default runtime applies, even inside Orca. Every setting on it is in the [settings reference](/reference/settings/#the-runtime-line).
 
 ## Homes and worktrees
 
-Peers live in named homes: `dt-product`, `dt-designer`, `dt-architect`, `dt-reviewer`, and `dt-dev-1`, `dt-dev-2` and so on. Each also gets a random first name, so Orca, the [Owner board](/dev-team/board/) and the coordinator's reports talk about Bob the developer and Sandra the reviewer. `peer team --rename dt-dev-1 Sandra` changes one.
+Peers live in named homes: `dt-product`, `dt-designer`, `dt-architect`, `dt-reviewer`, and `dt-dev-1`, `dt-dev-2` and so on. Each also gets a random first name, so Orca, the [Owner board](/board/) and the coordinator's reports talk about Bob the developer and Sandra the reviewer. `peer team --rename dt-dev-1 Sandra` changes one.
 
 ![Orca running a dev-team project: the sidebar lists the coordinator and nine peers by name and role, each in its own worktree on a branch or the default branch; the conversation and the project name are blurred, and the file tree shows the dev-team workspace folders](../../../../examples/orca/orca-team.png)
 
@@ -37,7 +37,7 @@ Roles that work one after another share the feature's worktree, and only one pee
 
 ## A fresh session per task
 
-Every task starts in a new session, so old context can't mislead it, and new MCP servers, settings and plugin updates load. Each home's worktree has its own plugin install, so `peer dispatch` moves it to the main checkout's version first. The new session reads what it needs from the workspace. One measured peer cost about 35k tokens to start, mostly the project's own context ([what it costs](/dev-team/costs/)).
+Every task starts in a new session, so old context can't mislead it, and new MCP servers, settings and plugin updates load. Each home's worktree has its own plugin install, so `peer dispatch` moves it to the main checkout's version first. The new session reads what it needs from the workspace. One measured peer cost about 35k tokens to start, mostly the project's own context ([what it costs](/costs/)).
 
 Closing a session stops the MCP servers it left running and names anything else, such as a dev server, for you to close. A machine-wide service it happened to start, like Docker Desktop, keeps running. `Session caches:` on the Runtime line clears per-session caches as well. `peer sleep <home>` (or `--idle`) closes a session and keeps its worktree for the next dispatch.
 
@@ -45,8 +45,8 @@ Closing a session stops the MCP servers it left running and names anything else,
 
 Every launch names its model and effort, so a `/model` typed in another session never reaches a peer.
 
-- `Team model` is an alias such as `opus` or an exact id, with an optional effort (`opus/high`). Peers don't launch without it. Otherwise each role keeps its default effort, and the [Role models](/dev-team/roles/#models-and-effort) line overrides either, per role.
-- A developer's session takes the model and effort in its [task file](/dev-team/roles/#model-and-effort-per-task). Without a task file it gets the stronger of the project's two developer models, at `xhigh`.
+- `Team model` is an alias such as `opus` or an exact id, with an optional effort (`opus/high`). Peers don't launch without it. Otherwise each role keeps its default effort, and the [Role models](/roles/#models-and-effort) line overrides either, per role.
+- A developer's session takes the model and effort in its [task file](/roles/#model-and-effort-per-task). Without a task file it gets the stronger of the project's two developer models, at `xhigh`.
 - `Fallback model` is used while the team model is busy or out of usage, until it resets.
 
 Peers launch without Claude Code's advisor, even when your own settings name one: it's [being retired](https://code.claude.com/docs/en/advisor), and stops on January 5, 2027 for subscriptions. An `Advisor:` setting from an older line does nothing, so take it off.
@@ -67,8 +67,8 @@ A home can run on a connected Orca server with `peer dispatch <home> <role> <spe
 
 ## Worktree cards and the browser
 
-`Worktree cards: on` mirrors `status.md` onto Orca's worktree cards and flags a card when you're needed. It's a lighter view than the [Owner board](/dev-team/board/), and the two can run together. UI checks and mockup snapshots use Orca's built-in browser instead of Playwright, except keyboard and focus checks: its page never has window focus, so those still run in Playwright.
+`Worktree cards: on` mirrors `status.md` onto Orca's worktree cards and flags a card when you're needed. It's a lighter view than the [Owner board](/board/), and the two can run together. UI checks and mockup snapshots use Orca's built-in browser instead of Playwright, except keyboard and focus checks: its page never has window focus, so those still run in Playwright.
 
-[Check-ins](/dev-team/checkins/) are the other Orca extra: scheduled runs that keep work moving.
+[Check-ins](/checkins/) are the other Orca extra: scheduled runs that keep work moving.
 
 Full rules: [workflow/orca.md](https://github.com/J-T-McC/dev-team/blob/main/workflow/orca.md).

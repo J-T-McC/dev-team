@@ -9,15 +9,15 @@ All of these go in the project's dev-team section: `CLAUDE.md`, or `CLAUDE.local
 
 | Line | Example | Sets |
 |---|---|---|
-| [`**Workspace:**`](/dev-team/workspace/#the-workspace-line) | `` `dev-team` · features `dev-team/features` · folders `slug` · committed `` | where documents go and how folders are named |
-| [`**Autonomy:**`](/dev-team/autonomy/) | `standard`, or `autonomous; Owner keeps: PRD, release` | who signs each gate |
-| [`**Next work:**`](/dev-team/autonomy/#what-the-team-works-on) | `owner`, `product`, `tickets` or `steered` | whether the team starts new work without being asked, and where it comes from |
-| [`**Hours:**`](/dev-team/autonomy/#working-hours) | `Mon–Fri 09:00–17:00`, or `any` (the default) | when the team starts work on its own |
-| [`**Role models:**`](/dev-team/roles/#models-and-effort) | `designer: opus/high; senior-developer: fable, opus` | the model and effort per role; for the developer, the [two models](/dev-team/roles/#model-and-effort-per-task) a task file chooses between |
-| [`**Runtime: Orca.**`](/dev-team/orca/) | see below | the Orca runtime and its launch settings |
-| [`**Owner board:**`](/dev-team/board/) | `on`, or a claude.ai page's link | turns the Owner board on: the page on this machine, or the claude.ai one |
-| [`**Ticket system**`](/dev-team/tickets/) | added by `/dev-team:tickets` | who may write to the tracker |
-| [`## Team setup`](/dev-team/orca-recommended/) | a section added by `/dev-team:orca` | the recommended Orca setup's rules |
+| [`**Workspace:**`](/workspace/#the-workspace-line) | `` `dev-team` · features `dev-team/features` · folders `slug` · committed `` | where documents go and how folders are named |
+| [`**Autonomy:**`](/autonomy/) | `standard`, or `autonomous; Owner keeps: PRD, release` | who signs each gate |
+| [`**Next work:**`](/autonomy/#what-the-team-works-on) | `owner`, `product`, `tickets` or `steered` | whether the team starts new work without being asked, and where it comes from |
+| [`**Hours:**`](/autonomy/#working-hours) | `Mon–Fri 09:00–17:00`, or `any` (the default) | when the team starts work on its own |
+| [`**Role models:**`](/roles/#models-and-effort) | `designer: opus/high; senior-developer: fable, opus` | the model and effort per role; for the developer, the [two models](/roles/#model-and-effort-per-task) a task file chooses between |
+| [`**Runtime: Orca.**`](/orca/) | see below | the Orca runtime and its launch settings |
+| [`**Owner board:**`](/board/) | `on`, or a claude.ai page's link | turns the Owner board on: the page on this machine, or the claude.ai one |
+| [`**Ticket system**`](/tickets/) | added by `/dev-team:tickets` | who may write to the tracker |
+| [`## Team setup`](/orca-recommended/) | a section added by `/dev-team:orca` | the recommended Orca setup's rules |
 
 ## The Runtime line
 
@@ -47,14 +47,14 @@ The settings come after the line's first sentence, each ending with a full stop:
 | `standards/design.md` | the design tool, if any | bootstrap |
 | `standards/coding.md` | coding conventions, including stacked PRs when `gh-stack` is installed | bootstrap |
 | `standards/documentation.md` | how documents are written, and the size limit for live ones (§ Size and reading, 25 KB by default) | bootstrap |
-| `standards/owner-testing.md` | how a person runs the project to [try a change](/dev-team/trying-it/) | bootstrap; the reviewer fills it the first time |
+| `standards/owner-testing.md` | how a person runs the project to [try a change](/trying-it/) | bootstrap; the reviewer fills it the first time |
 | `standards/tickets.md` | the ticket-system config, with the address a ticket opens at (`Ticket link`) for the board's links | `/dev-team:tickets` |
 | `standards/checkins.md` | the check-in schedule | `/dev-team:checkins` |
 | `stack/stack.md` | the project's stack | bootstrap, then you |
 
 ## .claude/settings.json
 
-Under the Orca runtime, deny the subagent tool: `{ "permissions": { "deny": ["Agent"] } }`. To give collaborators the plugin, register the marketplace there too ([Get started](/dev-team/getting-started/#give-your-team-the-plugin)).
+Under the Orca runtime, deny the subagent tool: `{ "permissions": { "deny": ["Agent"] } }`. To give collaborators the plugin, register the marketplace there too ([Get started](/getting-started/#give-your-team-the-plugin)).
 
 ## Environment variables
 

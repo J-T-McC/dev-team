@@ -10,7 +10,7 @@ description: Pull plugin changes into a project, then bring the project's own co
 /plugin update dev-team@dev-team
 ```
 
-Every commit is a new version, and nothing is pinned. Start a new Claude session afterwards so the new skills and hooks load, or run `/reload-plugins` in one that stays open. Your next message there updates the [Owner board](/dev-team/board/) too, at the same address.
+Every commit is a new version, and nothing is pinned. Start a new Claude session afterwards so the new skills and hooks load, or run `/reload-plugins` in one that stays open. Your next message there updates the [Owner board](/board/) too, at the same address.
 
 To see what changed, read the [commit history](https://github.com/J-T-McC/dev-team/commits/main). Merged features and fixes are also tagged on the [releases page](https://github.com/J-T-McC/dev-team/releases), with notes. A feature raises the minor version, a fix the patch, a breaking change the major.
 
@@ -25,7 +25,7 @@ Updates never touch what setup copied into your project: the standards, the stac
 It moves an old type-first workspace into feature folders and rewrites the links, after a dry run you approve. It also copies any seed file the project lacks. Then it reports drift:
 
 - standards sections your copies lack
-- rules missing from the dev-team section, or from Team setup if you took the [recommended setup](/dev-team/orca-recommended/)
+- rules missing from the dev-team section, or from Team setup if you took the [recommended setup](/orca-recommended/)
 - Orca Runtime line settings that were renamed, added or retired
 - a recommended setup still on the team model it used to recommend
 - links that point back at a folder containing them, which send tools round in a loop

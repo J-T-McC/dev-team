@@ -19,8 +19,7 @@ const flatSitemap = {
 };
 
 export default defineConfig({
-  site: 'https://j-t-mcc.github.io',
-  base: '/dev-team',
+  site: 'https://dev-team.tysonmccarney.com',
   // The screenshots and the workflow diagram live in examples/, outside the site folder.
   vite: { server: { fs: { allow: ['..'] } } },
   integrations: [
@@ -37,9 +36,9 @@ export default defineConfig({
           tag: 'meta',
           attrs: { name: 'google-site-verification', content: 'nqshZ9Z4f7QQO4C063Afx5z5lAFUKARzlbqOVNDjBEg' },
         },
-        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/dev-team/apple-touch-icon.png' } },
+        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
         // Replaces Starlight's link to sitemap-index.xml (flatSitemap below).
-        { tag: 'link', attrs: { rel: 'sitemap', href: '/dev-team/sitemap.xml' } },
+        { tag: 'link', attrs: { rel: 'sitemap', href: '/sitemap.xml' } },
       ],
       editLink: { baseUrl: `${repo}/edit/main/site/` },
       customCss: ['./src/styles/custom.css'],

@@ -30,7 +30,7 @@ A task that doesn't need an outside service runs with outbound calls blocked, an
 
 ## Talking to you
 
-Whoever reports to you answers your questions first, and asking about something doesn't start work on it. Decisions about the product, money, production, and real accounts or people come to you. Agents do the work they can do without asking you about it. Questions come in the chat or on the [Owner board](/dev-team/board/), never as a pop-up.
+Whoever reports to you answers your questions first, and asking about something doesn't start work on it. Decisions about the product, money, production, and real accounts or people come to you. Agents do the work they can do without asking you about it. Questions come in the chat or on the [Owner board](/board/), never as a pop-up.
 
 You shouldn't need to remember an earlier chat to follow a message. Each one is short, in full sentences, and says what the work is and where it stands, with links to anything worth opening. The team writes for a developer: a new `.env` variable is called that and you see its name, and a missing permission check is called that too. If you aren't one, say so in the project's `CLAUDE.md` and the team also explains what each thing does. A question starts with what someone does and what happens then. After that it says why the team needs you and what they recommend. If you have a part in a longer plan, you get the whole plan first.
 
@@ -50,7 +50,7 @@ Any role that's slowed down or sent the wrong way logs it in `friction-log.md`, 
 - **Medium:** work was redone, or half an hour or more was lost. Stays until it's fixed.
 - **Low:** a few minutes. The third time makes it medium. If it doesn't come back in seven days the team worked, it leaves the log.
 
-Between features the orchestrator changes the workflow to stop what costs the most, and brings you any change to files every agent loads, such as `CLAUDE.md`, first. Entries that are finished or aged out move to `friction-done.md`. If one happens again, it comes back with its count. Token use is measured with `/dev-team:audit` ([what it checks](/dev-team/costs/#the-audit)).
+Between features the orchestrator changes the workflow to stop what costs the most, and brings you any change to files every agent loads, such as `CLAUDE.md`, first. Entries that are finished or aged out move to `friction-done.md`. If one happens again, it comes back with its count. Token use is measured with `/dev-team:audit` ([what it checks](/costs/#the-audit)).
 
 ## The retro
 
@@ -58,6 +58,6 @@ Between features the orchestrator changes the workflow to stop what costs the mo
 
 You get a report of about ten lines: what got finished, how many messages it took next to the week before, whether last week's changes worked, and at most three new ones. The team makes the small ones itself and asks you about the rest. It reads the sessions stored on this machine, in your own Claude Code session, and shares them with nobody else.
 
-Run it whenever you like, or turn on the weekly [check-in](/dev-team/checkins/).
+Run it whenever you like, or turn on the weekly [check-in](/checkins/).
 
 Full rules: [handoffs](https://github.com/J-T-McC/dev-team/blob/main/workflow/handoffs.md), [communication](https://github.com/J-T-McC/dev-team/blob/main/workflow/communication.md), [friction](https://github.com/J-T-McC/dev-team/blob/main/workflow/friction.md).

@@ -42,7 +42,7 @@ A release means Done in `status.md`, not a deploy. Ticket writes you've turned o
 
 An approval the level hands to a role is recorded as `Approved by: <role> (autonomy: <level>)`. When a feature is done, the orchestrator's report lists every decision in it you didn't sign.
 
-Autonomy changes who signs each gate. The gates, the independent review and the role boundaries stay the same. With fewer checkpoints, the roles [check their own work](/dev-team/team-rules/#assume-mistakes) more carefully.
+Autonomy changes who signs each gate. The gates, the independent review and the role boundaries stay the same. With fewer checkpoints, the roles [check their own work](/team-rules/#assume-mistakes) more carefully.
 
 ## What the team works on
 
@@ -57,7 +57,7 @@ A second line, `Next work`, decides whether the team starts new work without bei
 
 The team never takes a ticket your search doesn't return, so the search sets how much it may choose: tickets assigned to the team, a label, or a whole team's queue. "Build it for me" builds only what you described; ideas on the way go to the backlog. The `steered` mix is yours to tune in `standards/planning.md` under Steering: by default, bugs that hurt users first, then about one cleanup item for every two features.
 
-Each item still passes every gate your level keeps, and the [floor](#the-floor) stays yours. Under Orca, [check-ins](/dev-team/checkins/) pick up new tickets on their own; otherwise the team keeps going while its conversation runs. To stop, say so or set `Next work: owner`: work in flight finishes and nothing new starts.
+Each item still passes every gate your level keeps, and the [floor](#the-floor) stays yours. Under Orca, [check-ins](/checkins/) pick up new tickets on their own; otherwise the team keeps going while its conversation runs. To stop, say so or set `Next work: owner`: work in flight finishes and nothing new starts.
 
 Full rules: [workflow/handoffs.md](https://github.com/J-T-McC/dev-team/blob/main/workflow/handoffs.md#next-work).
 
