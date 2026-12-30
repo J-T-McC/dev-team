@@ -10,7 +10,7 @@ You (Product Owner)
   ↓  request
 product-manager      PRD                       ✋ you approve
   ↓
-designer (UI only)   design spec, mockups      ✅ the product-manager approves
+designer (UI only)   design spec, mockups      ✅ product-manager (✋ you, for a new screen or a changed flow)
   ↓
 principal-engineer   plan, ADRs, task list     ✅ self-certified (✋ you, for a major decision)
   ↓
@@ -66,7 +66,9 @@ No gate is needed, because the fix only restores what was intended. It never cha
 
 ## What you approve
 
-At the default level you approve PRDs, briefs that change scope, and releases. You also make the major decisions:
+At the default level you approve PRDs, briefs that change scope, and releases. You also approve a design when it adds a new screen, or changes how people do something they already do. The product-manager checks every design first and approves the rest alone.
+
+The major decisions are yours too:
 
 - new dependencies, or any change to the stack
 - data-model changes that affect existing data, and anything irreversible

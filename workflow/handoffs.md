@@ -17,7 +17,7 @@ Every artifact ends with a **Handoff** section containing exactly:
 | Product Manager → Designer *(UI)* or Principal Engineer *(no UI)* | PRD | Goals, user stories, testable acceptance criteria, out of scope, planned path | ✋ Owner approves PRD |
 | Product Manager → next role on the path | Brief | The request (ticket link), testable acceptance criteria, out of scope, planned path | ✅ PM self-approves when it restates the request; ✋ Owner when it adds, cuts, or reinterprets scope |
 | Any role → the role that called it | Discovery | The question, findings, recommendation, path change | — (feeds the caller's decision) |
-| Designer → Principal Engineer | Design Spec + mockups | Concept, mockups of key screens, user flows, the states that occur, components, interactions, accessibility | ✅ PM approves against the PRD or brief |
+| Designer → Principal Engineer | Design Spec + mockups | Concept, mockups of key screens, user flows, the states that occur, components, interactions, accessibility | ✅ PM approves against the PRD or brief; ✋ Owner too when it adds a screen or changes a flow (§ Autonomy) |
 | Principal Engineer → Senior Developer | Technical Plan (+ ADRs) when the PE chooses one, and task directory `<feature>/tasks/` | Architecture, data model, API, validation, risks; ordered task files with dependencies, files, acceptance criteria, testing | ✅ PE self-certifies; ✋ Owner decides any major decision it contains |
 | Senior Developer → Reviewer | Implementation | Code + tests per task; completion notes in task files; statuses and a complete Review manifest (tier, base/head commits, test command) in the index | All tasks complete |
 | Reviewer → Project Owner | Review | Summary, severity-classified findings, recommendation; for something people can see or use, an offer to try it first (`workflow/owner-testing.md`) | ✋ Owner approves release |
@@ -28,7 +28,7 @@ Every artifact ends with a **Handoff** section containing exactly:
 - A handoff is **invalid** if its approval gate has not passed. The receiving agent must refuse it.
 - Exception, once per project: work adopted from before this organization carries `pre-adoption` in `<ws>/status.md` — its upstream gates are waived, its downstream gates are not (`workflow/adoption.md`).
 - **The recorded path decides which gates apply.** A phase on the feature's path is required, and a handoff past it before its gate passes is invalid; a phase not on the path is not required. Acceptance criteria are required on every path except fast — in the brief or the PRD.
-- A PRD or brief containing a **UX Direction** section must flow through the Designer: any downstream handoff (plan, tasks, implementation) for it without a PM-approved design spec is invalid. This rule is canonical here — other documents reference it.
+- A PRD or brief containing a **UX Direction** section must flow through the Designer: any downstream handoff (plan, tasks, implementation) for it without an approved design spec is invalid. This rule is canonical here — other documents reference it.
 - Outstanding Questions must be empty — or explicitly waived by the gate's approver — before downstream work starts.
 - The receiving agent verifies the Handoff section before starting; anything missing goes back to the producing agent as a question document, not a guess.
 - **Approval covers a commit, not a branch.** A review approves the head of its Reviewed range. Any commit pushed after it gets a delta review of that diff — the tests for what changed, not the whole suite — before release or merge. The release approver checks that the reviewed head is the head being released.
@@ -40,7 +40,7 @@ How involved the Project Owner is, set per project by one line in the project `C
 | Gate | supervised | standard | autonomous |
 |---|---|---|---|
 | PRD, or a brief that changes scope | ✋ Owner | ✋ Owner | ✅ PM self-approves; gaps it filled are listed under **Assumptions** |
-| Design spec | ✋ Owner | ✅ PM | ✅ PM |
+| Design spec | ✋ Owner | ✋ Owner for a new screen or a changed flow; ✅ PM for the rest | ✅ PM |
 | Plan + task breakdown | ✋ Owner | ✅ PE self-certifies | ✅ PE self-certifies |
 | Major decision (`workflow/overview.md`) | ✋ Owner | ✋ Owner | ✅ the owning role — PE in an ADR, PM in a PRD revision — the floor excepted |
 | Each completed task | ✋ Owner checks before the next starts | — | — |
@@ -48,6 +48,7 @@ How involved the Project Owner is, set per project by one line in the project `C
 | A standard or stack row a plan or spec proposes (an _open_ section, or a change) | ✋ Owner | ✋ Owner | ✅ whoever signs that plan or spec |
 | Release (feature → Done) | ✋ Owner | ✋ Owner | ✅ Orchestrator, on *Approve* or *Approve with follow-ups* (follow-ups filed as backlog items) |
 
+- **Designs at *standard*.** The PM checks every design first. The Owner then approves one that adds a new screen, or changes how people do something they already do (a changed flow). The PM approves it alone when it only adds to screens that already work that way.
 - **The floor stays with the Owner at every level**: anything irreversible or destructive (including data-model changes affecting existing data), security-sensitive surfaces (auth, permissions, secrets, PII), anything that spends money, any action leaving the repository (deploy, publish, external messages), and recording the Owner or their surroundings (microphone, camera, screen). Roles use fake devices by default; a command that switches a browser or emulator to the host's microphone counts as recording. A real recording needs the Owner's go for that one recording — what, where, how long — asked through the coordinator. Release means *Done in `<ws>/status.md`*, never a deploy. Ticket-system writes that `<ws>/standards/tickets.md` allows are pre-authorized by that config (`workflow/tickets.md`), and writes to a claude.ai Owner board by turning it on (`workflow/board-claude-ai.md`).
 - **Overrides** follow the level: `Autonomy: autonomous; Owner keeps: PRD, release` holds named gates at ✋; `Owner waives: floor` delegates the floor too and must be written out explicitly.
 - **Record who decided**: an approval made because of the level reads `Approved by: <role> (autonomy: <level>)` in the artifact, which is the record; `<ws>/status.md`'s Approvals cell only names the gates passed, with no history. At Done the orchestrator lists these lines from the feature's artifacts, so the Owner can audit everything decided without them.

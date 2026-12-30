@@ -6,7 +6,8 @@ Product Owner
 Product Manager        — writes PRD                     → <feature>/prd.md
    ↓  ✋ Owner approves PRD
 Designer (UI only)     — writes Design Spec + mockups   → <feature>/design.md, mockups/
-   ↓  ✅ PM approves design against the PRD   (features without UI skip this phase)
+   ↓  ✅ PM approves design against the PRD — ✋ Owner for a new screen or a changed flow
+                                              (features without UI skip this phase)
 Principal Engineer     — writes Technical Plan + ADRs
                          + task breakdown               → <feature>/plan.md, tasks/; <ws>/architecture/
    ↓  ✅ PE self-certifies — ✋ Owner only for major decisions
@@ -45,11 +46,11 @@ The diagram is the **full pipeline**, the longest path. Much work needs less, an
 3. **Technical Design** — The Principal Engineer turns the approved PRD (and design spec, if any) into a technical plan plus an ordered task breakdown (`<feature>/tasks/` — a status index and one file per task); significant decisions become ADRs.
 4. **Implementation** — The Senior Developer implements tasks one at a time, with tests, recording completion notes in each task file and status in the index.
 5. **Review** — The Reviewer verifies the implementation against acceptance criteria, the plan, the design spec (if any), and standards, then recommends a decision.
-6. **Approval** — The Project Owner decides at the ✋ gates: PRD (or a brief that changes scope), release, and major decisions surfaced mid-pipeline.
+6. **Approval** — The Project Owner decides at the ✋ gates: PRD (or a brief that changes scope), a design with a new screen or a changed flow, release, and major decisions surfaced mid-pipeline.
 
 ## Owner attention (major decisions only)
 
-The Owner is involved exactly three ways: approving PRDs and scope-changing briefs, approving releases, and deciding **major decisions** wherever they surface:
+The Owner is involved exactly four ways: approving PRDs and scope-changing briefs, approving designs with a new screen or a changed flow (`workflow/handoffs.md` § Autonomy), approving releases, and deciding **major decisions** wherever they surface:
 
 - New dependency, or any stack change
 - Data-model change affecting existing data; anything irreversible or destructive
@@ -57,7 +58,7 @@ The Owner is involved exactly three ways: approving PRDs and scope-changing brie
 - Scope or requirement change to an approved PRD
 - Anything an agent proposes as an ADR
 
-Everything else is delegated: the **PM approves design specs** against the PRD; the **PE self-certifies plans and task breakdowns** (bringing only the major decision — not the whole plan — to the Owner when one appears); the Reviewer catches drift. Delegated approvals are recorded like any other: `Approved by: <role>` in the artifact and `<ws>/status.md`. The Owner can always demand review of anything; a project's `CLAUDE.md` may tighten or loosen the majors list. A project's **autonomy level** (supervised / standard / autonomous) shifts who signs each gate — canonical in `workflow/handoffs.md` § Autonomy.
+Everything else is delegated: the **PM approves the other design specs** against the PRD; the **PE self-certifies plans and task breakdowns** (bringing only the major decision — not the whole plan — to the Owner when one appears); the Reviewer catches drift. Delegated approvals are recorded like any other: `Approved by: <role>` in the artifact and `<ws>/status.md`. The Owner can always demand review of anything; a project's `CLAUDE.md` may tighten or loosen the majors list. A project's **autonomy level** (supervised / standard / autonomous) shifts who signs each gate — canonical in `workflow/handoffs.md` § Autonomy.
 
 ## Fast path (small work — the team goes flat)
 
@@ -124,5 +125,5 @@ The effort levels are for Claude Opus 5.6 and Sonnet 5.6. A project on other mod
 - Phases never advance without their gate: ✋ gates need explicit Project Owner approval, ✅ gates the named delegate's — both recorded in the artifact and in `<ws>/status.md`. Gate validity rules live in `workflow/handoffs.md`.
 - The Orchestrator role routes work between phases and maintains `<ws>/status.md`, but owns no phase artifact.
 - Any phase may send a question upstream (`${CLAUDE_PLUGIN_ROOT}/workflow/communication.md`); affected work pauses until answered.
-- Rework flows backward through the same gates, and is done in place: fix the document that was wrong first — the brief, then the design, then the plan — then the same PRs; never stack patch PRs on top. A review Blocker returns work to the Senior Developer; a plan or task defect returns to the Principal Engineer and re-triggers certification; a design-spec defect returns to the Designer and re-triggers PM approval.
+- Rework flows backward through the same gates, and is done in place: fix the document that was wrong first — the brief, then the design, then the plan — then the same PRs; never stack patch PRs on top. A review Blocker returns work to the Senior Developer; a plan or task defect returns to the Principal Engineer and re-triggers certification; a design-spec defect returns to the Designer and re-triggers its approval.
 - Whether a feature has user-facing UI is the Product Manager's call, recorded **as the PRD's UX Direction section** — presence makes the Designer phase mandatory, absence routes directly to the Principal Engineer (enforcement in `workflow/handoffs.md`).
