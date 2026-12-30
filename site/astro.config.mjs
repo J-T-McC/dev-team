@@ -21,11 +21,13 @@ const flatSitemap = {
 export default defineConfig({
   site: 'https://j-t-mcc.github.io',
   base: '/dev-team',
-  // The board screenshots live in examples/board, outside the site folder.
+  // The screenshots and the workflow diagram live in examples/, outside the site folder.
   vite: { server: { fs: { allow: ['..'] } } },
   integrations: [
     starlight({
       title: 'dev-team',
+      logo: { src: './src/assets/icon.svg' },
+      favicon: '/favicon-32x32.png',
       description:
         'A multi-agent Claude Code plugin that runs feature work like a small software team, in your own conversation or as parallel sessions on Orca.',
       social: [{ icon: 'github', label: 'GitHub', href: repo }],
@@ -35,6 +37,7 @@ export default defineConfig({
           tag: 'meta',
           attrs: { name: 'google-site-verification', content: 'nqshZ9Z4f7QQO4C063Afx5z5lAFUKARzlbqOVNDjBEg' },
         },
+        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/dev-team/apple-touch-icon.png' } },
         // Replaces Starlight's link to sitemap-index.xml (flatSitemap below).
         { tag: 'link', attrs: { rel: 'sitemap', href: '/dev-team/sitemap.xml' } },
       ],
@@ -63,7 +66,7 @@ export default defineConfig({
         }),
       ],
       sidebar: [
-        { label: 'Start here', items: ['getting-started', 'updating'] },
+        { label: 'Start here', items: ['agentic-workflow', 'getting-started', 'updating'] },
         {
           label: 'How it works',
           items: ['pipeline', 'roles', 'trying-it', 'autonomy', 'workspace', 'team-rules', 'costs'],

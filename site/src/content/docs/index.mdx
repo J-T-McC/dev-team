@@ -27,7 +27,7 @@ The roles and their documents are the same in both.
 | | Default | [Orca runtime](/dev-team/orca/) |
 |---|---|---|
 | Where roles run | in your Claude Code conversation, one at a time | each in its own Claude Code session, several at once |
-| Your session | works through each phase with you | coordinates: hands out tasks, answers the peers' questions, takes your approvals |
+| Your session | works through each phase with you | coordinates: routes work, answers the peers' questions, takes your approvals |
 | Parallel work | a subagent for each independent stream, when it's worth the tokens | developers building at once, each in their own worktree |
 | Token use | low: most work never starts an agent | higher: every task starts a fresh session (about 35k tokens, mostly your project's own context) |
 | While you're away | waits for you | [check-ins](/dev-team/checkins/) keep work moving on a schedule |
@@ -37,7 +37,7 @@ The default works without Orca. If you use Orca, the [recommended setup](/dev-te
 
 ## How a feature moves
 
-You bring a request. The orchestrator routes it, and each role hands the next one a document.
+You bring a request. The orchestrator routes it, and each role hands the next one a document. [What is an agentic workflow?](/dev-team/agentic-workflow/) follows one feature through these roles in a diagram.
 
 | Role | Writes | Who signs it off |
 |---|---|---|
