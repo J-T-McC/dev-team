@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="1364.5" viewBox="0 0 760 1364.5" fill="none" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Liberation Sans', Helvetica, Arial, sans-serif">
+<defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#59636e"/></marker></defs>
+<rect x="24" y="0" width="108" height="1320.5" rx="6" fill="#c2531f" fill-opacity=".12"/>
+<path d="M220 34V1320.5" stroke="#d8dee4"/>
+<path d="M310 34V1320.5" stroke="#d8dee4"/>
+<path d="M400 34V1320.5" stroke="#d8dee4"/>
+<path d="M490 34V1320.5" stroke="#d8dee4"/>
+<path d="M580 34V1320.5" stroke="#d8dee4"/>
+<path d="M670 34V1320.5" stroke="#d8dee4"/>
+<path d="M140 26V20H756V26" stroke="#59636e"/>
+<text x="448" y="12" font-size="12" font-weight="400" fill="#59636e">Each of these is its own Claude Code session, running in Orca</text>
+<text x="78" y="52" font-size="12.5" font-weight="600" fill="#1f2328">You</text>
+<text x="178" y="52" font-size="12.5" font-weight="600" fill="#1f2328">Coordinator</text>
+<text x="265" y="45" font-size="12.5" font-weight="600" fill="#1f2328">Product</text>
+<text x="265" y="59" font-size="12.5" font-weight="600" fill="#1f2328">manager</text>
+<text x="355" y="52" font-size="12.5" font-weight="600" fill="#1f2328">Designer</text>
+<text x="445" y="45" font-size="12.5" font-weight="600" fill="#1f2328">Principal</text>
+<text x="445" y="59" font-size="12.5" font-weight="600" fill="#1f2328">engineer</text>
+<text x="535" y="45" font-size="12.5" font-weight="600" fill="#1f2328">Senior</text>
+<text x="535" y="59" font-size="12.5" font-weight="600" fill="#1f2328">developer 1</text>
+<text x="625" y="45" font-size="12.5" font-weight="600" fill="#1f2328">Senior</text>
+<text x="625" y="59" font-size="12.5" font-weight="600" fill="#1f2328">developer 2</text>
+<text x="715" y="52" font-size="12.5" font-weight="600" fill="#1f2328">Reviewer</text>
+<rect x="141" y="78" width="74" height="1232.5" rx="6" fill="#eff1f3"/>
+<text x="178" y="345" font-size="12" font-weight="400" fill="#59636e">Your own</text>
+<text x="178" y="360" font-size="12" font-weight="400" fill="#59636e">session.</text>
+<text x="178" y="375" font-size="12" font-weight="400" fill="#59636e">Routes work</text>
+<text x="178" y="390" font-size="12" font-weight="400" fill="#59636e">and takes</text>
+<text x="178" y="405" font-size="12" font-weight="400" fill="#59636e">your</text>
+<text x="178" y="420" font-size="12" font-weight="400" fill="#59636e">approvals.</text>
+<text x="380" y="1341.5" font-size="12" font-weight="400" fill="#59636e">Diamonds are decisions. A “no” goes back to whoever did the work.</text>
+<text x="380" y="1359.5" font-size="12" font-weight="400" fill="#59636e">PRD: product requirements document. ADR: architecture decision record.</text>
+<text x="0" y="0" font-size="11.5" font-weight="600" fill="#59636e" transform="translate(15 100.75) rotate(-90)">Request</text>
+<path d="M0 143.5H760" stroke="#d8dee4"/>
+<text x="0" y="0" font-size="11.5" font-weight="600" fill="#59636e" transform="translate(15 227.25) rotate(-90)">PRD</text>
+<path d="M0 311H760" stroke="#d8dee4"/>
+<text x="0" y="0" font-size="11.5" font-weight="600" fill="#59636e" transform="translate(15 504) rotate(-90)">Design</text>
+<path d="M0 697H760" stroke="#d8dee4"/>
+<text x="0" y="0" font-size="11.5" font-weight="600" fill="#59636e" transform="translate(15 780.75) rotate(-90)">Plan</text>
+<path d="M0 864.5H760" stroke="#d8dee4"/>
+<text x="0" y="0" font-size="11.5" font-weight="600" fill="#59636e" transform="translate(15 900) rotate(-90)">Build</text>
+<path d="M0 935.5H760" stroke="#d8dee4"/>
+<text x="0" y="0" font-size="11.5" font-weight="600" fill="#59636e" transform="translate(15 1039.25) rotate(-90)">Review</text>
+<path d="M0 1143H760" stroke="#d8dee4"/>
+<text x="0" y="0" font-size="11.5" font-weight="600" fill="#59636e" transform="translate(15 1189) rotate(-90)">Release</text>
+<path d="M0 1235H760" stroke="#d8dee4"/>
+<text x="0" y="0" font-size="11.5" font-weight="600" fill="#59636e" transform="translate(15 1277.75) rotate(-90)">Live</text>
+<rect x="28" y="78" width="100" height="55.5" rx="20" fill="#c2531f"/>
+<text x="78" y="95.25" font-size="11" font-weight="500" fill="#ffffff">“Let’s build a</text>
+<text x="78" y="109.75" font-size="11" font-weight="500" fill="#ffffff">notification</text>
+<text x="78" y="124.25" font-size="11" font-weight="500" fill="#ffffff">centre”</text>
+<path d="M78 133.5V151.5H265V162.5" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<rect x="224" y="163.5" width="82" height="55.5" rx="6" fill="none" stroke="#59636e"/>
+<text x="265" y="180.75" font-size="12" font-weight="400" fill="#1f2328">Writes PRD,</text>
+<text x="265" y="195.25" font-size="12" font-weight="400" fill="#1f2328">lists its</text>
+<text x="265" y="209.75" font-size="12" font-weight="400" fill="#1f2328">assumptions</text>
+<path d="M265 219V227H265V238" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<path d="M265 239L306 270L265 301L224 270z" fill="none" stroke="#59636e"/>
+<text x="265" y="266.75" font-size="12" font-weight="400" fill="#1f2328">Approve</text>
+<text x="265" y="281.25" font-size="12" font-weight="400" fill="#1f2328">PRD?</text>
+<path d="M265 301V319H355V330" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<text x="272" y="304" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">Yes</text>
+<rect x="314" y="331" width="82" height="55.5" rx="6" fill="none" stroke="#59636e"/>
+<text x="355" y="348.25" font-size="12" font-weight="400" fill="#1f2328">Asks: can</text>
+<text x="355" y="362.75" font-size="12" font-weight="400" fill="#1f2328">people mute</text>
+<text x="355" y="377.25" font-size="12" font-weight="400" fill="#1f2328">them?</text>
+<path d="M355 386.5V394.5H265V405.5" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<rect x="224" y="406.5" width="82" height="41" rx="6" fill="none" stroke="#59636e"/>
+<text x="265" y="423.75" font-size="12" font-weight="400" fill="#1f2328">Adds muting</text>
+<text x="265" y="438.25" font-size="12" font-weight="400" fill="#1f2328">to the PRD</text>
+<path d="M265 447.5V455.5H265V466.5" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<path d="M265 467.5L306 498.5L265 529.5L224 498.5z" fill="none" stroke="#59636e"/>
+<text x="265" y="495.25" font-size="12" font-weight="400" fill="#1f2328">Approve</text>
+<text x="265" y="509.75" font-size="12" font-weight="400" fill="#1f2328">change?</text>
+<path d="M265 529.5V537.5H355V548.5" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<text x="272" y="532.5" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">Yes</text>
+<rect x="314" y="549.5" width="82" height="55.5" rx="6" fill="none" stroke="#59636e"/>
+<text x="355" y="566.75" font-size="12" font-weight="400" fill="#1f2328">Writes the</text>
+<text x="355" y="581.25" font-size="12" font-weight="400" fill="#1f2328">design spec</text>
+<text x="355" y="595.75" font-size="12" font-weight="400" fill="#1f2328">and mockups</text>
+<path d="M355 605V613H265V624" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<path d="M265 625L306 656L265 687L224 656z" fill="none" stroke="#59636e"/>
+<text x="265" y="652.75" font-size="12" font-weight="400" fill="#1f2328">Approve</text>
+<text x="265" y="667.25" font-size="12" font-weight="400" fill="#1f2328">design?</text>
+<path d="M265 687V705H445V716" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<text x="272" y="690" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">Yes</text>
+<rect x="404" y="717" width="82" height="55.5" rx="6" fill="none" stroke="#59636e"/>
+<text x="445" y="734.25" font-size="12" font-weight="400" fill="#1f2328">Writes the</text>
+<text x="445" y="748.75" font-size="12" font-weight="400" fill="#1f2328">plan, ADR</text>
+<text x="445" y="763.25" font-size="12" font-weight="400" fill="#1f2328">and tasks</text>
+<path d="M445 772.5V780.5H445V791.5" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<path d="M445 792.5L486 823.5L445 854.5L404 823.5z" fill="none" stroke="#59636e"/>
+<text x="445" y="820.25" font-size="12" font-weight="400" fill="#1f2328">Accept</text>
+<text x="445" y="834.75" font-size="12" font-weight="400" fill="#1f2328">ADR?</text>
+<path d="M445 854.5V872.5H535V883.5" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<path d="M445 854.5V872.5H625V883.5" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<text x="452" y="857.5" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">Yes</text>
+<rect x="494" y="884.5" width="82" height="41" rx="6" fill="none" stroke="#59636e"/>
+<text x="535" y="901.75" font-size="12" font-weight="400" fill="#1f2328">Builds</text>
+<text x="535" y="916.25" font-size="12" font-weight="400" fill="#1f2328">the API</text>
+<rect x="584" y="884.5" width="82" height="41" rx="6" fill="none" stroke="#59636e"/>
+<text x="625" y="901.75" font-size="12" font-weight="400" fill="#1f2328">Builds</text>
+<text x="625" y="916.25" font-size="12" font-weight="400" fill="#1f2328">the screens</text>
+<path d="M535 925.5V943.5H715V954.5" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<path d="M625 925.5V943.5H715V954.5" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<rect x="674" y="955.5" width="82" height="55.5" rx="6" fill="none" stroke="#59636e"/>
+<text x="715" y="972.75" font-size="12" font-weight="400" fill="#1f2328">Finds the</text>
+<text x="715" y="987.25" font-size="12" font-weight="400" fill="#1f2328">unread count</text>
+<text x="715" y="1001.75" font-size="12" font-weight="400" fill="#1f2328">is wrong</text>
+<path d="M715 1011V1019H535V1030" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<rect x="494" y="1031" width="82" height="41" rx="6" fill="none" stroke="#59636e"/>
+<text x="535" y="1048.25" font-size="12" font-weight="400" fill="#1f2328">Fixes</text>
+<text x="535" y="1062.75" font-size="12" font-weight="400" fill="#1f2328">the count</text>
+<path d="M535 1072V1080H715V1091" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<rect x="674" y="1092" width="82" height="41" rx="6" fill="none" stroke="#59636e"/>
+<text x="715" y="1109.25" font-size="12" font-weight="400" fill="#1f2328">Reviews</text>
+<text x="715" y="1123.75" font-size="12" font-weight="400" fill="#1f2328">the fix</text>
+<path d="M715 1133V1151H178V1162" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<path d="M178 1163L216 1194L178 1225L140 1194z" fill="none" stroke="#59636e"/>
+<text x="178" y="1190.75" font-size="12" font-weight="400" fill="#1f2328">Approve</text>
+<text x="178" y="1205.25" font-size="12" font-weight="400" fill="#1f2328">release?</text>
+<path d="M178 1225V1243H78V1254" stroke="#59636e" stroke-width="1.2" marker-end="url(#tip)"/>
+<text x="185" y="1228" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">Yes</text>
+<rect x="28" y="1255" width="100" height="55.5" rx="20" fill="#c2531f"/>
+<text x="78" y="1272.25" font-size="11" font-weight="500" fill="#ffffff">Read the report,</text>
+<text x="78" y="1286.75" font-size="11" font-weight="500" fill="#ffffff">try it, say when</text>
+<text x="78" y="1301.25" font-size="11" font-weight="500" fill="#ffffff">it goes live</text>
+</svg>

@@ -1,0 +1,24 @@
+---
+// Three features moving through the team, each one phase behind the one before. No two share a phase in the same column.
+const phases = ['PRD', 'Design', 'Plan', 'Build', 'Review'];
+const features = ['Notification centre', 'Saved searches', 'Invoice export'];
+---
+
+<div class="overlap not-content">
+  {features.map((feature, start) => (
+    <div class="row">
+      <strong>{feature}</strong>
+      <div class="phases">{phases.map((phase, i) => <span style={`grid-column:${start + i + 1}`}>{phase}</span>)}</div>
+    </div>
+  ))}
+  <p>Time runs from left to right.</p>
+</div>
+
+<style>
+  .overlap { margin-block: 1.5rem; font-size: var(--sl-text-sm); line-height: 1.4; }
+  .row { display: grid; grid-template-columns: 10rem 1fr; gap: 0.25rem 1rem; align-items: center; margin-bottom: 0.5rem; }
+  strong { color: var(--sl-color-white); }
+  .phases { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .phases span { padding-block: 0.3rem; border-radius: 3px; background: var(--sl-color-gray-5); color: var(--sl-color-white); font-size: var(--sl-text-xs); text-align: center; }
+  @media (max-width: 40rem) { .row { grid-template-columns: 1fr; } }
+</style>

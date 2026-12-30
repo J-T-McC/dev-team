@@ -1,0 +1,91 @@
+---
+title: What is an agentic workflow?
+description: How a feature gets built when agents handle the managing and the monotonous tasks, step by step, with Claude Code, Orca, dev-team and the Owner board.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import { Image } from 'astro:assets';
+import Involvement from '../../components/Involvement.astro';
+import Overlap from '../../components/Overlap.astro';
+import standardLight from '../../../../examples/agentic-workflow/standard-light.svg';
+import standardDark from '../../../../examples/agentic-workflow/standard-dark.svg';
+import autonomousLight from '../../../../examples/agentic-workflow/autonomous-light.svg';
+import autonomousDark from '../../../../examples/agentic-workflow/autonomous-dark.svg';
+import boardLight from '../../../../examples/board/board-light.png';
+import boardDark from '../../../../examples/board/board-dark.png';
+
+An agentic workflow is a way of delegating the micromanagement and monotonous tasks in a project to agents. You can focus your energy elsewhere and only get involved when they need you.
+
+When you work with one agent, you do the managing. You tell it what to do next, check what it did, ask for the tests and point out what it missed. Several agents can do most of that for each other. The product manager writes down what to build, the principal engineer plans it, senior developers build it, and the reviewer uses it and sends back anything that's broken. You choose which decisions they bring to you.
+
+## How often you're needed
+
+<Involvement />
+
+These are dev-team's three [autonomy levels](/dev-team/autonomy/), and standard is the default. At autonomous the work never stops to wait for you on a decision like the ones below, but if you'd have chosen differently, you find out after it's built.
+
+## Example: a notification centre
+
+This follows one feature from your request until it's live. Time runs from top to bottom, each column is a role, and your part is in orange. It's a bigger feature, so it takes the [full path](/dev-team/pipeline/#three-paths), where each role hands the next one a document ([what each document is for](/dev-team/workspace/#what-each-document-is-for)).
+
+<Tabs>
+<TabItem label="Standard">
+
+<div class="diagram">
+  <Image class="only-light" src={standardLight} alt="Swimlane diagram of one feature at the standard level. You ask for a notification centre. The product manager asks what it should have, you answer, and it writes the PRD for you to approve. The designer asks whether people can mute notifications, the product manager adds muting to the PRD, and you approve the change. The designer writes the design spec and mockups, the product manager checks them against the PRD, and you approve them. The principal engineer writes the plan, an ADR and the tasks, and you accept the ADR. One senior developer builds the API while another builds the screens. The reviewer finds that the unread count is wrong, a developer fixes it, and the reviewer reviews the fix. You try it, approve the release and say when it goes live." />
+  <Image class="only-dark" src={standardDark} alt="The same standard diagram in dark mode." />
+</div>
+
+The request leaves a lot open, so the product manager asks what the feature should have before it writes the PRD. After that you can do something else between the orange steps. You approve the PRD, the design and the release. The notification centre is a new screen, so its design comes to you once the product manager has checked it. When a design only adds to screens that already work that way, the product manager approves it alone. The agents also bring you the major decisions ([what you approve](/dev-team/pipeline/#what-you-approve)), and there are two here. Muting changes a PRD you had already approved, and the ADR settles how new notifications reach the browser. Other questions go to the role that owns the answer.
+
+The reviewer is always a different session from the one that wrote the code, so it judges the feature by the PRD and the plan, without the developer's assumptions. In this example it finds a wrong unread count. That's fixed and reviewed again before you try the feature.
+
+</TabItem>
+<TabItem label="Autonomous">
+
+<div class="diagram">
+  <Image class="only-light" src={autonomousLight} alt="The same diagram at the autonomous level. The product manager lists its assumptions in the PRD, then approves the PRD, the change to it and the design. The principal engineer accepts the ADR, and the coordinator approves the release. You make the request at the start. At the end you read the report, try the feature and say when it goes live." />
+  <Image class="only-dark" src={autonomousDark} alt="The same autonomous diagram in dark mode." />
+</div>
+
+Your decisions have moved to the agents. The product manager doesn't ask what the feature should have. It fills in what your request left open and lists those assumptions in the PRD, so put more detail in the request at this level. It also approves the PRD, the change to it and the design, the principal engineer accepts the ADR, and the coordinator approves the release. The report at the end lists every decision you didn't sign.
+
+You still say when it goes live. You're also still asked about anything that spends money, deletes data or involves security ([the full list](/dev-team/autonomy/#the-floor)).
+
+</TabItem>
+</Tabs>
+
+Some agentic workflows have a chief of staff, an agent that sits between you and the team. In dev-team the coordinator does that job. It's the session you already talk to, and it knows what each agent is working on. We tried a separate chief of staff, and it made answers slower because it had to ask another agent first. Ask the coordinator in the chat, or send your question from the Owner board.
+
+## Several features at once
+
+You don't have to wait for the notification centre before you ask for the next thing. Once its PRD is approved, the product manager is free to start on your next request while the designer works on the first one. Each feature moves on when the next role is free.
+
+<Overlap />
+
+You can also let the team [pick its own next item](/dev-team/autonomy/#what-the-team-works-on) from your tickets or the backlog.
+
+Grow the team to whatever size fits your budget and needs. The smallest has one agent for each role. If work is waiting to be built, add developers. If it's waiting for a review, add a reviewer. Each one draws on your usage limits, so there are [suggested sizes](/dev-team/orca-recommended/) for each Claude plan.
+
+## Why each tool is there
+
+Claude Code does the work. Each agent is a Claude Code session that can read your code, edit files and run commands, so it can test a change and fix it before anyone else looks at it.
+
+Ask one agent for a whole feature and it can go straight to the code without deciding what to build or how. dev-team puts those decisions first, because changing a plan is cheaper than changing finished code. It gives each agent a role, the documents to write and the steps that need your approval.
+
+The team also writes down its decisions, designs and questions as it goes, in documents software teams used long before agents: PRDs, design specs, ADRs and reviews. They [stay in your project](/dev-team/workspace/#what-each-document-is-for). Months later, you or a new teammate can look up why something was built that way, what else was considered and who approved it. A new agent can read them too, and carry on without you explaining the history.
+
+[Orca](/dev-team/orca/) is for managing the team. You can open any agent's session to see what it's doing or talk to it, and work can carry on while you're away from your computer. It's optional. Without it, the roles run in your Claude Code conversation, one at a time.
+
+When several agents are working, it's easy to miss one of their questions. The [Owner board](/dev-team/board/) lists them until you've answered, and has the steps for trying what the team built.
+
+<div class="screenshot">
+  <Image class="only-light" src={boardLight} alt="Owner board with sample data: ten teammates drawn as faces, four questions with quick answers and two things to try, today's events with the next two due times, and the work in flight with its progress." />
+  <Image class="only-dark" src={boardDark} alt="The same Owner board in dark mode." />
+</div>
+
+## Smaller work
+
+Several agents use more tokens, so save the full path for work where building the wrong thing would cost you more than the planning does. In dev-team, most tickets get a short brief in place of the PRD. Bugs and chores take the [fast path](/dev-team/pipeline/#the-fast-path), straight to a senior developer.
+
+[Get started](/dev-team/getting-started/) sets this up in your project. [Paths and gates](/dev-team/pipeline/) lists every step and who approves it.

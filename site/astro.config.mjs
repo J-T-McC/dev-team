@@ -21,7 +21,7 @@ const flatSitemap = {
 export default defineConfig({
   site: 'https://j-t-mcc.github.io',
   base: '/dev-team',
-  // The board screenshots live in examples/board, outside the site folder.
+  // The screenshots and the workflow diagram live in examples/, outside the site folder.
   vite: { server: { fs: { allow: ['..'] } } },
   integrations: [
     starlight({
@@ -63,7 +63,7 @@ export default defineConfig({
         }),
       ],
       sidebar: [
-        { label: 'Start here', items: ['getting-started', 'updating'] },
+        { label: 'Start here', items: ['agentic-workflow', 'getting-started', 'updating'] },
         {
           label: 'How it works',
           items: ['pipeline', 'roles', 'trying-it', 'autonomy', 'workspace', 'team-rules', 'costs'],

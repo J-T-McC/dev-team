@@ -48,4 +48,8 @@ ok "every plugin file the site links to exists" "$(missing - '
   [p for f in glob.glob("site/src/content/docs/**/*.md*", recursive=True)
      for p in re.findall(r"github\.com/J-T-McC/dev-team/blob/main/([^)#\s]+)", read(f)) if not os.path.exists(p)]')"
 
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+ok "the workflow diagram matches its script" "$(python3 examples/agentic-workflow/diagram.py "$T" 2>&1
+  for f in {standard,autonomous}-{light,dark}.svg; do cmp "$T/$f" "examples/agentic-workflow/$f" 2>&1; done)"
+
 exit $fail

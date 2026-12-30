@@ -12,3 +12,12 @@
 .pipeline {
   font-size: var(--sl-text-sm);
 }
+
+/* Eight columns don't fit a phone, so the diagram scrolls sideways there. */
+.diagram {
+  overflow-x: auto;
+}
+
+.diagram img {
+  min-width: 39rem;
+}

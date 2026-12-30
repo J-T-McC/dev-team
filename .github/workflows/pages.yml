@@ -2,10 +2,10 @@ name: docs site
 
 on:
   pull_request:
-    paths: ['site/**', 'examples/board/**', '.github/workflows/pages.yml']
+    paths: ['site/**', 'examples/board/**', 'examples/agentic-workflow/**', '.github/workflows/pages.yml']
   push:
     branches: [main]
-    paths: ['site/**', 'examples/board/**', '.github/workflows/pages.yml']
+    paths: ['site/**', 'examples/board/**', 'examples/agentic-workflow/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:

@@ -21,6 +21,13 @@ A request moves from the product manager to the designer (UI work only), the pri
 
 Before a feature is released, the reviewer uses it like a person would, and you can try it yourself from a link ([Trying it yourself](https://j-t-mcc.github.io/dev-team/trying-it/)).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="examples/agentic-workflow/standard-dark.svg">
+  <img alt="Swimlane diagram of one feature on the Orca runtime, with a column for each role. You ask for a notification centre, say what it should have, approve the PRD, a change to it and the design, accept the ADR, try the result, approve the release and say when it goes live. The agents write the documents, build, review and fix it in between." src="examples/agentic-workflow/standard-light.svg">
+</picture>
+
+The diagram shows a bigger feature at the `standard` level, with your part in orange. [What is an agentic workflow?](https://j-t-mcc.github.io/dev-team/agentic-workflow/) explains it and shows the same feature at the `autonomous` level.
+
 You decide how often the team asks you: at every step, or only for what's irreversible, risky or costly. You also decide whether it starts new work on its own ([Autonomy](https://j-t-mcc.github.io/dev-team/autonomy/)).
 
 ## Two ways to run it
@@ -73,5 +80,5 @@ Validate with `claude plugin validate .` and run `tests/*.sh`.
 | `bin/` | Check-in triggers and the coordinator lock; `peer` and `slot` for the Orca runtime; `board` for the Owner board; `board-drift` for the status table and a claude.ai board; `seed-drift` and `migrate-layout` for sync; `token-audit` for the audit; `retro` for the retro | yes |
 | `hooks/` | Session start; the coordinator's guard hooks; the Stop hook that commits an uncommitted workspace; the edit hook that flags a workspace document past the size limit | yes |
 | `seeds/` | Files setup and sync copy into a project | no: the project owns its copy |
-| `examples/` | A worked workspace, the Owner board's screenshots, and an Orca screenshot | yes |
+| `examples/` | A worked workspace, the workflow diagram, the Owner board's screenshots, and an Orca screenshot | yes |
 | `site/` | The docs site, built with Astro Starlight and published to GitHub Pages | not used by projects |
