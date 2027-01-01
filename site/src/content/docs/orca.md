@@ -65,6 +65,8 @@ Several peers can use up a machine's memory, so the coordinator puts idle ones t
 
 A home can run on a connected Orca server with `peer dispatch <home> <role> <spec> --on <environment> --worktree <selector>`. The coordinator stays on your machine, and messages, the watcher and the guard hooks work the same. A remote launch takes only the model and effort, though, so the fallback model and `DEV_TEAM_CLAUDE` don't apply there.
 
+You can also run a whole team on each machine, for different projects or for the same one. [Orca's sidebar](/board/orca-sidebar/) can then show every team's Owner board in one place.
+
 ## Worktree cards and the browser
 
 `Worktree cards: on` mirrors `status.md` onto Orca's worktree cards and flags a card when you're needed. It's a lighter view than the [Owner board](/board/), and the two can run together. UI checks and mockup snapshots use Orca's built-in browser instead of Playwright, except keyboard and focus checks: its page never has window focus, so those still run in Playwright.

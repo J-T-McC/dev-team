@@ -34,7 +34,7 @@ By default every role runs in your own Claude Code conversation, one at a time, 
 Off until you set them up.
 
 - [Orca runtime](https://dev-team.tysonmccarney.com/orca/) (`/dev-team:orca`), with a [recommended setup](https://dev-team.tysonmccarney.com/orca-recommended/) sized for your Claude plan.
-- [Owner board](https://dev-team.tysonmccarney.com/board/) (`/dev-team:board`): a page for answering the team's questions, testing what they built, and seeing who is working on what. It works with either runtime.
+- [Owner board](https://dev-team.tysonmccarney.com/board/) (`/dev-team:board`): a page for answering the team's questions, testing what they built, and seeing who is working on what. It works with either runtime. A trial plugin shows the boards of all your projects [in Orca's sidebar](https://dev-team.tysonmccarney.com/board/orca-sidebar/), including projects on other machines and projects with a team on several.
 - [Check-ins](https://dev-team.tysonmccarney.com/checkins/) (`/dev-team:checkins`): Orca automations that keep work moving on a schedule. An idle project costs nothing.
 - [Ticket systems](https://dev-team.tysonmccarney.com/tickets/) (`/dev-team:tickets`): Linear, Jira, GitHub Issues or Projects as the source of work. Only what you allow goes back to the tracker.
 
@@ -72,6 +72,7 @@ Validate with `claude plugin validate .` and run `tests/*.sh`.
 | `templates/`, `workflow/` | Document templates; the pipeline, handoff and communication rules | yes |
 | `bin/` | Check-in triggers and the coordinator lock; `peer` and `slot` for the Orca runtime; `board` for the Owner board; `board-drift` for the status table and a claude.ai board; `seed-drift` and `migrate-layout` for sync; `token-audit` for the audit; `retro` for the retro | yes |
 | `hooks/` | Session start; the coordinator's guard hooks; the Stop hook that commits an uncommitted workspace; the edit hook that flags a workspace document past the size limit | yes |
+| `orca-plugin/` | The trial plugin that shows Owner boards in Orca's sidebar | yes |
 | `seeds/` | Files setup and sync copy into a project | no: the project owns its copy |
 | `examples/` | A worked workspace, the workflow diagram, the Owner board's screenshots, and an Orca screenshot | yes |
 | `site/` | The docs site, built with Astro Starlight and published to GitHub Pages | not used by projects |

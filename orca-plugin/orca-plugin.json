@@ -1,0 +1,58 @@
+{
+  "manifestVersion": 2,
+  "id": "dev-team",
+  "name": "dev-team",
+  "version": "0.5.2",
+  "description": "The Owner boards of your dev-team projects, in Orca's sidebar.",
+  "icon": "icon.png",
+  "engines": {
+    "orca": ">=1.4.310"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "questions",
+        "title": "dev-team questions",
+        "icon": {
+          "path": "M3 21V9a4.5 4.5 0 0 1 9-.6A4.5 4.5 0 0 1 21 9v12zM7.6 12v1M16.4 12v1",
+          "mode": "stroke"
+        },
+        "entry": "panel/index.html",
+        "ui": "html"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "boards",
+        "title": "dev-team boards",
+        "filenames": [
+          "dev-team boards"
+        ],
+        "entry": "panel/tab.html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "questions.open",
+        "title": "dev-team: show the questions waiting for you"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "waiting",
+        "text": "dev-team",
+        "icon": "flag",
+        "tooltip": "dev-team: looking for boards",
+        "command": "questions.open"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    }
+  ]
+}

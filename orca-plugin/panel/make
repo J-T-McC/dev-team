@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Makes the sidebar panel's page from the Owner board's own page (templates/board-page/), so both look and work the same.
+
+  panel/make            write panel/index.html and panel/tab.html, and copy the fonts
+  panel/make --check    only say whether they are up to date
+
+It adds panel/projects.css to the page's styles, and panel/projects.js at the start of its script. Run it after a change to the
+board's page or to either file. tab.html is the same page again: Orca tells the sidebar and a tab apart by the file's name.
+"""
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PAGE = HERE.parent.parent / "templates" / "board-page"
+FONTS = ("gabarito.woff2", "figtree.woff2", "OFL.txt")
+
+
+def swap(text, old, new):
+    if text.count(old) != 1:
+        sys.exit(f"{PAGE / 'index.html'} has {text.count(old)} of {old!r}, not one: change panel/make to match the page")
+    return text.replace(old, new)
+
+
+page = (PAGE / "index.html").read_text()
+page = swap(page, "<!-- The Owner board (workflow/board.md), served by bin/board. It reads /state and sends clicks to /act; nothing else. -->",
+            "<!-- Made by panel/make from templates/board-page/index.html, panel/projects.css and panel/projects.js. Change those. -->")
+page = swap(page, "<title>{{PROJECT}} board</title>\n<link rel=\"icon\" href=\"/icon.svg\">", "<title>dev-team</title>")
+page = swap(page, "<header><b>{{PROJECT}}</b>", "<header><b></b>")
+for font in FONTS[:2]:
+    page = swap(page, f"url(/{font})", f"url({font})")
+page = swap(page, "</style>", (HERE / "projects.css").read_text() + "</style>")
+page = swap(page, '<script nonce="{{NONCE}}">{\n', "<script>{\n" + (HERE / "projects.js").read_text() + "\n")
+if "{{" in page:
+    sys.exit("the page has a placeholder that panel/make doesn't fill")
+
+made = {"index.html": page.encode(), "tab.html": page.encode(), **{f: (PAGE / f).read_bytes() for f in FONTS}}
+old = [f for f, data in made.items() if not (HERE / f).is_file() or (HERE / f).read_bytes() != data]
+if "--check" in sys.argv:
+    sys.exit(f"out of date: {', '.join(old)}. Run {HERE / 'make'}" if old else 0)
+for f in old:
+    (HERE / f).write_bytes(made[f])
+print("Wrote " + ", ".join(old) if old else "Already up to date")

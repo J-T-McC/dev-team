@@ -13,7 +13,7 @@ description: The slash commands, the skills, and the scripts the roles and the c
 | `/dev-team:sync` | moves an old layout, copies missing seed files, reports drift ([Update and sync](/updating/)) |
 | `/dev-team:tickets ["change"]` | sets up, tunes or turns off the ticket system ([Ticket systems](/tickets/)) |
 | `/dev-team:checkins ["change"]` | sets up or changes the scheduled check-ins ([Check-ins](/checkins/)) |
-| `/dev-team:board` | sets up the Owner board, on this machine or on claude.ai ([Owner board](/board/)) |
+| `/dev-team:board` | sets up the Owner board, on this machine or on claude.ai ([Owner board](/board/)), and offers the plugin that shows it [in Orca's sidebar](/board/orca-sidebar/) |
 | `/dev-team:orca [recommended \| "change"]` | sets up or changes the Orca runtime; `recommended` applies the [recommended setup](/orca-recommended/) |
 | `/dev-team:audit [days]` | looks back over the team's sessions from the last N days (default 7) to measure what each role's calls, reading files, and loading them at start cost, then trims the bloat you approve ([What it costs](/costs/#the-audit)) |
 | `/dev-team:retro [days]` | reads what you typed to the team in the last N days (default 7), finds what you had to chase, repeat or correct, and changes what caused it ([The retro](/team-rules/#the-retro)) |

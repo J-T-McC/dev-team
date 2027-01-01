@@ -21,7 +21,7 @@ header{display:flex;align-items:center;gap:4px 28px;padding:10px max(20px,3vw);f
 nav{display:flex;gap:26px}nav button{min-height:44px;color:var(--soft)}nav button[aria-current=page]{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px var(--ink)}
 #down{display:none;background:var(--ink);color:var(--bg);padding:10px max(20px,3vw);font-size:15px}#down.on{display:block}
 main{max-width:660px;margin:0 auto;padding:clamp(16px,4.5vh,44px) 20px 110px}main.wider{max-width:1160px;padding-inline:max(20px,3vw)}main.focus{max-width:none;padding:0}
-.face{display:block;flex:none;width:34px;height:34px;overflow:visible}
+.face{display:block;flex:none;width:34px;height:34px;overflow:visible}.blink ellipse{transform:scaleY(.12)}.blink .pup{visibility:hidden}:is(.blink,.big .face) ellipse{transform-box:fill-box;transform-origin:center}.big .face ellipse{transition:transform .06s}
 
 /* Focus: the asker's side, and yours */
 .ask{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:calc(100dvh - 64px)}
@@ -131,6 +131,11 @@ const role=r=>R[r]?r:'orchestrator',tone=r=>`light-dark(${R[role(r)].c[2]},${R[r
 const svg=(cls,inner)=>{const i=document.createElement('i');i.innerHTML=`<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">${inner}</svg>`;return i.firstChild};
 // The eyes say it: looking at you, looking down at work, or shut. An outline is a role with nobody on it yet.
 const face=(r,v,s)=>{const f=R[role(r)],[d,l,m,y]=f.p[(v||0)%f.p.length];return svg('face',`<g style="fill:${tone(r)}">${d}</g>`+(s=='rest'?`<g stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"><path d="M${l-8} ${y}q8 7 16 0M${m-8} ${y}q8 7 16 0"/></g>`:`<g fill="#fff"><ellipse cx="${l}" cy="${y}" rx="10" ry="12"/><ellipse cx="${m}" cy="${y}" rx="10" ry="12"/></g><g class="pup" fill="#1f1a24" ${s=='work'?'transform="translate(3 5)"':''}><circle cx="${l}" cy="${y}" r="5.5"/><circle cx="${m}" cy="${y}" r="5.5"/></g>`))};
+// Now and then somebody in view blinks or looks around: to the side when they look at you, along their work when they look at that.
+// One face at a time, and nothing runs in between: an animation that never ends keeps the computer busy.
+const live=()=>setTimeout(()=>{const up=document.hidden||matchMedia('(prefers-reduced-motion:reduce)').matches?[]:[...document.querySelectorAll('.face:has(.pup)')].filter(f=>{const b=f.getBoundingClientRect();return b.width&&b.bottom>0&&b.top<innerHeight}),f=up[Math.random()*up.length|0];
+ if(f){const p=f.querySelector('.pup'),side=Math.random()<.5?-4:4;if(p.style.transform||Math.random()<.5){f.classList.add('blink');setTimeout(()=>f.classList.remove('blink'),140)}
+  else{p.style.transform=p.hasAttribute('transform')?'translate(-3px,5px)':`translate(${side}px,${Math.random()*4-2}px)`;setTimeout(()=>p.style.transform='',700+Math.random()*900)}}live()},2500+Math.random()*4000);live();
 const ghost=r=>svg('face ghost',`<g style="--c:${tone(r)}">${R[role(r)].p[0][0]}<path d="M10 96H90"/></g>`);
 // A bug someone caught. Its eyes are open while it is loose, and shut once it is beaten.
 const BUGS=[['<path d="M50 30c22 0 34 16 34 38v42H16V68c0-22 12-38 34-38z"/>','M38 32Q36 14 22 10M62 32Q64 14 78 10M16 66 3 57M16 86H1M84 66 97 57M84 86H99',37,63,62],

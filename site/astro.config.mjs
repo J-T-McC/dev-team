@@ -72,7 +72,7 @@ export default defineConfig({
         },
         {
           label: 'Owner board',
-          items: ['board', 'board/focus', 'board/dashboard', 'board/testing', 'board/allowed', 'board/phone'],
+          items: ['board', 'board/focus', 'board/dashboard', 'board/testing', 'board/allowed', 'board/orca-sidebar', 'board/phone'],
         },
         { label: 'Optional', items: ['orca', 'orca-recommended', 'tickets', 'checkins'] },
         { label: 'Reference', items: ['reference/settings', 'reference/commands'] },
