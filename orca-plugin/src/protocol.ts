@@ -11,6 +11,8 @@ export type Ask = {
   options: { label: string; note: string }[]
   steps: number
   pictures: number
+  /** Who spoke last when the Owner asked the team about it. Nobody did on most, and none on a board from before that. */
+  talk: '' | 'you' | 'team'
 }
 export type Person = { id: string; name: string; role: string; variant: number; state: string }
 export type Project = {

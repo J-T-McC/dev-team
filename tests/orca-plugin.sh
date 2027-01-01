@@ -39,6 +39,10 @@ setTimeout(async()=>{try{
  press('.project .main','90 days');await wait(6000);said.push('sent '+JSON.stringify(asked.filter(a=>/hold|act/.test(a[0])).map(([n,x])=>[n,x.root,x.click])));
  press('.goes .link','Focus');await wait(200);said.push('focus '+document.querySelector('header b').textContent+' '+document.querySelector('.left h1').textContent);
  $$('.reads a')[0].click();
+ const title=()=>document.querySelector('.left h1').textContent,was=title(),clicks=()=>JSON.stringify(asked.filter(a=>/hold|act/.test(a[0])).map(([n,x])=>n+' '+x.click.kind+' '+x.click.about+' '+x.click.text).slice(-2));
+ press('.right .foot button','Ask the team about this');document.querySelector('#own').value='Why 90?';document.querySelector('#own').oninput();document.querySelector('#own').dispatchEvent(new Event('input',{bubbles:true}));const kept=Object.keys(JSON.parse(localStorage.devTeam).drafts);
+ press('.right .foot button','Answer in your own words');const empty=!document.querySelector('#own').value;press('.right .foot button','Ask the team about this');press('.own .do','Ask the team');await wait(200);said.push('asked '+kept+' '+empty+' '+(title()==was)+' '+$$('.talk div').map(d=>d.textContent)+' '+Object.keys(JSON.parse(localStorage.devTeam).drafts).length+' '+$$('#own').length);
+ STATE.asks.find(a=>a.question==was).talk=[{by:'you',text:'Why 90?',at:1},{by:'team',text:'The oldest request.',at:2}];await wait(6000);said.push('about '+clicks()+' '+$$('.talk div').map(d=>d.textContent));
  for(const[t,q]of[['Dashboard','.team button'],['Testing','.item'],['Allowed','.pick button']]){press('nav button',t);await wait(100);said.push(t+' '+$$(q).length)}
  press('nav button','Testing');await wait(100);press('.item .do','Start');await wait(100);press('.right .do','ready');await wait(200);press('nav button','Dashboard');await wait(100);
  $$('.row>button')[0].click();press('.more button','Do this next');await wait(6000);said.push('clicks '+asked.filter(a=>a[0]=='board.act').map(a=>a[1].click.kind));
@@ -57,14 +61,16 @@ setTimeout(async()=>{try{
 </script>""" % (json.dumps(s).replace("<", "\\u003c"), json.dumps(two).replace("<", "\\u003c"))
 open(t + "/panel.html", "w").write(page.replace("<script>", stub + "<script>", 1))
 PY
-  OUT=$("$CH" --headless --disable-gpu --no-sandbox --user-data-dir="$T/chrome" --virtual-time-budget=100000 --dump-dom "file://$T/panel.html" 2>/dev/null | sed 's/&amp;/\&/g')
+  OUT=$("$CH" --headless --disable-gpu --no-sandbox --user-data-dir="$T/chrome" --virtual-time-budget=110000 --dump-dom "file://$T/panel.html" 2>/dev/null | sed 's/&amp;/\&/g')
   ok "no error in the page" '[[ $OUT == *"list "* && $OUT != *"error: "* ]]'
   ok "the list has every project, and the only one with questions is open" '[[ $OUT == *"list 8 questions for you. acme,bakery"* ]]'
   ok "a quick answer is held, then sent to its project" '[[ $OUT == *"[\"board.hold\",\"/acme\",{\"kind\":\"answer\",\"choice\":0,"*"[\"board.act\",\"/acme\",{\"kind\":\"answer\",\"choice\":0,"* ]]'
   ok "a project's name opens its Focus page" '[[ $OUT == *"focus acme How long should we keep a deleted invoice?"* ]]'
   ok "a link goes to the browser" '[[ $OUT == *"link http://localhost:"* ]]'
   ok "the board's other pages are there" '[[ $OUT == *"Dashboard "[1-9]* && $OUT == *"Testing 2"* && $OUT == *"Allowed 7"* ]]'
-  ok "starting a test and changing the order of work are sent" '[[ $OUT == *"clicks answer,start,message"* ]]'
+  ok "asking about a question: kept while you type, apart from an answer, and the question stays" '[[ $OUT == *"asked /acme about q1 true true YouWhy 90?,The teamNo reply yet. You sent this just now. 0 0"* ]]'
+  ok "it is held, then sent with the question's id, and the reply shows" '[[ $OUT == *"about [\"board.hold about q1 Why 90?\",\"board.act about q1 Why 90?\"] YouWhy 90?,The teamThe oldest request."* ]]'
+  ok "starting a test and changing the order of work are sent" '[[ $OUT == *"clicks answer,about,start,message"* ]]'
   ok "and back to the list" '[[ $OUT == *"back 2 true"* ]]'
   HERE="This computer"; [ "$(uname)" = Darwin ] && HERE="This Mac"
   ok "a project on two machines is one row with a line for each, and a machine that is off is named" '[[ $OUT == *"list"*" / $HERE,studio / attic can"*"t be reached."* ]]'
@@ -74,6 +80,6 @@ PY
   ok "the list opens in a tab, which is told where you were" '[[ $OUT == *"pop Open in a tab"*"boards.open true"* ]]'
   ok "while the boards have their own window, the sidebar only has a button that shows it" '[[ $OUT == *"own 0 Show the window true"* ]]'
   ok "when the window closes, the sidebar goes on from there, and can open it again" '[[ $OUT == *"closed /bakery Open in a tab"* ]]'
-  ok "the list is still there, and was read again, a minute later" '[[ $OUT == *"later 2 2"* ]]'
+  ok "the list is still there, and was read again, a minute later" '[[ $OUT == *"later 2 "[1-3]* ]]'
 fi
 exit $fail

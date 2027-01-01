@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "dev-team",
   "name": "dev-team",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "The Owner boards of your dev-team projects, in Orca's sidebar.",
   "icon": "icon.png",
   "engines": {

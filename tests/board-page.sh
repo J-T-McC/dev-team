@@ -232,6 +232,35 @@ fake 's["agent_send_fail"]=1'; act '{"kind": "message", "text": "How is the impo
 says 'Shall I start on the logo?'
 ok "sent back once, for a click and a question" '[[ $OUT == *"How is the import?"*"Shall I start on the logo?"* ]]'
 run done "$ID"
+
+# --- something about a question, which stays open -------------------------------------------------------------------
+talk() { json "[(t['by'], t['text']) for a in v['asks'] if a['id'] == '$1' for t in a['talk']]"; }
+about() { act "$(python3 -c 'import json,sys;print(json.dumps({"kind":"about","about":sys.argv[1],"text":sys.argv[2]}))' "$1" "$2")"
+  ID=$(json 'json.load(open(".git/dev-team/board-page.json"))["inbox"][-1]["id"]'); SENT=$(calls "\"agent\", \"send\""); }
+came_about() { hook prompt "$(python3 -c 'import json,sys;print(json.dumps({"session_id":"s-coord","prompt":json.loads(sys.argv[1])[-1]}))' "$SENT")"; }
+fake 's["agent_send_fail"]=0'; about q4 "Do the beta testers get it too?"
+ok "about a question: says which, and how to reply" '[[ $OUT == 200*"\"how\": \"chat\""* && $SENT == *"From the Owner board: About “"*"2.8"*"”: “Do the beta testers get it too?”. That is not their answer"*"board ask q4 say "*"Nothing to answer: board done $ID)"* ]]'
+ok "the question stays, with what they asked"   '[ "$(talk q4)" = "[('"'you', 'Do the beta testers get it too?'"')]" ]'
+hook stop '{"session_id": "s-coord"}'; ok "stop: it comes as a message of its own" '[ -z "$OUT" ]'
+came_about; ok "its own message: not told twice" '[[ $OUT != *"beta testers"* && $OUT != *"You handled this click"* ]]'
+ONE=$ID; about q4 "And when?"; run ask q4 say "Yes, they have had it" since Monday.
+ok "the reply shows with the question"          '[ $RC = 0 ] && [[ $OUT == "on the page with q4, which is still open" && $(talk q4) == *"('"'team', 'Yes, they have had it since Monday.'"')]" ]]'
+ok "it handles what had come, not what is on its way" '[ "$(json "[x[\"id\"] for x in json.load(open(\".git/dev-team/board-page.json\"))[\"inbox\"]]")" = "['"'$ID'"']" ]'
+came_about; about q4 "On which day?"; came_about; run ask q4 say "At noon on Tuesday."
+ok "one reply to two of them: names both"       '[[ $OUT == *"the answer to all of these"*"“And when?”"*"“On which day?”"* ]] && [ "$("$BOARD" asks | grep -c OWNER)" = 0 ]'
+run ask q4 say "$(printf 'word %.0s' {1..90})"; ok "a reply that is too long: refused" '[ $RC = 2 ] && [[ $OUT == *"keep it under 400"* ]]'
+run ask q99 say "Hello";                        ok "a question that isn't there"      '[ $RC = 1 ] && [[ $OUT == *"no question q99"* ]]'
+run ask q4;                                     ok "asking with arguments: says how"  '[ $RC = 2 ] && [[ $OUT == *"board ask <id> say"* ]]'
+act '{"kind": "about", "about": "q4", "text": " "}'; ok "nothing in it"               '[[ $OUT == 400* ]]'
+act '{"kind": "about", "about": "q1", "text": "Why?"}'; ok "about one that is closed" '[[ $OUT == 409* ]]'
+ask "$Q"; NEW=${OUT%% *}; fake 's["agent_send_fail"]=1'; about "$NEW" "Which blue?"; ask "$Q"
+ok "asked again, it keeps what was said"        '[[ $OUT == "$NEW is on the board (updated)"* && $(talk "$NEW") == *"Which blue?"* ]]'
+hook stop '{"session_id": "s-coord"}'; ok "one Orca can't pass on: the turn goes back for it" '[[ $OUT == *"\"decision\": \"block\""*"| About "*"Pick a color?"*"Which blue?"*"board ask $NEW say"* ]]'
+act "{\"kind\": \"answer\", \"ask\": \"$NEW\", \"choice\": 0}"; run done "$NEW"; run asks
+ok "answered since: reply in the conversation"  '[[ $OUT == *"Which blue?"*"answer in the conversation"* ]]'
+run ask "$NEW" say "Navy"; ok "and not on the page" '[ $RC = 1 ] && [[ $OUT == *"$NEW is closed"* ]]'
+run done "$ID"
+
 act '{"kind": "later", "ask": "q4"}'; TRY='Can I release 2.8 to all customers?'
 says "$TRY"; ok "put off is on the board"       '[[ $OUT == *"FROM THE OWNER"* && $OUT != *"nothing on the board"* ]]'
 run done q4; says "$TRY"

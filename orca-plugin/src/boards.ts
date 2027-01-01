@@ -93,7 +93,8 @@ export async function projectOf(b: Board): Promise<Project> {
       recommend: a.recommend !== false,
       options: a.options.map((o: Obj) => ({ label: o.label, note: o.note ?? '' })),
       steps: a.steps?.length ?? 0,
-      pictures: a.pictures?.length ?? 0
+      pictures: a.pictures?.length ?? 0,
+      talk: a.talk?.at(-1)?.by ?? ''
     })),
     tries: open.length,
     waiting: open.filter((t: Obj) => t.status === 'waiting').map((t: Obj) => t.who),

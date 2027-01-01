@@ -62,6 +62,7 @@ Makes heavy jobs take turns on the machine.
 |---|---|
 | `board open \| up \| down` | starts the [Owner board](/board/)'s page and opens it in the browser; starts it and prints its link; stops it |
 | `board ask` | puts a question on the board, read as JSON; `board` alone lists the fields |
+| `board ask <id> say <words>` | replies to what you asked about a question, which stays open |
 | `board asks` | the questions still open, and what you sent that isn't handled yet |
 | `board test` | adds a test for you under [Testing](/board/testing/), read as JSON; `board` alone lists the fields |
 | `board test <id> wait` | waits for your next step in a test. Used by a teammate who takes part in it |
