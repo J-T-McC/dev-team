@@ -17,16 +17,9 @@ You need macOS or Linux (WSL on Windows) and git. Orca, the Owner board, check-i
 
 ## How it works
 
-A request moves from the product manager to the designer (UI work only), the principal engineer, a senior developer and the reviewer, routed by an orchestrator. Each hands off through a document in your repo, such as a PRD (product requirements document: what to build and why) or an ADR (architecture decision record: one technical decision and why it was made). The team reviews the plan before anyone writes code. The documents stay in your repo, so you or an agent can look up later how something works, why it was built that way and who approved it ([What each document is for](https://dev-team.tysonmccarney.com/workspace/#what-each-document-is-for)). Small work takes a shorter path, and bugs go straight to a developer ([Pipeline](https://dev-team.tysonmccarney.com/pipeline/)).
+A request moves from the product manager to the designer (UI work only), the principal engineer, a senior developer and the reviewer, routed by an orchestrator. Each hands off through a document in your repo, such as a PRD (product requirements document: what to build and why) or an ADR (architecture decision record: one technical decision and why it was made). The team reviews the plan before anyone writes code. The documents stay in your repo, so you or an agent can look up later how something works, why it was built that way and who approved it ([What each document is for](https://dev-team.tysonmccarney.com/workspace/#what-each-document-is-for)). Small work takes a shorter path, and bugs go straight to a developer ([Pipeline](https://dev-team.tysonmccarney.com/pipeline/)). [What is an agentic workflow?](https://dev-team.tysonmccarney.com/agentic-workflow/) follows one feature from the request to going live.
 
 Before a feature is released, the reviewer uses it like a person would, and you can try it yourself from a link ([Trying it yourself](https://dev-team.tysonmccarney.com/trying-it/)).
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="examples/agentic-workflow/standard-dark.svg">
-  <img alt="Swimlane diagram of one feature on the Orca runtime, with a column for each role. You ask for a notification centre, say what it should have, approve the PRD, a change to it and the design, accept the ADR, try the result, approve the release and say when it goes live. The agents write the documents, build, review and fix it in between." src="examples/agentic-workflow/standard-light.svg">
-</picture>
-
-The diagram shows a bigger feature at the `standard` level, with your part in orange. [What is an agentic workflow?](https://dev-team.tysonmccarney.com/agentic-workflow/) explains it and shows the same feature at the `autonomous` level.
 
 You decide how often the team asks you: at every step, or only for what's irreversible, risky or costly. You also decide whether it starts new work on its own ([Autonomy](https://dev-team.tysonmccarney.com/autonomy/)).
 
