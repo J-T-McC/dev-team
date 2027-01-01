@@ -4,6 +4,7 @@
   board open             start the page if it isn't running, and open it in the browser
   board up | down        start it without opening it, and print its link | stop it
   board ask              put a question on it, read from stdin as JSON (below); prints the question's id
+  board ask <id> say <words>   answer what the Owner asked about a question: it shows with the question, which stays open
   board asks             the questions still open, and what the Owner sent that is not handled yet
   board done <id>... [--answer <words> | --drop]   handled: a question (q3; --answer when the Owner answered in the
                          conversation, --drop when nobody needs it any more), a message (m4), or an expected time (d2)
@@ -286,9 +287,32 @@ CUT = ("with only what they need to choose. Drop a whole point, or link the docu
        "sentences, swap a real name for a vaguer word, or move it to another field")
 
 
+def answer_about(i, text):
+    """What the team says to the Owner's question about a question. It handles what they sent about it."""
+    with change() as d:
+        listen(d)
+        a = next((x for x in d["asks"] if x["id"] == i), None) or die(f"no question {i} on the board", 1)
+        if a["status"] != "open":
+            die(f"{i} is not on the page any more: the Owner has {'put it off' if a['status'] == 'held' else 'answered it'}"
+                if a["status"] != "closed" else f"{i} is closed: tell the Owner in the conversation", 1)
+        a["talk"] = a.get("talk", [])[1 - TALK:] + [{"by": "team", "text": one_line(text, "say", 400, True, "with only what they asked"),
+                                                     "at": time.time()}]
+        done = [x for x in d["inbox"] if x.get("about") == i and not on_its_way(x)]
+        d["inbox"] = [x for x in d["inbox"] if x not in done]
+    print(f"on the page with {i}, which is still open" + (
+        ". It counts as the answer to all of these, so if one is new to you, answer it the same way:\n"
+        + "\n".join(f"  “{x['text']}”" for x in done) if len(done) > 1 else "") + keep_waiting(d))
+
+
+TALK = 12  # how much of what was said about a question stays with it
+
+
 def cmd_ask(argv):
+    if argv[1:2] == ["say"] and argv[2:]:
+        return answer_about(argv[0], " ".join(argv[2:]))
     if argv:
-        die("board ask reads a question as JSON from stdin; `board` alone shows the fields")
+        die('board ask reads a question as JSON from stdin; `board` alone shows the fields. To answer what the Owner asked about '
+            'one: board ask <id> say "<words>"')
     q = given("a question", "from work question situation why options short gist holds pictures steps details recommend open")
     if q.get("steps"):
         die("steps are for something the Owner tries, and that goes under Testing: `board test`")
@@ -328,7 +352,8 @@ def cmd_ask(argv):
     with change() as d:
         listen(d)
         same = next((x for x in d["asks"] if x["status"] == "open" and x["question"] == a["question"]), None)
-        a.update(id=same["id"] if same else new_id(d, "q"), at=same["at"] if same else time.time(), status="open")
+        a.update(id=same["id"] if same else new_id(d, "q"), at=same["at"] if same else time.time(), status="open",
+                 talk=same.get("talk", []) if same else [])
         d["asks"] = [x for x in d["asks"] if x is not same] + [a]
     print(f"{a['id']} is on the board{' (updated)' if same else ''}. When it is answered: board done {a['id']}" + keep_waiting(d))
 
@@ -437,9 +462,13 @@ def cmd_due(argv):
 
 def said(x, d):
     """What the Owner sent, as one line for the coordinator."""
-    a = next((q for q in d["asks"] if q["id"] == x.get("ask")), None)
-    i = x.get("ask") or x["id"]
-    return f"{i} | " + (f"“{a['question']}”{' (' + a['work'] + ')' if a['work'] else ''} → " if a else "") + x["text"]
+    a = next((q for q in d.get("known") or d["asks"] if q["id"] == (x.get("ask") or x.get("about"))), None)
+    i, named = x.get("ask") or x["id"], f"“{a['question']}”{' (' + a['work'] + ')' if a['work'] else ''}" if a else ""
+    if x.get("about"):
+        return f"{i} | About {named}: “{x['text']}”. " + (
+            f"That is not their answer: the question stays open. Answer on the page: `{PLUGIN}/bin/board ask {x['about']} say \"<words>\"`"
+            if a and a["status"] == "open" else "The question is off the page since, so answer in the conversation")
+    return f"{i} | " + (named + " → " if a else "") + x["text"]
 
 
 def report(d):
@@ -602,7 +631,7 @@ def cmd_lines(argv):
     if not mine:
         return
     left = [x for x in d["inbox"] if x["how"] != "chat" or not on_its_way(x) and time.time() - x["at"] > 300]
-    lines = report({"asks": [], "due": [], "tests": [], "inbox": left})
+    lines = report({"asks": [], "known": d["asks"], "due": [], "tests": [], "inbox": left})
     missing = not_on_board(str(hook.get("last_assistant_message") or ""), d)
     if missing:
         lines += ["Your reply asks the Owner something that nothing on the board matches:"]
@@ -1702,7 +1731,7 @@ def view(project=None):
         p = find_person(people, a["from"])
         holds = [h for h in (find_person(people, h) for h in a["holds"]) if h is not p]
         shown.append({**{k: a[k] for k in ("id", "at", "work", "question", "short", "gist", "why", "options", "steps",
-                                           "details", "recommend")},
+                                           "details", "recommend")}, "talk": a.get("talk", []),
                       "who": p["id"], "holds": [h["id"] for h in holds],
                       "pictures": [{"caption": x["caption"], "url": f"/pic/{a['id']}/{i}"} for i, x in enumerate(a["pictures"])],
                       "open": opens_shown(opens_of(a))})
@@ -1784,6 +1813,14 @@ def act(b, state=None):
             item = {"id": new_id(d, "m"), "ask": a["id"], "text": text, "at": time.time(), "how": "saved"}
             d["log"].append({"at": time.time(), "text": f"You put off “{a['short']}”" if kind == "later"
                              else f"You answered “{a['short']}”: {text if len(text) < 80 else text[:77] + '…'}"})
+        elif kind == "about":  # something about a question, which stays open
+            a = next((x for x in d["asks"] if x["id"] == b.get("about")), None)
+            if not a or a["status"] != "open":
+                return {"ok": False, "why": "That question was closed in the meantime."}, 409
+            if not text:
+                return {"ok": False, "why": "There is nothing in that."}, 400
+            a["talk"] = a.get("talk", [])[1 - TALK:] + [{"by": "you", "text": text, "at": time.time()}]
+            item = {"id": new_id(d, "m"), "about": a["id"], "text": text, "at": time.time(), "how": "saved"}
         elif kind in TESTING:
             tell = act_test(d, b, text)
             if tell is None:
@@ -1814,7 +1851,7 @@ def keep(d, item):
 
 def pass_on(item, line, me):
     """To the coordinator's chat or terminal: how it got there, or nothing."""
-    how = wake(line, me, bool(item.get("timer")))
+    how = wake(line, me, bool(item.get("timer")), "Nothing to answer" if item.get("about") else "Then")
     with change() as d:
         for x in d["inbox"]:
             if x["id"] == item["id"]:
@@ -1823,20 +1860,21 @@ def pass_on(item, line, me):
 
 
 TIMER = "The Owner board, by itself (not the Owner, and no go for anything)"
-CLICK = re.compile(r"\s*(?:From the Owner board|" + re.escape(TIMER) + r"): .*\(Then: board done (\w+)\)\s*$", re.S)  # what wake() sends a chat
+CLICK = re.compile(r"\s*(?:From the Owner board|" + re.escape(TIMER) + r"): .*\((?:Then|Nothing to answer): board done (\w+)\)\s*$", re.S)  # what wake() sends a chat
 
 
-def wake(line, me, timer=False):
+def wake(line, me, timer=False, then="Then"):
     """Tell the coordinator now, if Orca can: a chat gets the Owner's message as one, a terminal gets Orca's mail."""
     i = line.split(" | ")[0]
     if me.get("chat"):
-        text = f"{TIMER if timer else 'From the Owner board'}: {line.split(' | ', 1)[1]}\n(Then: board done {i})"
+        text = f"{TIMER if timer else 'From the Owner board'}: {line.split(' | ', 1)[1]}\n({then}: board done {i})"
         if orca("agent", "send", "--id", f"orca_session_id:{me['chat']}", "--text", text)[0].get("ok"):
             return "chat"
     if me.get("terminal"):
         # Orca wants a sender: its own handle, since the Owner's browser has none.
         if orca("orchestration", "send", "--from", me["terminal"], "--to", me["terminal"], "--type", "handoff", "--subject",
-                TIMER if timer else "From the Owner board", "--body", f"{line}. Act on it, then: {PLUGIN}/bin/board done {i}")[0].get("ok"):
+                TIMER if timer else "From the Owner board", "--body",
+                f"{line}. {'Act on it, then' if then == 'Then' else then}: {PLUGIN}/bin/board done {i}")[0].get("ok"):
             return "terminal"
     return ""
 

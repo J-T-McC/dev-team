@@ -23,13 +23,13 @@ function withPictures({status,text},root){return{status,text:text.replace(/"\/pi
  if(picturesOf[k]==null){picturesOf[k]='';picture(root,JSON.parse(m)).then(u=>{picturesOf[k]=u;stamp='';if(root==onProject)load()},()=>delete picturesOf[k])}return JSON.stringify(picturesOf[k]||BLANK)})}}
 async function picture(root,path){const parts=[];let type='',from=0,size=1;while(from<size){const p=await worker('board.picture',{root,path,from});({type,size}=p);const b=Uint8Array.from(atob(p.data),c=>c.charCodeAt(0));if(!b.length)break;parts.push(b);from+=b.length}return URL.createObjectURL(new Blob(parts,{type}))}
 // The worker holds a press while it can still be undone, and sends it itself when this page is closed before that.
-const tellPage=tell;tell=(label,b,undo)=>{const root=b.root||onProject||writesTo,here=onProject,hold=PAGE+':'+String(Math.random()).slice(2),click={...b},draft=b.ask&&root+' '+b.ask;delete click.root;
+const tellPage=tell;tell=(label,b,undo)=>{const root=b.root||onProject||writesTo,here=onProject,hold=PAGE+':'+String(Math.random()).slice(2),click={...b},draft=b.ask?root+' '+b.ask:b.about?root+' about '+b.about:'';delete click.root;
  worker('board.hold',{root,hold,click}).catch(()=>{});if(draft)write(draft,'');
- tellPage(label,{...click,root,hold},()=>{worker('board.drop',{hold}).catch(()=>{});if(b.kind=='answer'&&b.text)write(draft,b.text);if(b.kind=='message'&&!onProject)writeTo(root,nameOf(projectList.projects.find(p=>p.root==root)||{name:'the project'}));if(undo&&(b.root||here==onProject))undo()})};
+ tellPage(label,{...click,root,hold},()=>{worker('board.drop',{hold}).catch(()=>{});if(draft&&b.text)write(draft,b.text);if(b.kind=='message'&&!onProject)writeTo(root,nameOf(projectList.projects.find(p=>p.root==root)||{name:'the project'}));if(undo&&(b.root||here==onProject))undo()})};
 
 // --- one project, and the list of them ---
 async function openProject(root,to,then){if(T)await words();if(pending)pending();onProject=root;onMachine=(projectList.projects.find(p=>p.root==root)||{}).machine||'';keep({root});fresh++;
- S=T=row=last=open=null;asks=[];stamp='';own=more=list=telling=false;part={};typed={};cur=(kept.at||{})[root];if(to){view=to;try{localStorage.boardView=to}catch(e){}}
+ S=T=row=last=open=null;asks=[];stamp='';box='';more=list=telling=false;part={};typed={};cur=(kept.at||{})[root];if(to){view=to;try{localStorage.boardView=to}catch(e){}}
  $('view').replaceChildren();$('down').className=document.body.className='';scrollTo(0,0);if(!root){draw();return listed().then(()=>onProject||draw())}
  await load(true);if(!S||root!=onProject)return;if(then)return then();const t=view=='test'&&S.tests.find(t=>t.status=='running');if(t)openTest(t)}
 const drawPage=draw;draw=()=>onProject?drawProject():drawProjects();
@@ -46,13 +46,13 @@ async function turned(){if(PAGE!='bar'||inWindow()==!!kept.out)return;handedBack
 // In the tab: the place the sidebar sends, and once, how to give the tab a window.
 function arrived(){const x=saved(KEPT);if(!x.go||x.go==kept.told)return;Object.assign(kept,x);keep({told:x.go});if(!kept.tip&&!projectList.own){keep({tip:true});toast('For a window of its own, right-click this tab and choose Move to New Window.')}return x}
 
-function drawProject(){if(!S)return;const key=()=>onProject+' '+cur;document.querySelector('header').hidden=false;document.querySelector('header b').replaceChildren(S.project,onMachine?el('span',{class:'at'},'on '+onMachine):'');document.querySelector('header .away').hidden=!!onMachine;headerPop();if(!$('dlg').open)$('dlg').querySelector('h2').textContent='Message the team';
- if(view=='ask'&&asks.length&&!own&&(kept.drafts||{})[onProject+' '+asks[at()].id])own=true;
- drawPage();if(onMachine)thereOnly();if(view!='ask'||!cur)return;const box=$('own'),draft=(kept.drafts||{})[key()];if(box&&draft&&!box.value){box.value=draft;box.oninput()}if((kept.at||{})[onProject]!=cur)keep({at:{...kept.at,[onProject]:cur}})}
+function drawProject(){if(!S)return;document.querySelector('header').hidden=false;document.querySelector('header b').replaceChildren(S.project,onMachine?el('span',{class:'at'},'on '+onMachine):'');document.querySelector('header .away').hidden=!!onMachine;headerPop();if(!$('dlg').open)$('dlg').querySelector('h2').textContent='Message the team';
+ if(view=='ask'&&asks.length&&!box)box=['answer','about'].find(k=>(kept.drafts||{})[draftOf(asks[at()].id,k)])||'';
+ drawPage();if(onMachine)thereOnly();if(view!='ask'||!cur)return;const typing=$('own'),draft=(kept.drafts||{})[draftOf(cur)];if(typing&&draft&&!typing.value){typing.value=draft;typing.oninput()}if((kept.at||{})[onProject]!=cur)keep({at:{...kept.at,[onProject]:cur}})}
 // A file or a test app on that machine is at an address only its own browser can open.
 const thereOnly=()=>{for(const a of document.querySelectorAll('#view a[href]'))if(/^(localhost|.+\.localhost|127\..+|\[::1\])$/.test(new URL(a.href).hostname))a.replaceWith(el('span',{class:'gone'},a.textContent,el('span',{class:'soft'},` (opens on ${onMachine})`)))};
-const write=(k,text)=>{const drafts={...kept.drafts};if(text.trim())drafts[k]=text;else delete drafts[k];keep({drafts})};
-addEventListener('input',e=>{if(e.target.id=='own'&&onProject&&cur)write(onProject+' '+cur,e.target.value)});
+const draftOf=(id,k=box)=>onProject+(k=='about'?' about ':' ')+id,write=(k,text)=>{const drafts={...kept.drafts};if(text.trim())drafts[k]=text;else delete drafts[k];keep({drafts})};
+addEventListener('input',e=>{if(e.target.id=='own'&&onProject&&cur)write(draftOf(cur),e.target.value)});
 
 const stateIn=(p,x)=>p.asks.some(a=>a.who==x.id)||p.waiting.includes(x.id)?'you':p.asks.some(a=>a.holds.includes(x.id))?'held':x.state,LOOKS={you:0,stuck:0,work:1,held:2,rest:3};
 const faceIn=(p,x,s=stateIn(p,x))=>face(x.role,x.variant,{held:'rest',stuck:'you'}[s]||s);
@@ -82,7 +82,7 @@ const nameOf=p=>p.machine?`${p.name} on ${p.machine}`:p.name;
 // The answer the team recommends is one press; the others are behind another. One you have to look at first opens the question.
 function quickRow(p,a){const o=otherFor==p.root+a.id,see=(own)=>openProject(p.root,'ask',()=>{cur=a.id;own?openOwn():draw()}),who=p.people.find(x=>x.id==a.who)||{role:'orchestrator',name:'The team'},say=(b,l)=>{otherFor=null;tell(l,{...b,root:p.root,ask:a.id})},
   pick=i=>el('button',{class:i?'clip':'main clip',title:a.options[i].note,on:()=>say({kind:'answer',choice:i},a.options[i].label)},a.options[i].label),look=!a.recommend||a.pictures>1?a.steps?'Show me the steps':'Have a look':'';
- return el('div',{class:'q'},face(who.role,who.variant,'you'),el('button',{class:'ask-it','data-k':'q'+p.root+a.id,on:()=>see()},a.short),el('p',{class:'soft s'},a.gist||`${who.name} asked ${age(a.at)}.`),
+ return el('div',{class:'q'},face(who.role,who.variant,'you'),el('button',{class:'ask-it','data-k':'q'+p.root+a.id,on:()=>see()},a.short),el('p',{class:'soft s'},a.gist||`${who.name} asked ${age(a.at)}.`),a.talk&&el('p',{class:'s'},saidLast(a.talk)),
   el('div',{class:'quick'},look?el('button',{class:'main',on:()=>see()},look):pick(0),!look&&el('button',{'data-k':'o'+p.root+a.id,'aria-expanded':o,'aria-label':'Other answers: '+a.short,on:()=>{otherFor=o?null:p.root+a.id;draw()}},'Other'),
    (o||look)&&[!look&&a.options.slice(1).map((_,i)=>pick(i+1)),!look&&el('button',{on:()=>see(true)},'In your own words'),el('button',{class:'link',on:()=>say({kind:'later'},'Not now')},'Not now')]))}
 const away=root=>el('button',{class:'turner away',title:'Open the board in your browser','aria-label':'Open the board in your browser',on:()=>openBoard(root())},svg('chev',GLOBE));

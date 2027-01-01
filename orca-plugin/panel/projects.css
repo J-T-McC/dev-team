@@ -20,6 +20,5 @@ nav button,.goes .link{white-space:nowrap}@media(max-width:360px){nav{gap:0 14px
 @container (max-width:470px){.inside{margin-inline:-6px;padding-inline:14px}.goes{gap:0 18px}.head{flex-wrap:wrap;padding-right:0}.head>.soft{width:100%;max-width:none;padding-bottom:2px}.crew{padding-inline:8px}}
 @container (max-width:330px){.goes{gap:0 14px}}
 .view-picture{width:calc(100vw - 16px);max-width:none;max-height:calc(100dvh - 16px);padding:0;overflow:auto;background:#fff;cursor:zoom-in}.view-picture img{display:block;width:100%}.view-picture.full{cursor:zoom-out}.view-picture.full img{width:auto;max-width:none}
-#toast{width:max-content}
 header .at{display:block;color:var(--soft);font:400 15px/1.3 Figtree,system-ui,sans-serif;letter-spacing:0}
 .unreached{margin-top:34px}.unreached+.unreached{margin-top:6px}

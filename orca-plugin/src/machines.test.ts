@@ -2,7 +2,7 @@ import { assert, test } from 'orca/testing'
 import { repoOf } from './boards'
 import { acme, act, bar, farLog, kept, latest, open, setFar, until, worker } from './testboard'
 
-const ask = { id: 'q1', short: 'Keep the tabs?', gist: '', at: 1, who: 'x', holds: [], recommend: true, options: [{ label: 'Yes', note: '' }], steps: 0, pictures: 0 }
+const ask = { id: 'q1', short: 'Keep the tabs?', gist: '', at: 1, who: 'x', holds: [], recommend: true, options: [{ label: 'Yes', note: '' }], steps: 0, pictures: 0, talk: '' as const }
 const there = (asks: object[]) => ({ root: 'C:/work/acme', name: 'acme', repo: 'github.com/acme/app', asks, tries: 0, waiting: [], people: [] })
 const pc = (asks: object[]) => ({
   'projects.get': { ready: true, projects: [there(asks)], away: [] },
