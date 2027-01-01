@@ -1,0 +1,25 @@
+
+/* In Orca's sidebar: its light or dark, and the list of projects */
+html.light{color-scheme:light}html.dark{color-scheme:dark}
+header[hidden],header .away[hidden]{display:none}
+header .turner{margin:0 -18px 0 -14px}header .away{margin:0 -8px 0 -8px}header .pops{display:flex}header .popout{margin:0 -12px 0 -12px}:is(.away,.popout) svg{width:18px;height:18px}
+main.projects{max-width:700px;padding-top:22px;container-type:inline-size}
+/* A project is a name and a gap. Each of its teams stands on a block of its own. Only questions have lines between them. */
+.project{margin-top:50px}.top+.project{margin-top:26px}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:4px 12px}.top .popout{flex:none;margin:-2px -12px 0 0}.top+.soft{margin-top:8px}.top~.quick{margin-top:22px}
+.title{display:flex;align-items:center;gap:9px;width:100%;min-height:44px}.title b{font:600 26px/1.25 Gabarito,Figtree,system-ui,sans-serif;overflow-wrap:anywhere}
+.title .chev{flex:none;color:var(--soft);transition:transform .18s}.title[aria-expanded=true] .chev{transform:rotate(180deg)}button.title:hover b{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.group+.group{margin-top:22px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:4px 18px;padding-right:20px}.head>.soft{flex:none;max-width:60%;padding-bottom:7px}.head strong{color:var(--ink);font:600 19px/1.3 Gabarito,Figtree,system-ui,sans-serif;margin-right:6px}
+.crew{display:flex;align-items:flex-end;gap:3px}.crew .face{width:36px;height:auto;flex:0 1 36px;aspect-ratio:1;transform:translateY(14%)}
+.inside{position:relative;background:light-dark(#f4f1f6,#29252f);--line:light-dark(#d8d1dd,#48414f);--hover:light-dark(#e6e1eb,#38333f);border-radius:12px;padding:2px 20px}.inside:has(.q){padding-bottom:4px}
+.inside .q{border-top:1px solid var(--line);border-bottom:0}.inside .q>.ask-it{font-size:19px}.inside>.fold{border-top:1px solid var(--line)}
+.goes{display:flex;flex-wrap:wrap;gap:0 24px}.goes .link{color:var(--ink)}.tell{display:flex;gap:10px;margin-left:auto}.goes .away{margin-right:-12px}
+nav button,.goes .link{white-space:nowrap}@media(max-width:360px){nav{gap:0 14px}nav button,.goes .link{font-size:14px}}
+@container (max-width:560px){.tell{margin-left:0}}
+@container (max-width:470px){.inside{margin-inline:-6px;padding-inline:14px}.goes{gap:0 18px}.head{flex-wrap:wrap;padding-right:0}.head>.soft{width:100%;max-width:none;padding-bottom:2px}.crew{padding-inline:8px}}
+@container (max-width:330px){.goes{gap:0 14px}}
+.view-picture{width:calc(100vw - 16px);max-width:none;max-height:calc(100dvh - 16px);padding:0;overflow:auto;background:#fff;cursor:zoom-in}.view-picture img{display:block;width:100%}.view-picture.full{cursor:zoom-out}.view-picture.full img{width:auto;max-width:none}
+#toast{width:max-content}
+header .at{display:block;color:var(--soft);font:400 15px/1.3 Figtree,system-ui,sans-serif;letter-spacing:0}
+.unreached{margin-top:34px}.unreached+.unreached{margin-top:6px}

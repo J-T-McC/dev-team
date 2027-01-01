@@ -20,3 +20,7 @@ Request: $ARGUMENTS
 5. **Put what is waiting on it.** One `"${CLAUDE_PLUGIN_ROOT}/bin/board" ask` for each pending ✋ gate and open question for the Owner (`workflow/board.md` § Questions), and one `board test` for each change waiting for them to try it (§ Testing). None waiting: skip this.
 
 6. **Open it:** `"${CLAUDE_PLUGIN_ROOT}/bin/board" open`. Tell the Owner, in two or three lines: keep the tab, since the page starts with every session here; it opens on this machine only; and "open the board" brings it back. Give the link only here in the conversation: it holds the page's key.
+
+7. **Offer Orca's sidebar** when `orca status --json` works, its `appVersion` is 1.4.310 or newer, and `orca plugin list --json` has no `local.dev-team`. A trial plugin shows the boards of all the Owner's projects in Orca's sidebar, and the ones on Orca servers this Orca is connected to. Ask once whether they want it; no is a fine answer.
+   - Yes: run `orca plugin dev load ~/.claude/plugins/marketplaces/dev-team/orca-plugin` (that folder, because `${CLAUDE_PLUGIN_ROOT}` changes with every version). It stops with `approval_required`, what the plugin would be allowed to do, and the command that approves it. Show the Owner that list. Run the approving command only after they say yes to the list itself.
+   - It is loaded once per machine. For a connected Orca server, only when the Owner asks for it: the same command with `--environment <server>` and the full path there, and the same yes before approving.

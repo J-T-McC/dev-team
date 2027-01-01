@@ -1,0 +1,51 @@
+---
+title: Boards in Orca's sidebar
+description: A trial Orca plugin that shows the Owner boards of all your projects in Orca's sidebar, including the ones on other machines.
+sidebar:
+  label: In Orca's sidebar
+---
+
+import { Image } from 'astro:assets';
+import sidebarLight from '../../../../../examples/board/sidebar-light.png';
+import sidebarDark from '../../../../../examples/board/sidebar-dark.png';
+
+If you run more than one project in [Orca](/orca/), this plugin shows all their Owner boards in Orca's sidebar. You can answer questions there without opening each board in your browser. Projects on [remote Orca servers](#remote-orca-servers) are listed too, even when one project has teams on several machines. It's a trial, so it may still change a lot.
+
+<div class="screenshot">
+  <Image class="only-light" src={sidebarLight} alt="The sidebar with sample data. Seven questions are waiting. The project booking-app has two teams, one on this Mac and one on a computer named office-pc. The project online-store has one team, on a server named cloud-server. Each team is drawn as faces, with its number of questions and links to its Focus, Dashboard, Testing and Allowed pages." />
+  <Image class="only-dark" src={sidebarDark} alt="The same sidebar in dark mode." />
+</div>
+
+In this example, `booking-app` has a team on this Mac and another on a computer named `office-pc`. `online-store` runs on a server named `cloud-server`. Projects take the name of their folder, and other computers the name you gave them in Orca.
+
+Each team has links to its [Focus](/board/focus/), [Dashboard](/board/dashboard/), [Testing](/board/testing/) and [Allowed](/board/allowed/) pages, which open in the sidebar. Click a project's name to answer its questions right in the list. The globe opens the full board in your browser. Orca's status bar counts the questions from all your projects.
+
+For more room, click the arrow at the top right. It opens the boards in a tab, and you can right-click that tab and choose **Move to New Window**. While the window is open, the sidebar only shows how many questions there are and a button that brings the window forward.
+
+## Load it
+
+You need Orca 1.4.310 or newer, and a project with the [Owner board](/board/) on. `/dev-team:board` offers to load the plugin for you. To do it yourself, run this in a terminal:
+
+```
+orca plugin dev load ~/.claude/plugins/marketplaces/dev-team/orca-plugin
+```
+
+Orca lists what the plugin is allowed to do and prints a second command that approves it. Nothing runs until you've run that one too.
+
+You do this once. The plugin comes with dev-team and is updated with it, and Orca asks you again only when a new version needs more access. To remove it, run the first command with `unload` in place of `load`.
+
+## Remote Orca servers
+
+The sidebar also shows the boards on every Orca server your Orca is connected to, so a project that runs on a cloud server or another computer is listed with the ones on yours. That machine needs dev-team and this plugin. You can load the plugin there from your own computer, with the server's name and the full path on it:
+
+```
+orca plugin dev load \
+  /home/you/.claude/plugins/marketplaces/dev-team/orca-plugin \
+  --environment <server>
+```
+
+One project can also have a team on each of several machines, like `booking-app` in the picture. It's listed once, with a line for each machine. The teams keep their own questions and work, and your answer goes to the team that asked.
+
+A [remote peer](/orca/#remote-peers) is different. It works for a team on your computer, so it's already on that team's board and needs nothing loaded.
+
+A new question on another machine can take about 20 seconds to show up. When a machine can't be reached, it's named under the list with the questions it had open. The full board, and links to something running there, such as a version to try, only open on the machine they're on.
