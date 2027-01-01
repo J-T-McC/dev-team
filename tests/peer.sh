@@ -390,6 +390,9 @@ json.dump({"opus": {"text": f"hit your Opus limit · resets {y:%b} {y.day}", "se
 PY
 run limits
 ok "a limit past its reset day expires"    '[[ $OUT == "no model is out of usage" ]]'
+echo '{"opus": {"text": "hit your Opus limit · resets Dec 31", "seen": "2025-12-30"}, "fable": {"text": "hit your Fable limit · resets Jan 3", "seen": "2025-12-30"}}' > .git/dev-team/limits.json
+run limits
+ok "a limit from last year expires too"    '[[ $OUT == "no model is out of usage" ]]'
 
 # sizes and SIZE: transcripts are found by the home marker, also when homes share a worktree
 shows "$T1" "❯ "; state stage '"running"'

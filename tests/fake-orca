@@ -8,9 +8,10 @@ state.json: stage (running|settled) of the current dispatch, terminals (open, wo
             start_fail (worker-start fails at agent readiness), and recheck_fail (the dispatch reads failed after a
             ready start). worker-start --on starts a remote terminal itself (rterm_N).
             runs: the Runs that exist; run_gone deletes them all. mail: messages, with sequence, read and delivered_at
-            (unset: Orca has not told the recipient). `inbox` lists them newest first and marks nothing; a plain `check`
-            returns the unread ones and marks them read; arrive_on_take is a message that arrives with the first plain
-            check. held: the warning a send comes back with. mail_fail: inbox fails.
+            (unset: Orca has not told the recipient). `inbox` lists them newest first and marks nothing; without --full
+            it has `from` in place of from_handle, and no sequence or read. A plain `check` returns the unread ones and
+            marks them read; arrive_on_take is a message that arrives with the first plain check. held: the warning a
+            send comes back with. mail_fail: inbox fails.
             agents: what `agent list` returns. agent_send_fail and send_fail: a message to a chat, or a terminal, fails.
             An Orca before 1.4.280 refuses --full.
 calls.log:  one JSON argv array per call.
@@ -103,7 +104,11 @@ if cmd == ["orchestration", "inbox"]:
         error("runtime_unavailable", "Orca is busy or restarting.")
     if arg("--run") and arg("--run") not in s["runs"]:
         error("run_not_found", f"Run {arg('--run')} was not found.")
-    out({"messages": sorted(s["mail"], key=lambda m: -m["sequence"])[:int(arg("--limit") or 100)]})
+    rows = sorted(s["mail"], key=lambda m: -m["sequence"])[:int(arg("--limit") or 100)]
+    if "--full" not in argv:
+        rows = [{"id": m["id"], "from": m["from_handle"].replace("dispatch:", ""), "type": m.get("type"),
+                 "subject": m.get("subject")} for m in rows]
+    out({"messages": rows})
 if cmd == ["orchestration", "check"]:
     took = [m for m in s["mail"] if not m.get("read")]
     for m in took:
