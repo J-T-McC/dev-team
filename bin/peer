@@ -244,17 +244,18 @@ def agent_effort(role):
     return m.group(1) if m else ""
 
 
-def until(entry, today):
+def until(entry):
     """The last day a recorded limit holds: its reset day, the day it was seen for a reset later that day, or None."""
     after = re.search(r"reset\w*\s*(.*)", entry["text"], re.I)
     after = after.group(1) if after else ""
     m = re.search(r"\b([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})\b", after)
     if m and m.group(1).lower() in MONTHS:
         try:
-            d = date(today.year, MONTHS.index(m.group(1).lower()) + 1, int(m.group(2)))
+            seen = date.fromisoformat(entry["seen"])
+            d = date(seen.year, MONTHS.index(m.group(1).lower()) + 1, int(m.group(2)))
+            return d.replace(year=d.year + 1) if d < seen - timedelta(days=180) else d  # seen in December, resets in January
         except ValueError:
             return None
-        return d.replace(year=d.year + 1) if d < today - timedelta(days=180) else d
     if re.search(r"\d{1,2}(:\d\d)?\s*[ap]m|\d{1,2}:\d\d", after, re.I):
         return date.fromisoformat(entry["seen"])
     return None
@@ -264,7 +265,7 @@ def limits():
     """{model family: {text, seen}} still in force; expired ones are dropped."""
     lim = json.loads(LIMITS.read_text()) if LIMITS.exists() else {}
     today = date.today()
-    live = {k: v for k, v in lim.items() if until(v, today) is None or until(v, today) >= today}
+    live = {k: v for k, v in lim.items() if until(v) is None or until(v) >= today}
     if live != lim:
         STATE.mkdir(parents=True, exist_ok=True)
         LIMITS.write_text(json.dumps(live, indent=2) + "\n")
@@ -1315,7 +1316,8 @@ def mailbox(run, after):
 
 def author(reg, run, msg):
     """The home that wrote a message, or None: an older message, or one from a task its home no longer has."""
-    d, _ = orca("orchestration", "inbox", "--run", run, "--terminal", f"run:{run}", "--limit", "200")
+    # without --full Orca leaves out from_handle
+    d, _ = orca("orchestration", "inbox", "--run", run, "--terminal", f"run:{run}", "--limit", "200", "--full")
     rows = (d.get("result") or {}).get("messages") or []
     return names(reg).get(next((m.get("from_handle") for m in rows if m.get("id") == msg), None))
 
